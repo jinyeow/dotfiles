@@ -53,8 +53,9 @@ resolved at the installed destination). Not a standalone skill (no `SKILL.md`).
 `reviewer-models.md` documents only the Claude Code / Codex-MCP dispatch surfaces today — see
 its own scope note.
 
-A separate, unrelated `ai-agents/_shared/` (no `skills/` in the path) holds only
-`banned-ai-terms.txt`, the AI-reference hooks' wordlist. It is not projected as a skill.
+A separate, unrelated `ai-agents/_shared/` (no `skills/` in the path) holds
+`banned-ai-terms.txt`, the AI-reference hooks' wordlist, and `destructive-git-rules.json`, the
+destructive-git guards' rules. It is not projected as a skill.
 
 ## Claude-native (`claude/skills/`)
 
@@ -76,7 +77,7 @@ capability that may not exist in Codex/Pi; confirming that is a prerequisite bef
 migration ticket is even writable:
 
 - `azure-boards-organiser` — depends on the per-skill `commands/` subfolder convention
-  (`claude/README.md` line 174, 12 files under `commands/`), documented only for Claude
+  (`claude/README.md` → Skills, 13 files under `commands/`), documented only for Claude
   Code and unproven elsewhere. (Not just its config path or MCP tool names, which are
   themselves portable in concept — an earlier pass in this audit missed the `commands/`
   directory and wrongly called this one portable before catching the mistake.) Research
@@ -99,8 +100,8 @@ there alongside them. If names collide, the Claude-native variant wins.
 ## Codex-native (`codex/skills/`)
 
 Codex-native variants live here only when they must differ from a portable skill and win name
-collisions during projection. The directory is currently empty. Linux Codex projection is a
-follow-up requirement, not part of this layout migration.
+collisions during projection. The directory is currently empty. `setup.ps1` and `setup.sh` both
+project it.
 
 ## Pi-native (`pi/skills/`)
 

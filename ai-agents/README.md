@@ -8,9 +8,11 @@ modules, and ownership is expressed by the directory rather than inferred from s
   `findings-schema.md`, `review-rubric.md`, `reviewer-models.md`, `review-comments.md`) shared by
   `code-review`, `refine-until-ready`, `fix-findings` and `pr-review`, all of which are portable
   skills under `skills/` too.
-- `_shared/` — holds only `banned-ai-terms.txt`, the wordlist the AI-reference hooks read
-  (symlinked individually by the installers). Not a skill and not projected; unrelated to
-  `skills/_shared/`.
+- `_shared/` — holds `banned-ai-terms.txt`, the wordlist the AI-reference hooks read, and
+  `destructive-git-rules.json`, the rules the destructive-git guards read. The installers link
+  or copy the wordlist beside each runtime's hook; only Codex gets a copy of the rules file, and
+  the Claude and Pi guards read it from the repository. Not a skill and not projected; unrelated
+  to `skills/_shared/`.
 - `agents/` — the source of truth for current user-scope agent definitions, projected to
   Claude Code.
 
@@ -49,7 +51,7 @@ from upstream's `code-review` at that commit but is now a local skill, so a re-s
 - **`azure-resource-manager`** — Expert knowledge for Azure Resource Manager development including troubleshooting, best practices, decision making, architecture & design patterns, limits & quotas, security, configuration, integrations & coding patterns, and deployment.
 - **`bicep-tdd`** — Use when authoring or changing Azure Bicep and you want it validated test-first, a local RED→GREEN loop of `bicep build`/`lint`, PSRule for Azure (WAF policy-as-code), and a committed snapshot-compare regression gate, plus Pester golden-fixture tests over the compiled ARM. Needs the **Bicep CLI** on PATH and the **PSRule.Rules.Azure** module (`Install-Module PSRule.Rules.Azure -Scope CurrentUser`); stops at compiled ARM, never authenticates to a tenant.
 - **`codebase-design`** — Shared vocabulary for designing deep modules.
-- **`code-review`** — Review the diff since a fixed point on Standards, Spec and Bugs, plus Security, Performance, Tests and Architecture lenses picked by what the diff touches.
+- **`code-review`** — Review the diff since a fixed point on Standards, Spec and Bugs, plus Security, Performance, Tests, Architecture, Pipelines and Docs lenses picked by what the diff touches.
 - **`council`** — Cost-bounded adversarial review of a non-diff artifact.
 - **`critique-plan`** *(trial)* — Stress-test a drafted plan against the project's domain model before any code is written: terminology drift, wrong bounded context, ADR contradictions, bad dependency edges, reinvented concepts. Adapted from [ayoubben18/ab-method](https://github.com/ayoubben18/ab-method) (MIT).
 - **`cross-examine`** — Grill the user on the current diff until they can explain it to a junior engineer and defend it to the reviewer who must approve it, then offer to open the PR.
@@ -76,12 +78,12 @@ from upstream's `code-review` at that commit but is now a local skill, so a re-s
 - **`prove-it`** — Empirically prove a fix or feature works by diffing observed behavior between the base branch and the current branch.
 - **`redraft`** — Scrap the current fix and redo it properly, using everything learned while building the mediocre version.
 - **`refactor-agents-md`** — Refactor an AGENTS.md file to follow progressive disclosure: split it into a minimal root file plus linked category files.
+- **`refine-until-ready`** — Review a change and fix what blocks it, in small in-scope fixes, until nothing blocking is left.
 - **`research`** — Investigate a question against high-trust primary sources and capture the findings as a Markdown file in the repo.
 - **`retro`** — Conduct a retrospective on a coding session.
 - **`review`** — Review whatever the user points at by routing it to the right reviewer.
-- **`refine-until-ready`** — Review a change and fix what blocks it, in small in-scope fixes, until nothing blocking is left.
 - **`rfc`** — Draft and create an Azure DevOps "Request for Change RFC" work item in the configured work project.
-- **`setup-home-repo`**: Set up or adopt a Home Repo (`gateroom`) for a workspace on any machine, in four steps with an approval gate before any change.
+- **`setup-home-repo`** — Set up or adopt a Home Repo (`gateroom`) for a workspace on any machine, in four steps with an approval gate before any change.
 - **`setup-matt-pocock-skills`** — Configure this repo for the engineering skills: set up its issue tracker, triage label vocabulary, and domain doc layout.
 - **`storm-research`** — Runs a 4-phase pipeline over a topic: five expert lenses (Practitioner, Academic, Skeptic, Economist, Historian), a contradiction map, a synthesized HTML report, and adversarial peer review plus primary-source verification.
 - **`tdd`** — Test-driven development.

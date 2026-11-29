@@ -50,7 +50,7 @@ not download or change the machine.
 | `warn-reasoning-extraction.ps1` | `~/.claude/warn-reasoning-extraction.ps1` | UserPromptSubmit + PreToolUse(Edit\|Write) hook that flags reasoning-extraction phrasing that trips Fable-5's `reasoning_extraction` → Opus fallback |
 | `ai-agents/skills/<name>/` | `~/.claude/skills/<name>/` | Portable custom skills (also projected to Codex and Pi) |
 | `claude/skills/<name>/` | `~/.claude/skills/<name>/` | Claude-native skills and projected Claude support content |
-| `ai-agents/_shared/` | — | Holds only `banned-ai-terms.txt`, symlinked individually (see above); not projected as a skill |
+| `ai-agents/_shared/` | — | Holds `banned-ai-terms.txt`, symlinked individually (see above), and `destructive-git-rules.json`, which `block-destructive-vcs.ps1` reads through its symlink target; not projected as a skill |
 | `ai-agents/agents/<name>.md` | `~/.claude/agents/<name>.md` | User-scope subagents (whole dir junctioned/symlinked) |
 | `output-styles/<name>.md` | `~/.claude/output-styles/<name>.md` | Output styles (whole dir junctioned); active style pinned by `outputStyle` in `settings.json` |
 
@@ -250,9 +250,9 @@ resolved project-brain's `learner.md`.
 
 The review and fix skills are portable (`ai-agents/skills/`) and compose around the portable
 `_shared/` contract. `code-review` runs the Standards, Spec and Bugs lenses on every diff, plus
-the Security, Performance, Tests and Architecture lenses when the diff touches their area. It
-validates every finding against the code, rates it likelihood × impact, and writes confirmed
-findings to the findings store. `fix-findings` consumes that store and applies minimal fixes
+the Security, Performance, Tests, Architecture, Pipelines and Docs lenses when the diff touches
+their area. It validates every finding against the code, rates it likelihood × impact, and
+writes confirmed findings to the findings store. `fix-findings` consumes that store and applies minimal fixes
 (parallel, partitioned by conflict-set, one commit per fix-unit). `refine-until-ready` is the thin
 orchestrator that runs the two each cycle until nothing blocking is left or a rail stops it. On
 Claude Code each lens is an `Agent` tool call restricted to `Read`, `Grep` and `Glob`, and each

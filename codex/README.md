@@ -40,6 +40,7 @@ conventions in `ai-agents/AGENTS.md` only; re-run the installer to push the copy
 | `block-dangerous-git.sh` | `~/.codex/block-dangerous-git.sh` | `PreToolUse` hook that denies dangerous git commands — see "Git guardrails" below. Installed by `setup.ps1 -Module codex` only; `setup.sh` does not copy this file yet |
 | `ai-reference-guard.sh` | `~/.codex/ai-reference-guard.sh` | `PreToolUse` hook that hard-blocks AI/Claude/Codex/Copilot/co-authored-by references from landing in a commit, PR, or Azure Boards item — see "AI-reference hard-block" below. Installed by `setup.ps1 -Module codex` only; `setup.sh` does not copy this file yet |
 | `../ai-agents/_shared/banned-ai-terms.txt` (shared) | `~/.codex/banned-ai-terms.txt` | Wordlist `ai-reference-guard.sh` reads as a sibling file — shared with the same hook's Claude Code and Pi ports (issue #219) |
+| `../ai-agents/_shared/destructive-git-rules.json` (shared) | `~/.codex/destructive-git-rules.json` | Rules `block-dangerous-git.sh` reads as a sibling file, shared with the Claude Code and Pi guards. Copied by `setup.ps1 -Module codex` only |
 | `hooks.json` | merged into `~/.codex/hooks.json` | Tracked `hooks.PreToolUse` (two entries: `block-dangerous-git.sh`, `ai-reference-guard.sh`) + `hooks.SessionStart` fragment; the installer merges all three, preserving any pre-existing foreign entry or hook in either event key (e.g. herdr's own `SessionStart` entry). Merged by `setup.ps1 -Module codex` only; `setup.sh` does not merge it yet |
 | `ai-agents/skills/<name>/` (portable) | `~/.codex/skills/<name>/` | Portable global skills |
 | `codex/skills/<name>/` | `~/.codex/skills/<name>/` | Codex-native skills (win on name collision) |
@@ -197,7 +198,7 @@ per skill), so the installer projects skills into `~/.codex/skills/` from two so
 
 Claude-native skills and Claude support content under `claude/skills/` are never projected to Codex.
 
-The shared `council` skill, its four aliases, and the review and fix skills (`code-review`,
+The shared `council` skill and the review and fix skills (`code-review`,
 `refine-until-ready`, `fix-findings`) are available after setup. They are prompt
 orchestration contracts, not installed custom agents: the host must use a Codex version
 whose native delegation can isolate at least two workers, or report
@@ -257,7 +258,7 @@ are ignored by Codex — the per-skill equivalent is a sibling `agents/openai.ya
 "Agent" means two distinct things in Codex's vocabulary. Per-skill identity is an
 `agents/openai.yaml` file nested inside a skill folder — no separate junction needed, the
 skills junction covers it. Separately, `multi_agent` dispatch roles (the read-only
-reviewers and workspace-write fixer used by the review skills above) are `[agents.<name>]`
+reviewer and workspace-write fixer used by the review skills above) are `[agents.<name>]`
 tables in `config.toml`, resolved by `spawn_agent`'s `agent_type` — unlike Claude's agents,
 these aren't files, they're config entries.
 
@@ -289,5 +290,5 @@ codex exec "reply with: ok"     # standalone smoke test (after login)
 
 ## Model
 
-`gpt-5.5` (current Codex default). Newer models may require ChatGPT login rather than an
+`gpt-5.6-sol`, set in `config.toml`. Newer models may require ChatGPT login rather than an
 API key — `codex login` (no flags) uses your ChatGPT account, which is what we want.

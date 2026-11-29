@@ -101,8 +101,8 @@ Setup converts the former repository-managed whole `skills` link only when its r
 target is exactly this repository's `pi/skills`; unmanaged destinations and entries are
 preserved.
 
-The shared `council` skill and its four aliases are portable prompt orchestration
-contracts, not an executable engine. Pi uses the pinned `pi-subagents` package as its
+The shared `council` skill is a portable prompt orchestration
+contract, not an executable engine. Pi uses the pinned `pi-subagents` package as its
 isolated-worker adapter. Quick mode is the default; debate is opt-in, and `--codex` fails
 before dispatch on a default Pi install because no independent external adapter is
 configured. The shared skill intentionally does not name package-specific tools. Exact Pi
