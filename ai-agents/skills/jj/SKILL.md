@@ -106,11 +106,12 @@ Describe changes with conventional-commit subjects via `jj describe -r @ -m`:
 `feat:`, `fix:`, `refactor:`, `perf:`, `docs:`, `chore:`, `test:` (match the repo's recent
 history). No AI / "Co-Authored-By" lines.
 
-**Gotcha — the ticket-prefix hook is git-only.** This user's global
-`prepare-commit-msg` hook (`git/templates/hooks/`) prepends `[PROJ-123]-` derived from the
-branch name. **`jj describe` does not run git hooks**, so on a `feature/PROJ-123-foo`-style
-line of work the ticket prefix is **not** added automatically. If the change should carry it,
-add it by hand: `jj describe -r @ -m "[PROJ-123]- feat: ..."`.
+**Gotcha — the work-item hook is git-only.** This user's global `prepare-commit-msg` hook
+(`git/templates/hooks/`) takes the work item from the branch name. In work repos
+(`hooks.adoInlineWorkItem = true`) it puts an ADO id inline, `feat(scope): [#123] text`;
+elsewhere it adds a `Refs: AB#123` or `Refs: PROJ-123` trailer. **`jj describe` does not run
+git hooks**, so add it by hand: `jj describe -r @ -m "feat(scope): [#123] text"` in a work
+repo, or the trailer elsewhere.
 
 ## Description Check Protocol
 
