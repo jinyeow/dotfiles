@@ -128,6 +128,28 @@ Describe 'git/templates/hooks/commit-msg format check' -Skip:(-not $script:HasBa
         $r.Output | Should -Match 'SKIP_COMMIT_FORMAT=1'
     }
 
+    # prepare-commit-msg pre-fills an editor commit's subject in work repos. Saved without a
+    # description, or with the type(scope) placeholder from an unknown branch prefix, the
+    # subject must not pass.
+    It 'blocks the pre-filled editor subject "<Subject>" until it is finished' -ForEach @(
+        @{ Subject = "feat: [#123] `n# [ISSUE CODE]-<type>: <subject>`n`n# Please enter the commit message.`n" }
+        @{ Subject = "fix: [#123] `n`n# Please enter the commit message.`n" }
+        @{ Subject = "type(scope): [#123] `n`n# Please enter the commit message.`n" }
+        @{ Subject = "type(scope): [#123] add the endpoint`n`n# Please enter the commit message.`n" }
+    ) {
+        $repo = New-TestRepo -CommitFormat 'true'
+        $r = Invoke-CommitMsgHook -Repo $repo -Message $Subject
+        $r.ExitCode | Should -Not -Be 0
+        $r.Output | Should -Match 'Commit-format check blocked'
+    }
+
+    It 'allows a finished pre-filled editor subject' {
+        $repo = New-TestRepo -CommitFormat 'true'
+        $message = "feat: [#123] add the endpoint`n# [ISSUE CODE]-<type>: <subject>`n`n# Please enter the commit message.`n"
+        $r = Invoke-CommitMsgHook -Repo $repo -Message $message
+        $r.ExitCode | Should -Be 0 -Because $r.Output
+    }
+
     It 'names the old style for "<Subject>"' -ForEach @(
         @{ Subject = '[#123]-feat(x): add it'; Style = 'leading \[#id\] prefix' }
         @{ Subject = 'feat(x): add it AB#123'; Style = 'AB#id reference' }

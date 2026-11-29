@@ -43,22 +43,19 @@ elseif ($branchName -cmatch '.*/(?<id>\d+)-')
     $trailer = "Refs: AB#$id"
 
     # hooks.adoInlineWorkItem (set in gitconfig-work) puts an ADO work item in the subject
-    # instead, as `type(scope): [#id] text`, for `git commit -m` messages only. Any other
-    # commit (editor, -F, amend) is left as it is. The type comes from the subject, or else
-    # from the branch prefix. With neither, the message is left as it is, with a warning.
-    # The Refs: trailer is used only when the key is off.
+    # instead, as `type(scope): [#id] text`. The type comes from the subject, or else from
+    # the branch prefix. The Refs: trailer is used only when the key is off.
+    #  - Editor commit (plain `git commit`, or with commit.template): when the message has
+    #    no text yet, a first line `type: [#id] ` goes above the template and comments, for
+    #    you to finish. With no type from the branch prefix it is `type(scope): [#id] `,
+    #    which the commit-format check rejects until you replace it.
+    #  - `git commit -m`: the subject is rewritten. With no type from the subject or the
+    #    branch prefix, the message is left as it is, with a warning.
+    #  - Any other commit (amend, -c/-C, merge, squash) is left as it is.
     # Keep this block in step with prepare-commit-msg.sh.
     $adoInline = git config --type=bool --get hooks.adoInlineWorkItem 2>$null
     if ($adoInline -eq 'true')
     {
-        if ($CommitSource -ne 'message') { exit 0 }
-        $lines = @(([string](Get-Content -Path $CommitMsgFile -Raw)) -split "`n", 2)
-        $subject = $lines[0].TrimEnd("`r")
-        # fixup/squash/amend keep their prefix for autosquash. git revert passes "message"
-        # too, and its Revert/Reapply header stays as git wrote it. An empty subject stays
-        # empty, so git still aborts the commit.
-        if (-not $subject -or $subject -cmatch '^((fixup|squash|amend)! |(Revert|Reapply) ")') { exit 0 }
-
         # The types the commit-format check in commit-msg accepts.
         $types = 'feat', 'fix', 'refactor', 'chore', 'docs', 'style', 'test', 'ci', 'build', 'perf', 'revert'
         $typed = '^(?<head>(' + ($types -join '|') + ')(\([^)]*\))?!?): (?<text>.*)$'
@@ -70,6 +67,30 @@ elseif ($branchName -cmatch '.*/(?<id>\d+)-')
             { $_ -cin $types } { $_ }
             default { $null }
         }
+
+        if ($CommitSource -eq '' -or $CommitSource -eq 'template')
+        {
+            # Text already there (such as a `git commit -t` template with a subject) stays
+            # as it is. Only the lines above git's scissors line count: with commit.verbose
+            # the diff below it is not part of the message.
+            $raw = [string](Get-Content -Path $CommitMsgFile -Raw)
+            foreach ($line in ($raw -split "`n"))
+            {
+                if ($line -cmatch '^# -* >8 -*\r?$') { break }
+                if (-not $line.StartsWith('#') -and $line.Trim()) { exit 0 }
+            }
+            $head = if ($type) { $type } else { 'type(scope)' }
+            Set-Content -Path $CommitMsgFile -Value ("${head}: [#$id] `n" + $raw) -NoNewline
+            exit 0
+        }
+        if ($CommitSource -ne 'message') { exit 0 }
+
+        $lines = @(([string](Get-Content -Path $CommitMsgFile -Raw)) -split "`n", 2)
+        $subject = $lines[0].TrimEnd("`r")
+        # fixup/squash/amend keep their prefix for autosquash. git revert passes "message"
+        # too, and its Revert/Reapply header stays as git wrote it. An empty subject stays
+        # empty, so git still aborts the commit.
+        if (-not $subject -or $subject -cmatch '^((fixup|squash|amend)! |(Revert|Reapply) ")') { exit 0 }
 
         $new = $null
         $hasId = $subject.Contains("[#$id]")

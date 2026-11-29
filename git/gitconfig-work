@@ -21,14 +21,14 @@
 # no remote are covered too. A repo can opt out with:
 #   git config work.aiReferenceScan false
 #
-# The commit-format check in the commit-msg hook reads work.commitFormat, which is left
-# unset here. It needs `[#id]` in every subject, and prepare-commit-msg puts it there only
-# for `git commit -m` (see [hooks] below), so an editor commit would be blocked until you
-# add the id by hand. Turn it on for all work repos in ~/.gitconfig-work.local, or for one
-# repo with:
-#   git config work.commitFormat true
+# Also turns on the commit-format check in the commit-msg hook, which needs
+# `type(scope): [#id] description` subjects. prepare-commit-msg writes the `[#id]` (see
+# [hooks] below): it rewrites a `git commit -m` subject and pre-fills an editor commit's
+# subject. A repo can opt out with:
+#   git config work.commitFormat false
 [work]
     aiReferenceScan = true
+    commitFormat = true
 
 # Work-only hooks in ~/.git_templates/work-hooks/, run as config-based hooks (Git >= 2.54),
 # like the [hook "dotfiles-<event>"] stanzas in gitconfig. Each command uses the same form
@@ -52,8 +52,9 @@
     command = "f=\"$HOME/.git_templates/work-hooks/push-lint\"; test -f \"$f\" || exit 0; exec \"$f\""
 
 # prepare-commit-msg: on an ADO branch such as feature/123-slug, a `git commit -m` message
-# becomes `type(scope): [#123] text` instead of getting a `Refs: AB#123` trailer. See
-# git/README.md. A repo can opt out with:
+# becomes `type(scope): [#123] text`, and an editor commit opens with `feat: [#123] ` as its
+# first line, instead of getting a `Refs: AB#123` trailer. See git/README.md. A repo can
+# opt out with:
 #   git config hooks.adoInlineWorkItem false
 [hooks]
     adoInlineWorkItem = true

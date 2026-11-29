@@ -271,11 +271,86 @@ Describe 'prepare-commit-msg hooks, ADO work item inline (ps1 + sh)' {
         $output | Should -Be @($expected)
     }
 
-    It '<Variant> leaves an editor message (no -m) unchanged' -ForEach $script:Variants {
+    # An editor commit passes COMMIT_SOURCE "" (plain `git commit`) or "template"
+    # (commit.template or -t). With no text in the message yet, the hook puts a subject to
+    # finish above the template and comment lines.
+    It '<Variant> pre-fills "<Expected>" on <Branch> for an editor commit (source "<Source>")' -ForEach @(
+        foreach ($v in 'ps1', 'sh')
+        {
+            foreach ($source in '', 'template')
+            {
+                @{ Variant = $v; Source = $source; Branch = 'feature/123-foo'; Expected = 'feat: [#123] ' }
+                @{ Variant = $v; Source = $source; Branch = 'bugfix/123-foo'; Expected = 'fix: [#123] ' }
+                @{ Variant = $v; Source = $source; Branch = 'hotfix/123-foo'; Expected = 'fix: [#123] ' }
+                @{ Variant = $v; Source = $source; Branch = 'chore/123-foo'; Expected = 'chore: [#123] ' }
+                # An unknown prefix gives no type, so the line is a placeholder that the
+                # commit-format check rejects until it is replaced.
+                @{ Variant = $v; Source = $source; Branch = 'users/someone/123-foo'; Expected = 'type(scope): [#123] ' }
+                @{ Variant = $v; Source = $source; Branch = 'dependabot/123-foo'; Expected = 'type(scope): [#123] ' }
+            }
+        }
+    ) {
+        Set-TestBranch -Repo $script:Repo -Branch $Branch
+        $body = "# [ISSUE CODE]-<type>: <subject>`n`n# Blank line between title and body.`n`n# Please enter the commit message for your changes.`n"
+        Set-Content -Path $script:MsgFile -Value $body -NoNewline
+        Invoke-Hook -Variant $Variant -Repo $script:Repo -MsgFile $script:MsgFile -Source $Source
+        Get-Content -Path $script:MsgFile -Raw | Should -Be "$Expected`n$body"
+    }
+
+    It '<Variant> pre-fills a plain git commit message, which starts with a blank line' -ForEach $script:Variants {
         Set-TestBranch -Repo $script:Repo -Branch 'feature/123-foo'
-        Set-Content -Path $script:MsgFile -Value 'add the endpoint' -NoNewline
+        $body = "`n# Please enter the commit message for your changes. Lines starting`n# with '#' will be ignored.`n"
+        Set-Content -Path $script:MsgFile -Value $body -NoNewline
         Invoke-Hook -Variant $Variant -Repo $script:Repo -MsgFile $script:MsgFile
-        (Get-Content -Path $script:MsgFile -Raw).TrimEnd() | Should -Be 'add the endpoint'
+        Get-Content -Path $script:MsgFile -Raw | Should -Be "feat: [#123] `n$body"
+    }
+
+    It '<Variant> pre-fills an empty editor message' -ForEach $script:Variants {
+        Set-TestBranch -Repo $script:Repo -Branch 'feature/123-foo'
+        Set-Content -Path $script:MsgFile -Value '' -NoNewline
+        Invoke-Hook -Variant $Variant -Repo $script:Repo -MsgFile $script:MsgFile
+        Get-Content -Path $script:MsgFile -Raw | Should -Be "feat: [#123] `n"
+    }
+
+    # With commit.verbose, git writes the diff below a scissors line before the hook runs.
+    # The diff is not part of the message, so it does not count as text.
+    It '<Variant> pre-fills a commit.verbose message and keeps the diff below the scissors line' -ForEach $script:Variants {
+        Set-TestBranch -Repo $script:Repo -Branch 'feature/123-foo'
+        $body = "`n# Please enter the commit message.`n# ------------------------ >8 ------------------------`n# Do not modify or remove the line above.`ndiff --git a/a b/a`n+added line`n"
+        Set-Content -Path $script:MsgFile -Value $body -NoNewline
+        Invoke-Hook -Variant $Variant -Repo $script:Repo -MsgFile $script:MsgFile -Source 'template'
+        Get-Content -Path $script:MsgFile -Raw | Should -Be "feat: [#123] `n$body"
+    }
+
+    It '<Variant> leaves an editor message that already has text unchanged (source "<Source>")' -ForEach @(
+        foreach ($v in 'ps1', 'sh')
+        {
+            @{ Variant = $v; Source = ''; Message = 'add the endpoint' }
+            # A `git commit -t` template with a subject, below a comment line.
+            @{ Variant = $v; Source = 'template'; Message = "# a comment`nfix: [#9] from the template`n`n# more comments`n" }
+            @{ Variant = $v; Source = 'template'; Message = "`n`n  body text without a subject line`n# comment`n" }
+        }
+    ) {
+        Set-TestBranch -Repo $script:Repo -Branch 'feature/123-foo'
+        Set-Content -Path $script:MsgFile -Value $Message -NoNewline
+        Invoke-Hook -Variant $Variant -Repo $script:Repo -MsgFile $script:MsgFile -Source $Source
+        Get-Content -Path $script:MsgFile -Raw | Should -Be $Message
+    }
+
+    # --amend, -c and -C pass "commit". Merge and squash are skipped before the branch check.
+    It '<Variant> leaves a "<Source>" message unchanged' -ForEach @(
+        foreach ($v in 'ps1', 'sh')
+        {
+            @{ Variant = $v; Source = 'commit' }
+            @{ Variant = $v; Source = 'merge' }
+            @{ Variant = $v; Source = 'squash' }
+        }
+    ) {
+        Set-TestBranch -Repo $script:Repo -Branch 'feature/123-foo'
+        $body = "`n# Please enter the commit message for your changes.`n"
+        Set-Content -Path $script:MsgFile -Value $body -NoNewline
+        Invoke-Hook -Variant $Variant -Repo $script:Repo -MsgFile $script:MsgFile -Source $Source
+        Get-Content -Path $script:MsgFile -Raw | Should -Be $body
     }
 
     It '<Variant> leaves an empty -m message empty, so git still aborts' -ForEach $script:Variants {
@@ -311,5 +386,42 @@ Describe 'prepare-commit-msg hooks, ADO work item inline (ps1 + sh)' {
         Set-Content -Path $script:MsgFile -Value 'add the endpoint' -NoNewline
         Invoke-Hook -Variant $Variant -Repo $script:Repo -MsgFile $script:MsgFile -Source 'message'
         (Get-Content -Path $script:MsgFile -Raw).TrimEnd() | Should -Be "add the endpoint`n`nRefs: AB#123"
+    }
+
+    # The personal profile: with the key off or unset, an editor commit gets no pre-filled
+    # subject and still gets the Refs: trailer at the end, as before.
+    It '<Variant> appends the trailer to an editor message (source "<Source>") when the key is <Value>' -ForEach @(
+        foreach ($v in 'ps1', 'sh')
+        {
+            foreach ($source in '', 'template')
+            {
+                @{ Variant = $v; Source = $source; Value = 'false' }
+                @{ Variant = $v; Source = $source; Value = 'unset' }
+            }
+        }
+    ) {
+        if ($Value -eq 'unset')
+        {
+            & git -C $script:Repo config --unset hooks.adoInlineWorkItem 2>&1 | Out-Null
+        }
+        else
+        {
+            & git -C $script:Repo config hooks.adoInlineWorkItem $Value 2>&1 | Out-Null
+        }
+        Set-TestBranch -Repo $script:Repo -Branch 'feature/123-foo'
+        Set-Content -Path $script:MsgFile -Value "add the endpoint`n`n# Please enter the commit message.`n" -NoNewline
+        Invoke-Hook -Variant $Variant -Repo $script:Repo -MsgFile $script:MsgFile -Source $Source
+        (Get-Content -Path $script:MsgFile -Raw).TrimEnd() |
+            Should -Be "add the endpoint`n`n# Please enter the commit message.`n`nRefs: AB#123"
+    }
+
+    It '<Variant> does not pre-fill an empty editor message when the key is off' -ForEach $script:Variants {
+        & git -C $script:Repo config hooks.adoInlineWorkItem false 2>&1 | Out-Null
+        Set-TestBranch -Repo $script:Repo -Branch 'feature/123-foo'
+        Set-Content -Path $script:MsgFile -Value "`n# Please enter the commit message.`n" -NoNewline
+        Invoke-Hook -Variant $Variant -Repo $script:Repo -MsgFile $script:MsgFile
+        $content = Get-Content -Path $script:MsgFile -Raw
+        $content | Should -Not -Match '\[#123\]'
+        $content.TrimEnd() | Should -Match "`nRefs: AB#123$"
     }
 }
