@@ -244,8 +244,8 @@ A sh dispatcher that delegates to `.ps1` (if pwsh is available) or `.sh`
   right after the message text, above the `#` comment lines and the `commit.verbose`
   scissors line, since git drops everything from that line down. With no text yet, the
   first line stays blank for the subject and the trailer goes two lines below it. Saving
-  that message unedited commits the trailer alone instead of aborting, so delete the
-  trailer line too to abort.
+  that message unedited still aborts the commit: the `commit-msg` empty-message check
+  blocks a message with only trailers.
 - Skip merge and squash commits
 - Skip configurable branches (default: `main`, `master`, `develop`, `staging`, `test`, `deploy/*`)
 - Skip if the trailer is already present (safe to `--amend`)
@@ -277,8 +277,8 @@ git commit                               on users/me/123-slug ->  editor opens w
   type, the line is the placeholder `type(scope): [#id] `. The commit-format check rejects
   the placeholder, and a pre-filled line left with no description, so replace or finish it.
   A message that already has text (such as a `git commit -t` template with a subject) is
-  left as it is. With the commit-format check off in a repo, a pre-filled line saved
-  unedited is committed as it is, where git would otherwise abort an empty message.
+  left as it is. Saving the pre-filled line unedited aborts the commit, even with the
+  commit-format check off: the `commit-msg` empty-message check blocks it.
 - `--amend`, `-c`/`-C`, merge and squash messages are left as they are, with no `[#id]`
   and no trailer.
 - The type comes from the subject when it starts with one of the commit-format types,
@@ -321,10 +321,24 @@ out to cross-platform binaries.
 
 ### `commit-msg`
 
-Two independent checks: the commit-format check and the AI-reference scan. Each has
-its own config key and its own bypass variable. Both run, so one commit reports every
-problem. Git invokes `commit-msg <path-to-commit-msg-file>`, so the hook sees the final
-message text regardless of `-m`, `-F`, an editor, `--amend`, or a merge.
+Three independent checks: the empty-message check, the commit-format check and the
+AI-reference scan. Each has its own bypass variable, and the last two their own config
+key. All three run, so one commit reports every problem. Git invokes
+`commit-msg <path-to-commit-msg-file>`, so the hook sees the final message text regardless
+of `-m`, `-F`, an editor, `--amend`, or a merge. Comment lines, and with `commit.verbose`
+everything from the scissors line down, are not part of the message.
+
+#### Empty-message check
+
+Runs in every repo. Blocks a message whose only text is trailers (`Refs:`,
+`Signed-off-by:`, `Co-authored-by:`, `Reviewed-by:`, `Acked-by:`, `Tested-by:`,
+`Reported-by:`, `Helped-by:`, `Cc:`) or a bare pre-filled subject such as
+`feat: [#123]` or `type(scope): [#123]`. `prepare-commit-msg` writes those into an editor
+message before you type anything, so without this check, saving the message unedited
+would commit them instead of aborting. A message with no text at all passes this check,
+and git aborts it itself.
+
+Bypass one commit: `SKIP_EMPTY_MESSAGE=1 git commit ...`
 
 #### Commit-format check
 

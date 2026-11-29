@@ -1,5 +1,6 @@
 #Requires -Version 7
-# Behavioural tests for the commit-format check in git/templates/hooks/commit-msg. The
+# Behavioural tests for the commit-format and empty-message checks in
+# git/templates/hooks/commit-msg. The
 # hook is POSIX sh, so the suite drives the shipped hook directly through a real bash
 # (skip, not false-green, when absent), against throwaway repos that set
 # work.commitFormat (or leave it unset). Every git call sees an empty global config and
@@ -211,5 +212,76 @@ Describe 'git/templates/hooks/commit-msg format check' -Skip:(-not $script:HasBa
         $r.ExitCode | Should -Not -Be 0
         $r.Output | Should -Match 'Commit-format check blocked'
         $r.Output | Should -Match 'AI-reference scan blocked'
+    }
+}
+
+# The empty-message check runs in every repo, whatever the work.* keys say.
+# prepare-commit-msg writes a Refs: trailer (personal) or a pre-filled subject (work) into
+# an editor message, so saving it unedited must still abort the commit.
+Describe 'git/templates/hooks/commit-msg empty-message check' -Skip:(-not $script:HasBash) {
+    BeforeAll {
+        $script:Scissors = '# ------------------------ >8 ------------------------'
+    }
+
+    It 'blocks a message with nothing but "<Case>" (work.commitFormat <Format>)' -ForEach @(
+        foreach ($format in '', 'true')
+        {
+            @{ Format = $format; Case = 'a Refs: trailer'; Message = "`n`nRefs: AB#123`n`n# Please enter the commit message.`n" }
+            @{ Format = $format; Case = 'a JIRA trailer'; Message = "Refs: PROJ-123`n" }
+            @{ Format = $format; Case = 'trailers'; Message = "Refs: AB#123`nSigned-off-by: Someone <someone@example.invalid>`n" }
+            @{ Format = $format; Case = 'a CRLF trailer'; Message = "Refs: AB#123`r`n" }
+            @{ Format = $format; Case = 'a pre-filled subject'; Message = "feat: [#123] `n# Please enter the commit message.`n" }
+            @{ Format = $format; Case = 'the pre-filled placeholder'; Message = "type(scope): [#123] `n`n# Please enter the commit message.`n" }
+        }
+    ) {
+        $repo = New-TestRepo -CommitFormat $Format
+        $r = Invoke-CommitMsgHook -Repo $repo -Message $Message
+        $r.ExitCode | Should -Not -Be 0
+        $r.Output | Should -Match 'Empty-message check blocked'
+        $r.Output | Should -Match 'SKIP_EMPTY_MESSAGE=1'
+    }
+
+    It 'ignores the diff below the commit.verbose scissors line' {
+        $repo = New-TestRepo
+        $message = "`n`nRefs: AB#123`n`n# Please enter the commit message.`n$script:Scissors`n# Do not modify or remove the line above.`ndiff --git a/a b/a`n+real code`n"
+        $r = Invoke-CommitMsgHook -Repo $repo -Message $message
+        $r.ExitCode | Should -Not -Be 0
+        $r.Output | Should -Match 'Empty-message check blocked'
+    }
+
+    It 'allows "<Case>"' -ForEach @(
+        @{ Case = 'a subject and a trailer'; Message = "fix the parser`n`nRefs: AB#123`n`n# Please enter the commit message.`n# ------------------------ >8 ------------------------`ndiff --git a/a b/a`n" }
+        @{ Case = 'a finished pre-filled subject'; Message = "feat: [#123] add the endpoint`n# Please enter the commit message.`n" }
+        @{ Case = 'a conventional subject'; Message = 'feat: add the endpoint' }
+        @{ Case = 'a merge'; Message = "Merge branch 'feature/123-foo'`n`nRefs: AB#123`n" }
+        @{ Case = 'a fixup'; Message = "fixup! fix the parser`n`nRefs: AB#123`n" }
+        # An empty message is git's to abort.
+        @{ Case = 'comments only'; Message = "`n# Please enter the commit message.`n" }
+    ) {
+        $repo = New-TestRepo
+        $r = Invoke-CommitMsgHook -Repo $repo -Message $Message
+        $r.ExitCode | Should -Be 0 -Because $r.Output
+    }
+
+    It 'honours SKIP_EMPTY_MESSAGE=1' {
+        $repo = New-TestRepo
+        $r = Invoke-CommitMsgHook -Repo $repo -Message "Refs: AB#123`n" -Env @{ SKIP_EMPTY_MESSAGE = '1' }
+        $r.ExitCode | Should -Be 0 -Because $r.Output
+    }
+
+    It 'still runs the format check when SKIP_EMPTY_MESSAGE=1' {
+        $repo = New-TestRepo -CommitFormat 'true'
+        $r = Invoke-CommitMsgHook -Repo $repo -Message "Refs: AB#123`n" -Env @{ SKIP_EMPTY_MESSAGE = '1' }
+        $r.ExitCode | Should -Not -Be 0
+        $r.Output | Should -Match 'Commit-format check blocked'
+        $r.Output | Should -Not -Match 'Empty-message check blocked'
+    }
+
+    It 'reports the empty-message and format checks in one run' {
+        $repo = New-TestRepo -CommitFormat 'true'
+        $r = Invoke-CommitMsgHook -Repo $repo -Message "Refs: AB#123`n"
+        $r.ExitCode | Should -Not -Be 0
+        $r.Output | Should -Match 'Empty-message check blocked'
+        $r.Output | Should -Match 'Commit-format check blocked'
     }
 }

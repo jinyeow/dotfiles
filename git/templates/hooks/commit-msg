@@ -2,21 +2,31 @@
 # Commit-message hard blocks. Global hook via the [hook "dotfiles-commit-msg"] stanza in
 # git/gitconfig; git invokes commit-msg as `commit-msg <path-to-commit-msg-file>`, which
 # already gives the final message text regardless of -m/-F/editor/--amend/merge — no
-# need to parse argv. Two independent checks run from this one hook. Each has its own
-# config key and its own bypass, and both run, so one commit reports every problem.
+# need to parse argv. Three independent checks run from this one hook. Each has its own
+# bypass, and all of them run, so one commit reports every problem.
 #
-#  1. Commit-format check. Runs when
-#     `git config --type=bool --get work.commitFormat` prints `true`. Nothing sets the
-#     key by default (see git/README.md). The subject line (first non-comment, non-blank
-#     line, CR stripped) must match  <type>(<scope>)?!?: [#<id>] <description>  with type
-#     one of feat|fix|refactor|chore|docs|style|test|ci|build|perf|revert, e.g.
+#  1. Empty-message check. Runs in every repo. Blocks a message with nothing to say: its
+#     only text (comment lines and everything from git's commit.verbose scissors line down
+#     left out) is trailers such as `Refs: AB#123` or `Signed-off-by: ...`, or a subject
+#     that prepare-commit-msg pre-filled and nobody finished, such as `feat: [#123]`.
+#     prepare-commit-msg writes those into an editor message before you type anything,
+#     so without this check, saving the message unedited would commit them instead of
+#     aborting. An empty message passes here; git aborts it itself.
+#     Bypass one commit:  SKIP_EMPTY_MESSAGE=1 git commit ...
+#
+#  2. Commit-format check. Runs when
+#     `git config --type=bool --get work.commitFormat` prints `true`. git/gitconfig-work
+#     sets the key, so the check runs in work repos (see git/README.md). The subject line
+#     (first non-comment, non-blank line above any scissors line, CR stripped) must
+#     match  <type>(<scope>)?!?: [#<id>] <description>  with type one of
+#     feat|fix|refactor|chore|docs|style|test|ci|build|perf|revert, e.g.
 #     `feat(api): [#123] add the endpoint`. Subjects starting `Merge `, `Revert "`,
 #     `Reapply "`, `fixup! `, `squash! ` or `amend! ` pass untouched. When the subject
 #     uses an old style (`[#123]-feat...` prefix, `AB#123`, bare `#123` without
 #     brackets) the error says so.
 #     Bypass one commit:  SKIP_COMMIT_FORMAT=1 git commit ...
 #
-#  2. AI-reference scan. Hard-blocks AI/Claude/Codex/Copilot/co-authorship references.
+#  3. AI-reference scan. Hard-blocks AI/Claude/Codex/Copilot/co-authorship references.
 #     Layer 2 of #219 — a hard-block backstop for the prompt-level "don't reference AI
 #     tools in commits" rule, which already failed once.
 #     Scoped to work repos only: the scan runs when
@@ -31,7 +41,7 @@
 #     a missing wordlist in a scoped-in repo is the latter.
 #     Bypass one commit:  SKIP_AI_REFERENCE_SCAN=1 git commit ...
 #
-# For either key: if it is unset, false or not a boolean, or this is not a repo, that
+# For either work.* key: if it is unset, false or not a boolean, or this is not a repo, that
 # check ALLOWS.
 
 MSG_FILE="$1"
@@ -47,12 +57,36 @@ WORDLIST="$DIR/../../../ai-agents/_shared/banned-ai-terms.txt"
 PATTERNS=""
 trap '[ -z "$PATTERNS" ] || rm -f "$PATTERNS"' EXIT
 
+check_empty_message() {
+    [ "$SKIP_EMPTY_MESSAGE" = "1" ] && return 0
+
+    # The message as git will keep it: no scissors line and below, no comments, no blank
+    # lines, CR stripped.
+    text=$(sed '/^# -* >8 -*$/,$d' "$MSG_FILE" | grep -v '^#' | tr -d '\r' | grep -v '^[[:space:]]*$')
+    [ -n "$text" ] || return 0
+
+    # Lines with something to say: not a trailer, and not a bare `type(scope): [#id]`.
+    if printf '%s\n' "$text" |
+        grep -Eiv '^(Refs|Signed-off-by|Co-authored-by|Reviewed-by|Acked-by|Tested-by|Reported-by|Helped-by|Cc): ' |
+        grep -Evq '^[a-z]+(\([^)]*\))?!?: \[#[0-9]+\][[:space:]]*$'; then
+        return 0
+    fi
+
+    echo "" >&2
+    echo "Empty-message check blocked this commit: the message has only trailers or an unfinished subject:" >&2
+    printf '%s\n' "$text" | sed 's/^/  /' >&2
+    echo "Write a subject (and a body if needed), or leave the message empty to abort." >&2
+    echo "Bypass this one commit with:  SKIP_EMPTY_MESSAGE=1 git commit ..." >&2
+    return 1
+}
+
 check_commit_format() {
     [ "$(git config --type=bool --get work.commitFormat 2>/dev/null)" = "true" ] || return 0
     [ "$SKIP_COMMIT_FORMAT" = "1" ] && return 0
 
-    # git drops leading blank lines, so the subject is the first non-blank one.
-    subject=$(grep -v '^#' "$MSG_FILE" | tr -d '\r' | grep -v '^[[:space:]]*$' | head -n 1)
+    # git drops leading blank lines, so the subject is the first non-blank one. With
+    # commit.verbose, the diff below the scissors line is not part of the message.
+    subject=$(sed '/^# -* >8 -*$/,$d' "$MSG_FILE" | grep -v '^#' | tr -d '\r' | grep -v '^[[:space:]]*$' | head -n 1)
     [ -n "$subject" ] || return 0
 
     case "$subject" in
@@ -117,6 +151,7 @@ check_ai_reference() {
 }
 
 status=0
+check_empty_message || status=1
 check_commit_format || status=1
 check_ai_reference || status=1
 exit "$status"
