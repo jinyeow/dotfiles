@@ -64,7 +64,7 @@ Describe 'agent skill source layout' {
         # #115: lenses.md / findings-schema.md / review-rubric.md / reviewer-models.md live at
         # the portable ai-agents/skills/_shared/ (projected with the review skills below) — the
         # Claude-scoped claude/skills/_shared/ no longer exists. ai-agents/_shared/ (no `skills/`
-        # segment) holds only the hooks' banned-ai-terms.txt wordlist; the stale review-contract
+        # segment) holds only the hooks' data (banned-ai-terms.txt, destructive-git-rules.json); the stale review-contract
         # copy that used to sit beside it is gone and must not come back.
         $portableSkillsShared = Join-Path $portable '_shared'
         foreach ($name in @('lenses.md', 'findings-schema.md', 'review-rubric.md', 'reviewer-models.md', 'review-comments.md'))
