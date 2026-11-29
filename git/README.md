@@ -21,7 +21,7 @@ Git configuration, global ignore rules and attributes, commit template, and glob
 | `gitconfig-work` | `~/.gitconfig-work` | Work overrides; included per repo by the `[includeIf]` blocks in `~/.gitconfig.local`. Sets `work.aiReferenceScan = true`, `work.commitFormat = true` and `hooks.adoInlineWorkItem = true`, and adds the work-only hook stanzas. Ends by including the untracked `~/.gitconfig-work.local` |
 | `gitignore` | `~/.gitignore` | Global ignore rules |
 | `gitignore-work` | `~/.gitignore-work` | Global ignore rules for work repos. Replaces `gitignore` there via `core.excludesFile` in `gitconfig-work`. Adds .NET, Terraform, and Azure Functions build output, plus AI tooling files |
-| `gitmessage` | `~/.gitmessage` | Commit message template |
+| `gitmessage` | `~/.gitmessage` | Commit message template, all comments: the personal (`Refs:` trailer) and work (`[#id]` in the subject) formats |
 | `gitattributes` | `~/.gitattributes` | Global attributes (`core.attributesfile`). Per-type whitespace rules for formats indented with tabs (Go, Makefiles, `.gitmodules`, TSV) |
 | `templates/` | `~/.git_templates/` | Global hook scripts in `templates/hooks/`, run by the `[hook "dotfiles-<event>"]` stanzas in `gitconfig`. Work-only hook scripts in `templates/work-hooks/`, run by the `[hook "work-*"]` stanzas in `gitconfig-work` |
 
@@ -240,6 +240,12 @@ A sh dispatcher that delegates to `.ps1` (if pwsh is available) or `.sh`
 
   Refs: AB#1234
   ```
+- In an editor commit (plain `git commit`, `commit.template`, `--amend`), put the trailer
+  right after the message text, above the `#` comment lines and the `commit.verbose`
+  scissors line, since git drops everything from that line down. With no text yet, the
+  first line stays blank for the subject and the trailer goes two lines below it. Saving
+  that message unedited commits the trailer alone instead of aborting, so delete the
+  trailer line too to abort.
 - Skip merge and squash commits
 - Skip configurable branches (default: `main`, `master`, `develop`, `staging`, `test`, `deploy/*`)
 - Skip if the trailer is already present (safe to `--amend`)

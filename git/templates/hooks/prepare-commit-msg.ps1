@@ -144,10 +144,55 @@ else
     exit 0
 }
 
-$content = Get-Content -Path $CommitMsgFile -Raw
-# Skip if trailer already present (e.g. amending an already-tagged commit)
-if ($content -match [regex]::Escape($trailer)) { exit 0 }
+$content = [string](Get-Content -Path $CommitMsgFile -Raw)
+if ($CommitSource -eq 'message')
+{
+    # Skip if trailer already present
+    if ($content -match [regex]::Escape($trailer)) { exit 0 }
 
-# Append as a git trailer — blank line separates body from footer
-$newContent = $content.TrimEnd() + "`n`n$trailer`n"
-Set-Content -Path $CommitMsgFile -Value $newContent -NoNewline
+    # Append as a git trailer — blank line separates body from footer
+    $newContent = $content.TrimEnd() + "`n`n$trailer`n"
+    Set-Content -Path $CommitMsgFile -Value $newContent -NoNewline
+    exit 0
+}
+
+# An editor message (plain `git commit`, commit.template, --amend): git strips the `#`
+# comment lines, and with commit.verbose everything from the scissors line down, so the
+# trailer goes right after the message text, above the comments. With no text yet, the
+# first line stays blank for the subject and the trailer goes two lines below it.
+# Keep this block in step with prepare-commit-msg.sh.
+$lines = @(if ($content) { $content.TrimEnd("`n") -split "`n" })
+$cut = $lines.Count
+for ($i = 0; $i -lt $lines.Count; $i++)
+{
+    if ($lines[$i] -cmatch '^# -* >8 -*$') { $cut = $i; break }
+}
+
+# Skip if trailer already present (e.g. amending an already-tagged commit)
+$last = -1
+for ($i = 0; $i -lt $cut; $i++)
+{
+    if ($lines[$i].StartsWith('#')) { continue }
+    if ($lines[$i].Contains($trailer)) { exit 0 }
+    if ($lines[$i].Trim()) { $last = $i }
+}
+
+$out = [System.Collections.Generic.List[string]]::new()
+if ($last -ge 0)
+{
+    $out.AddRange([string[]]$lines[0..$last])
+    $out.Add('')
+    $out.Add($trailer)
+    $start = $last + 1
+}
+else
+{
+    $out.Add('')
+    $out.Add('')
+    $out.Add($trailer)
+    $start = 0
+    while ($start -lt $cut -and -not $lines[$start].Trim()) { $start++ }
+}
+if ($start -lt $lines.Count -and $lines[$start].Trim()) { $out.Add('') }
+for ($i = $start; $i -lt $lines.Count; $i++) { $out.Add($lines[$i]) }
+Set-Content -Path $CommitMsgFile -Value (($out -join "`n") + "`n") -NoNewline

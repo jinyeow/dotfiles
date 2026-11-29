@@ -128,9 +128,46 @@ else
     fi
 fi
 
-# Skip if trailer already present (e.g. amending an already-tagged commit)
-grep -qF "$TRAILER" "$COMMIT_MSG_FILE" && exit 0
+if [ "$COMMIT_SOURCE" = "message" ]; then
+    # Skip if trailer already present
+    grep -qF "$TRAILER" "$COMMIT_MSG_FILE" && exit 0
 
-# Append as a git trailer — blank line separates body from footer
-TRIMMED=$(sed -e 's/[[:space:]]*$//' "$COMMIT_MSG_FILE" | sed -e '/./,$!d' | sed -e :a -e '/^\n*$/{$d;N;ba}')
-printf '%s\n\n%s\n' "$TRIMMED" "$TRAILER" > "$COMMIT_MSG_FILE"
+    # Append as a git trailer — blank line separates body from footer
+    TRIMMED=$(sed -e 's/[[:space:]]*$//' "$COMMIT_MSG_FILE" | sed -e '/./,$!d' | sed -e :a -e '/^\n*$/{$d;N;ba}')
+    printf '%s\n\n%s\n' "$TRIMMED" "$TRAILER" > "$COMMIT_MSG_FILE"
+    exit 0
+fi
+
+# An editor message (plain `git commit`, commit.template, --amend): git strips the `#`
+# comment lines, and with commit.verbose everything from the scissors line down, so the
+# trailer goes right after the message text, above the comments. With no text yet, the
+# first line stays blank for the subject and the trailer goes two lines below it.
+# Keep this block in step with prepare-commit-msg.ps1.
+
+# Skip if trailer already present (e.g. amending an already-tagged commit)
+sed '/^# -* >8 -*$/,$d' "$COMMIT_MSG_FILE" | grep -v '^#' | grep -qF "$TRAILER" && exit 0
+
+NEW=$(awk -v trailer="$TRAILER" '
+    { line[NR] = $0 }
+    !cut && /^# -* >8 -*$/ { cut = NR }
+    END {
+        top = cut ? cut - 1 : NR
+        last = 0
+        for (i = 1; i <= top; i++)
+            if (line[i] !~ /^#/ && line[i] ~ /[^[:space:]]/) last = i
+        if (last) {
+            for (i = 1; i <= last; i++) print line[i]
+            print ""
+            print trailer
+            start = last + 1
+        } else {
+            print ""
+            print ""
+            print trailer
+            start = 1
+            while (start <= top && line[start] !~ /[^[:space:]]/) start++
+        }
+        if (start <= NR && line[start] ~ /[^[:space:]]/) print ""
+        for (i = start; i <= NR; i++) print line[i]
+    }' "$COMMIT_MSG_FILE") || exit 0
+printf '%s\n' "$NEW" > "$COMMIT_MSG_FILE"

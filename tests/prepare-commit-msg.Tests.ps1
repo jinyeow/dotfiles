@@ -389,11 +389,12 @@ Describe 'prepare-commit-msg hooks, ADO work item inline (ps1 + sh)' {
     }
 
     # The personal profile: with the key off or unset, an editor commit gets no pre-filled
-    # subject and still gets the Refs: trailer at the end, as before.
-    It '<Variant> appends the trailer to an editor message (source "<Source>") when the key is <Value>' -ForEach @(
+    # subject and still gets the Refs: trailer, right after the message text and above the
+    # comment lines.
+    It '<Variant> adds the trailer to an editor message (source "<Source>") when the key is <Value>' -ForEach @(
         foreach ($v in 'ps1', 'sh')
         {
-            foreach ($source in '', 'template')
+            foreach ($source in '', 'template', 'commit')
             {
                 @{ Variant = $v; Source = $source; Value = 'false' }
                 @{ Variant = $v; Source = $source; Value = 'unset' }
@@ -411,8 +412,8 @@ Describe 'prepare-commit-msg hooks, ADO work item inline (ps1 + sh)' {
         Set-TestBranch -Repo $script:Repo -Branch 'feature/123-foo'
         Set-Content -Path $script:MsgFile -Value "add the endpoint`n`n# Please enter the commit message.`n" -NoNewline
         Invoke-Hook -Variant $Variant -Repo $script:Repo -MsgFile $script:MsgFile -Source $Source
-        (Get-Content -Path $script:MsgFile -Raw).TrimEnd() |
-            Should -Be "add the endpoint`n`n# Please enter the commit message.`n`nRefs: AB#123"
+        Get-Content -Path $script:MsgFile -Raw |
+            Should -Be "add the endpoint`n`nRefs: AB#123`n`n# Please enter the commit message.`n"
     }
 
     It '<Variant> does not pre-fill an empty editor message when the key is off' -ForEach $script:Variants {
@@ -420,8 +421,75 @@ Describe 'prepare-commit-msg hooks, ADO work item inline (ps1 + sh)' {
         Set-TestBranch -Repo $script:Repo -Branch 'feature/123-foo'
         Set-Content -Path $script:MsgFile -Value "`n# Please enter the commit message.`n" -NoNewline
         Invoke-Hook -Variant $Variant -Repo $script:Repo -MsgFile $script:MsgFile
-        $content = Get-Content -Path $script:MsgFile -Raw
-        $content | Should -Not -Match '\[#123\]'
-        $content.TrimEnd() | Should -Match "`nRefs: AB#123$"
+        Get-Content -Path $script:MsgFile -Raw | Should -Be "`n`nRefs: AB#123`n`n# Please enter the commit message.`n"
+    }
+}
+
+# The personal profile with commit.verbose (set in git/gitconfig) and commit.template:
+# git writes the template, its own comments, a scissors line and the diff before the hook
+# runs, and drops everything from the scissors line down when it cleans up the message.
+# The Refs: trailer must go above the scissors line and the comments, or it is lost.
+Describe 'prepare-commit-msg hooks, Refs: trailer in a verbose editor message (ps1 + sh)' {
+    BeforeAll {
+        $script:Scissors = '# ------------------------ >8 ------------------------'
+        $script:Verbose = "# Please enter the commit message for your changes.`n#`n$script:Scissors`n# Do not modify or remove the line above.`ndiff --git a/a b/a`n+Refs: AB#123 in the diff only`n"
+        $script:Template = "# <type>(<scope>): <description>`n# |<----  Using a Maximum Of 50 Characters  ---->|`n`n# Blank line between subject and body.`n"
+
+        # What git keeps of the message: the lines above the scissors line, with comments
+        # and surplus blank lines removed.
+        function Get-CleanMessage
+        {
+            param([string] $Text)
+            $kept = ($Text -split "(?m)^$([regex]::Escape($script:Scissors))$", 2)[0]
+            return (@($kept | & git stripspace --strip-comments) -join "`n")
+        }
+    }
+
+    BeforeEach {
+        $script:Repo = New-TestRepo
+        $script:MsgFile = Join-Path $script:Repo 'COMMIT_EDITMSG'
+        Set-TestBranch -Repo $script:Repo -Branch 'feature/123-foo'
+    }
+
+    AfterEach {
+        Remove-Item -Path $script:Repo -Recurse -Force -ErrorAction SilentlyContinue
+    }
+
+    It '<Variant> puts the trailer above the comments and the scissors line (<Case>)' -ForEach @(
+        foreach ($v in 'ps1', 'sh')
+        {
+            @{ Variant = $v; Case = 'plain git commit'; Source = ''; WithTemplate = $false }
+            @{ Variant = $v; Case = 'commit.template'; Source = 'template'; WithTemplate = $true }
+        }
+    ) {
+        $body = if ($WithTemplate) { "$script:Template`n$script:Verbose" } else { "`n$script:Verbose" }
+        Set-Content -Path $script:MsgFile -Value $body -NoNewline
+        Invoke-Hook -Variant $Variant -Repo $script:Repo -MsgFile $script:MsgFile -Source $Source
+
+        $text = Get-Content -Path $script:MsgFile -Raw
+        $text | Should -Be ("`n`nRefs: AB#123`n`n" + $body.TrimStart("`n"))
+        # The first line stays blank for the subject.
+        $text.Split("`n")[0] | Should -Be ''
+        $text.IndexOf('Refs: AB#123') | Should -BeLessThan $text.IndexOf($script:Scissors)
+
+        # The subject written on the first line, then git's cleanup, keeps the trailer.
+        Get-CleanMessage -Text ('fix the parser' + $text) | Should -Be "fix the parser`n`nRefs: AB#123"
+    }
+
+    It '<Variant> puts the trailer after the message text of an amended commit' -ForEach $script:Variants {
+        $body = "fix the parser`n`nA body line.`n`n$script:Verbose"
+        Set-Content -Path $script:MsgFile -Value $body -NoNewline
+        Invoke-Hook -Variant $Variant -Repo $script:Repo -MsgFile $script:MsgFile -Source 'commit'
+
+        $text = Get-Content -Path $script:MsgFile -Raw
+        $text | Should -Be "fix the parser`n`nA body line.`n`nRefs: AB#123`n`n$script:Verbose"
+        Get-CleanMessage -Text $text | Should -Be "fix the parser`n`nA body line.`n`nRefs: AB#123"
+    }
+
+    It '<Variant> leaves a message that already has the trailer above the scissors line unchanged' -ForEach $script:Variants {
+        $body = "fix the parser`n`nRefs: AB#123`n`n$script:Verbose"
+        Set-Content -Path $script:MsgFile -Value $body -NoNewline
+        Invoke-Hook -Variant $Variant -Repo $script:Repo -MsgFile $script:MsgFile -Source 'commit'
+        Get-Content -Path $script:MsgFile -Raw | Should -Be $body
     }
 }
