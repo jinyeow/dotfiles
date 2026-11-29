@@ -41,7 +41,7 @@ Codex reads this file directly as `~/.codex/AGENTS.md`.
 - When a reviewer from another model family is available (another coding agent's MCP server or CLI), a review offers it as a second opinion and asks me once. When none is available, don't ask.
 - When I approve a second opinion, that approval covers the permission and approval requests that reviewer raises while it does the review: approve them by default without asking me again. The approval ends with that review and covers the review only. The reviewer stays read-only, so anything that would edit files, run destructive commands, push, or post still needs my explicit go-ahead.
 - Report its findings separately from your own, grouped by severity, and name the model. I decide what to apply; never auto-apply findings.
-- When I'm stuck on a bug after about two attempts, suggest handing the debugging context to another available model before a third attempt, and wait for my go-ahead.
+- When I'm stuck on a bug after about two attempts, attack the premise before a third: write down the one assumption every failed fix shared, and test it directly with an observation that would come out differently if it were false. If it holds, suggest handing the debugging context to another available model, and wait for my go-ahead.
 
 ## Project brain
 
@@ -65,6 +65,7 @@ Applies to every prompt you author for a downstream model — subagent prompts, 
 - **Name the output format** and a length cap — not just "be concise."
 - **Show an example when format is load-bearing**. Give 1–2 input→output pairs (few-shot) when the exact shape matters; skip it for simple prompts.
 - **State acceptance criteria** — what "good" looks like and how it will be judged.
+- **The brief is the whole bar**. A subagent meets the criteria in its brief and adds no gates, reviews or extra scope of its own; it reports a gap it notices instead of acting on it.
 - **Make it prove it**. Require evidence before "done" — cite file:line or command output rather than asserting completion. Cuts fabricated status on long runs (hygiene, not a guarantee).
 - **Set provenance rules for research prompts**. Cite sources, quote evidence, say "unknown" when unsupported.
 - **Iterate, don't one-shot**. For artifact-producing prompts (drafts, docs, designs), ask for draft → self-critique → revise, not a single pass.

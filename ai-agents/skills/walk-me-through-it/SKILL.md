@@ -102,6 +102,15 @@ All modes adapt depth as we go: a question is the signal to go deeper on that th
 means the current level is right. Answer from the code — read the surrounding file when a question
 needs more context than the hunk shows.
 
+**"Why is it like this?" — answer from the record, not the code.** When I ask why existing code
+is shaped the way it is (not what it does), read the history before guessing:
+`git log -S'<symbol>' -- <path>` for when it appeared, `git log -L<start>,<end>:<path>` for how
+those lines changed (both work in a colocated jj repo), then the PR that merged the commit, with
+its description and comments (`gh pr view <n> --comments`; on Azure DevOps, `az repos pr show
+--id <n>` and its threads). Quote what the authors wrote, cite the commit or PR, and label
+anything you infer as inferred. If the record is silent, say so rather than inventing a reason.
+This "why" step is adapted from the `why` skill in pstack by Lauren Tan (MIT).
+
 ## 7. Close out and record
 
 When the tour ends (or I say stop):

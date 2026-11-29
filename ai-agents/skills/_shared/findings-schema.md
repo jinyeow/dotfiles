@@ -45,6 +45,7 @@ Quality bar and severity matrix: [`review-rubric.md`](review-rubric.md). Lenses:
 | `summary` | string | one-line problem statement |
 | `fix_approach` | string | concrete remedy (prefer "delete X" over "rename Y") |
 | `evidence` | object | `{ hunk, snippet_hash, rationale }`: why it is real; for `introduced`, why the diff caused it |
+| `repro` | object \| null | `{ command, observed, expected }`: the exact command the validator ran, what it printed, and what the intent requires. Required for a HIGH finding on the `bugs` lens when a cheap run exists (see `lenses.md`); otherwise optional |
 
 Validate every record against this schema before writing. An invalid record fails that
 subagent's result and does not enter the store.

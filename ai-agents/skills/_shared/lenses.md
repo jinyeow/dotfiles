@@ -157,6 +157,9 @@ the same brief with one claim, and is never told that an earlier validator disag
   commands for this. It changes files only in a temp copy, never in the worktree, and makes no
   writes to a live service. On Claude Code its allowlist is `Read`, `Grep`, `Glob` and `Bash`;
   on Pi, `read, grep, glob, bash`.
+- Proves a HIGH `bugs` claim with a run when a cheap one exists (a test, a snippet or a crafted
+  input that finishes in about a minute): it records the exact command, what it printed and
+  what the intent requires. With no cheap run, it says why, and reading the code decides.
 - Compares with the merge-base (`git show <base>:<file>`) to decide whether the change
   introduced the problem.
 - Rates likelihood and impact itself, with the rubric, and decides the blocking criterion.
@@ -180,6 +183,7 @@ A validator returns one block per claim, in the order given:
 - Impact: HIGH | MED | LOW (<what happens>)
 - Blocking criterion: <a criterion from review-rubric.md> | none
 - Origin: introduced | pre-existing | partly (<the part the change introduced>)
+- Repro: <command> → <what it printed> (intent requires <expected>) | none (<why no cheap run>)
 - Notes: <what it read or ran, and what that showed>
 ```
 

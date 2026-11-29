@@ -106,9 +106,9 @@ If one is found, ask the user once before step 5 whether to add a second opinion
 
 Fingerprint each finding as `findings-schema.md` defines it. Merge findings that share a fingerprint and keep every member's evidence. A finding that several lenses report appears once, under its primary lens.
 
-Then run the validation pass in `lenses.md`. Give each merged finding to a validation subagent that did not raise it, as a neutral claim and failure scenario, with no rating, no lens or model name, and no count of how many lenses raised it. Validators run in parallel and may run read-only commands to reproduce a claim. Each returns `CONFIRMED`, `PARTIAL`, `REFUTED` or `UNVERIFIABLE`, a corrected location when the given one is wrong, its own likelihood, impact and blocking criterion, and whether the problem is introduced or pre-existing.
+Then run the validation pass in `lenses.md`. Give each merged finding to a validation subagent that did not raise it, as a neutral claim and failure scenario, with no rating, no lens or model name, and no count of how many lenses raised it. Validators run in parallel and may run read-only commands to reproduce a claim. Each returns `CONFIRMED`, `PARTIAL`, `REFUTED` or `UNVERIFIABLE`, a corrected location when the given one is wrong, its own likelihood, impact and blocking criterion, whether the problem is introduced or pre-existing, and, for a HIGH `bugs` claim with a cheap run, the repro it ran.
 
-Record the verdict as `validation_verdict`. Keep `CONFIRMED` findings as `confirmed`, and restate `PARTIAL` ones to the confirmed part. Record `REFUTED` findings as `not_reproduced`. Record `UNVERIFIABLE` findings as `unverified` and list them under Not covered with what was missing; never drop them silently.
+Record the verdict as `validation_verdict`, and a repro as `repro`. Keep `CONFIRMED` findings as `confirmed`, and restate `PARTIAL` ones to the confirmed part. Record `REFUTED` findings as `not_reproduced`. Record `UNVERIFIABLE` findings as `unverified` and list them under Not covered with what was missing; never drop them silently.
 
 ### 8. Rate and decide blocking
 
