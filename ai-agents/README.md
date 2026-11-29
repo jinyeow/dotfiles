@@ -44,23 +44,12 @@ upstream commit `6f7f783` (2026-11-25), each with its `agents/openai.yaml` Codex
 them by copying the upstream folders again; do not edit them in place. `code-review` started
 from upstream's `code-review` at that commit but is now a local skill, so a re-sync skips it.
 
-`cost-analysis`, `cost-estimation` and `cost-optimization` are unedited copies of the `azure-cost`
-plugin's skills in [microsoft/azure-skills](https://github.com/microsoft/azure-skills)
-(`.github/plugins/azure-cost/skills/`) at commit `7847020` (2026-11-20). Re-sync them the same way.
-They prefer the hosted Azure Resource Manager MCP that the plugin bundles, which is not registered
-here, so they use their documented fallback: Cost Management and Retail Prices REST calls through
-an already signed-in Azure CLI. The plugin's fourth skill, `cost-governance`, is left out: its own
-work is creating budgets, and the read-only `azure` MCP's `policy` tools cover its guardrail checks.
-
 - **`agent-staging`** — Per-workspace drop and exchange zone where the developer and their agents leave files for each other across sessions, with an `agent-inputs\` lane and an `agent-outputs\` lane.
 - **`ask-matt`** — Ask which skill or flow fits your situation.
 - **`azure-resource-manager`** — Expert knowledge for Azure Resource Manager development including troubleshooting, best practices, decision making, architecture & design patterns, limits & quotas, security, configuration, integrations & coding patterns, and deployment.
 - **`bicep-tdd`** — Use when authoring or changing Azure Bicep and you want it validated test-first, a local RED→GREEN loop of `bicep build`/`lint`, PSRule for Azure (WAF policy-as-code), and a committed snapshot-compare regression gate, plus Pester golden-fixture tests over the compiled ARM. Needs the **Bicep CLI** on PATH and the **PSRule.Rules.Azure** module (`Install-Module PSRule.Rules.Azure -Scope CurrentUser`); stops at compiled ARM, never authenticates to a tenant.
 - **`codebase-design`** — Shared vocabulary for designing deep modules.
 - **`code-review`** — Review the diff since a fixed point on Standards, Spec and Bugs, plus Security, Performance, Tests, Architecture, Pipelines and Docs lenses picked by what the diff touches.
-- **`cost-analysis`** — Analyze actual Azure spend, bill changes, and AKS or AI costs.
-- **`cost-estimation`** — Forecast Azure spend and price planned resources or workloads.
-- **`cost-optimization`** — Optimize existing Azure resources and analyze Reservations or Savings Plans.
 - **`council`** — Cost-bounded adversarial review of a non-diff artifact.
 - **`critique-plan`** *(trial)* — Stress-test a drafted plan against the project's domain model before any code is written: terminology drift, wrong bounded context, ADR contradictions, bad dependency edges, reinvented concepts. Adapted from [ayoubben18/ab-method](https://github.com/ayoubben18/ab-method) (MIT).
 - **`cross-examine`** — Grill the user on the current diff until they can explain it to a junior engineer and defend it to the reviewer who must approve it, then offer to open the PR.

@@ -140,9 +140,8 @@ namespaces, edit `$namespaces` in `Install-AzureMcp` and the `[mcp_servers.azure
 `codex/config.toml` together (a test compares them), then re-run the module. To move the pin,
 change `$version`; the module updates or downgrades an installed copy to match.
 
-The plugin's Azure skills went with it. The `cost-*` skills are copied into `ai-agents/skills/`
-instead (see [`ai-agents/README.md`](../ai-agents/README.md#skills)); `azure-compliance` and
-`azure-enterprise-infra-planner` were dropped after transcripts showed no use. The
+The plugin's Azure skills went with it. The vendored copies of `azure-compliance` and
+`azure-enterprise-infra-planner` were dropped too, after transcripts showed no use; the
 `skills-custom-2026-11` tag keeps their last copies.
 
 ### Serena per-language reliability

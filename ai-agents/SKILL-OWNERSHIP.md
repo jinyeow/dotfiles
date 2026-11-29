@@ -35,9 +35,7 @@ portable. The skills vendored from
 `domain-modeling`, `implement`, `implement-spec`, `handoff` and the rest listed in `ai-agents/README.md`)
 are portable as shipped upstream: they are unedited copies with upstream's `agents/openai.yaml` Codex
 metadata, and their config lives in the repository's `docs/agents/`. `code-review` started from
-upstream's copy and is now a local skill. The `cost-*` skills vendored from
-[microsoft/azure-skills](https://github.com/microsoft/azure-skills) are portable as shipped too: unedited
-copies that call Azure through the Azure CLI or an MCP server, with nothing runtime-specific. `critique-plan` is portable
+upstream's copy and is now a local skill. `critique-plan` is portable
 too: it dispatches one isolated read-only subagent to critique a plan against `GLOSSARY.md` and the
 ADRs, using `domain-modeling`'s `GLOSSARY-FORMAT.md`/`ADR-FORMAT.md` conventions. Marked trial in
 `ai-agents/README.md`; adapted from [ayoubben18/ab-method](https://github.com/ayoubben18/ab-method)
