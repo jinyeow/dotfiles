@@ -125,6 +125,10 @@ Run these actions in order. Stop at the first failure and report it. Do not skip
    initialize Home Repo"`. `git subtree add` needs a commit to attach to. For an existing brain
    repo, rename its folder to `gateroom` and keep its history. On Windows the rename fails while
    a shell or editor has its working folder inside the brain. Ask the user to close them first.
+   Then always run `git -C <scope>/gateroom config work.aiReferenceScan false`. The Home Repo
+   holds notes that name the models and agent files they are about, and is never pushed, so the
+   AI-reference scan from `git/gitconfig-work` would block its commits. The repo's own config
+   takes precedence over that global setting. Child repos keep the scan.
 2. If you adopt an existing brain repo:
    1. Check that `git status --porcelain` prints nothing. If it prints files, stop and list them.
       The user decides whether to commit or discard them.
@@ -174,6 +178,7 @@ Run these actions in order. Stop at the first failure and report it. Do not skip
 Completion criterion, checked with these commands:
 - `git -C <scope>/gateroom status --short` prints nothing;
 - `git -C <scope>/gateroom log --oneline -1` shows the new commit;
+- `git -C <scope>/gateroom config --get work.aiReferenceScan` prints `false`;
 - `<scope>/gateroom/brain` holds `index.md`, `log.md`, `registry.json`, `templates/` and `adr/`;
 - no instruction file in the Home Repo (`AGENTS.md`, `CLAUDE.md`, `repos/`, `skills/`, `wiki/`)
   uses a path into the source repo that installs the global rules and skills. Read each path
