@@ -414,7 +414,7 @@ function Install-Git
     }
     New-GitIncludeStub @params
 
-    # ~/.gitconfig-work — referenced by [includeIf] inside gitconfig.
+    # ~/.gitconfig-work — loaded by the [includeIf] blocks in ~/.gitconfig.local.
     $params = @{
         StubPath = Join-Path $env:USERPROFILE '.gitconfig-work'
         RealSource = Join-Path $Dotfiles 'git\gitconfig-work'

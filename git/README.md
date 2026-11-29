@@ -9,19 +9,22 @@ Git configuration, global ignore rules and attributes, commit template, and glob
 | git 2.54+ | Config-based hooks (`[hook]` stanzas). Older git ignores them, so no global hook runs | `winget install Git.Git` |
 | [delta](https://github.com/dandavison/delta) | Pager, diff viewer | `winget install dandavison.delta` / `cargo install git-delta` |
 | [nvim](https://neovim.io) | Commit editor | see `nvim/` |
-| pwsh 7+ | PowerShell hook variant | `winget install Microsoft.PowerShell` |
+| pwsh 7+ | PowerShell hook variant; the JSON check and PowerShell lint in the work hooks | `winget install Microsoft.PowerShell` |
+| PSScriptAnalyzer (optional) | PowerShell lint in the work `push-lint` hook | `Install-Module PSScriptAnalyzer -Scope CurrentUser` |
+| bicep (optional) | Bicep lint in the work `push-lint` hook | `winget install Microsoft.Bicep` |
+| [gitleaks](https://github.com/gitleaks/gitleaks) (optional) | Secret scan in the `pre-commit` hook, skipped with a warning when missing | `winget install gitleaks.gitleaks` |
 
 ## Files
 
 | File | Installed as | Notes |
 |---|---|---|
 | `gitconfig` | `~/.gitconfig` | Base config for all machines. Ends by including the untracked `~/.gitconfig.local` |
-| `gitconfig-work` | `~/.gitconfig-work` | Work overrides; included per repo by the `[includeIf]` blocks in `~/.gitconfig.local`. Sets `work.aiReferenceScan = true`. Ends by including the untracked `~/.gitconfig-work.local` |
+| `gitconfig-work` | `~/.gitconfig-work` | Work overrides; included per repo by the `[includeIf]` blocks in `~/.gitconfig.local`. Sets `work.aiReferenceScan = true`, `work.commitFormat = true` and `hooks.adoInlineWorkItem = true`, and adds the work-only hook stanzas. Ends by including the untracked `~/.gitconfig-work.local` |
 | `gitignore` | `~/.gitignore` | Global ignore rules |
 | `gitignore-work` | `~/.gitignore-work` | Global ignore rules for work repos. Replaces `gitignore` there via `core.excludesFile` in `gitconfig-work`. Adds .NET, Terraform, and Azure Functions build output, plus AI tooling files |
-| `gitmessage` | `~/.gitmessage` | Commit message template |
+| `gitmessage` | `~/.gitmessage` | Commit message template, all comments: the personal (`Refs:` trailer) and work (`[#id]` in the subject) formats |
 | `gitattributes` | `~/.gitattributes` | Global attributes (`core.attributesfile`). Per-type whitespace rules for formats indented with tabs (Go, Makefiles, `.gitmodules`, TSV) |
-| `templates/` | `~/.git_templates/` | Global hook scripts in `templates/hooks/`, run by the `[hook "dotfiles-<event>"]` stanzas in `gitconfig` |
+| `templates/` | `~/.git_templates/` | Global hook scripts in `templates/hooks/`, run by the `[hook "dotfiles-<event>"]` stanzas in `gitconfig`. Work-only hook scripts in `templates/work-hooks/`, run by the `[hook "work-*"]` stanzas in `gitconfig-work` |
 
 ## Key settings
 
@@ -61,9 +64,10 @@ The include chain:
 1. `gitconfig` includes `~/.gitconfig.local` last, so its values win over the base config.
 2. The `[includeIf]` blocks in `~/.gitconfig.local` load `~/.gitconfig-work` for any repo
    with a work remote, and for repos under the work root.
-3. `gitconfig-work` sets `work.aiReferenceScan = true`, then includes
-   `~/.gitconfig-work.local` last. So the work email overrides the personal one only in
-   work repos, and the AI-reference scan runs only there.
+3. `gitconfig-work` sets `work.aiReferenceScan = true`, `work.commitFormat = true` and
+   `hooks.adoInlineWorkItem = true`, then includes `~/.gitconfig-work.local` last. So the
+   work email overrides the personal one only in work repos, and the AI-reference scan,
+   the commit-format check and the inline `[#id]` subject apply only there.
 
 Git ignores a missing include file. Without `~/.gitconfig.local`, no repo gets the work
 identity. The `hasconfig:remote.*.url` conditions need Git 2.36+.
@@ -209,7 +213,9 @@ To see which hooks run for an event, use `git hook list --show-scope pre-commit`
 `core.hooksPath` hid those copies. Now they run after the global hooks, so a repo
 created before this change runs gitleaks and ctags twice. In a work repo the old
 `pre-commit` and `commit-msg` copies can block every commit: they look for the AI-term
-wordlist relative to `.git/hooks`, which is the wrong place. The pre-commit framework
+wordlist relative to `.git/hooks`, which is the wrong place. An old `prepare-commit-msg`
+copy predates `hooks.adoInlineWorkItem`, so it adds a `Refs: AB#123` trailer after the
+global hook has put `[#123]` in the subject. The pre-commit framework
 also keeps such a copy as `pre-commit.legacy` and runs it.
 
 In each existing repo, delete the files in `.git/hooks` that match the names in
@@ -222,7 +228,10 @@ A sh dispatcher that delegates to `.ps1` (if pwsh is available) or `.sh`
 (POSIX fallback). Both implementations:
 
 - Detect JIRA tickets (`WORD-123`) or ADO work items (numeric) from the branch name
-- Append as a footer trailer — keeps the subject line clean for conventional commits:
+- Append as a footer trailer — keeps the subject line clean for conventional commits.
+  This is the personal-profile behaviour (`hooks.adoInlineWorkItem` off or unset), for
+  `-m` and editor commits alike; work repos put an ADO work item in the subject instead
+  (see below):
   ```
   feat(scope): add the thing
 
@@ -234,6 +243,12 @@ A sh dispatcher that delegates to `.ps1` (if pwsh is available) or `.sh`
 
   Refs: AB#1234
   ```
+- In an editor commit (plain `git commit`, `commit.template`, `--amend`), put the trailer
+  right after the message text, above the `#` comment lines and the `commit.verbose`
+  scissors line, since git drops everything from that line down. With no text yet, the
+  first line stays blank for the subject and the trailer goes two lines below it. Saving
+  that message unedited still aborts the commit: the `commit-msg` empty-message check
+  blocks a message with only trailers.
 - Skip merge and squash commits
 - Skip configurable branches (default: `main`, `master`, `develop`, `staging`, `test`, `deploy/*`)
 - Skip if the trailer is already present (safe to `--amend`)
@@ -241,6 +256,52 @@ A sh dispatcher that delegates to `.ps1` (if pwsh is available) or `.sh`
 Override the skip list per-repo:
 ```sh
 git config hooks.skipBranches "main,release/*,hotfix/*"
+```
+
+#### ADO work item in the subject (`hooks.adoInlineWorkItem`)
+
+In work repos the team standard is the work item in the subject, as
+`type(scope): [#id] description`, not a `Refs:` trailer. `gitconfig-work` sets
+`hooks.adoInlineWorkItem = true`, and in a repo with the key on, an ADO branch puts the
+work item in the subject, in the format that the commit-format check expects. The
+`Refs: AB#123` trailer above is used only where the key is off (the personal profile):
+
+```text
+git commit -m "add the endpoint"         on feature/123-slug  ->  feat: [#123] add the endpoint
+git commit -m "feat(api): add the endpoint"                    ->  feat(api): [#123] add the endpoint
+git commit -m "[#123] add the endpoint"                        ->  feat: [#123] add the endpoint
+git commit                               on feature/123-slug  ->  editor opens with "feat: [#123] "
+git commit                               on users/me/123-slug ->  editor opens with "type(scope): [#123] "
+```
+
+- An editor commit (plain `git commit`, or one that uses `commit.template`) opens with a
+  pre-filled first line, `<type>: [#id] `, above the template and the `#` comment lines,
+  which stay as they are. Write the description after it. When the branch prefix gives no
+  type, the line is the placeholder `type(scope): [#id] `. The commit-format check rejects
+  the placeholder, and a pre-filled line left with no description, so replace or finish it.
+  A message that already has text (such as a `git commit -t` template with a subject) is
+  left as it is. Saving the pre-filled line unedited aborts the commit, even with the
+  commit-format check off: the `commit-msg` empty-message check blocks it.
+- `--amend`, `-c`/`-C`, merge and squash messages are left as they are, with no `[#id]`
+  and no trailer.
+- The type comes from the subject when it starts with one of the commit-format types,
+  such as `feat(api):`. Otherwise it comes from the branch prefix: `feature` gives
+  `feat`, `bugfix` and `hotfix` give `fix`, and a prefix that is itself a type, such
+  as `chore/123-slug`, gives that type.
+- A leading `[#id]` moves to after the type. A subject that has a type and already
+  contains `[#id]` is left as it is.
+- `fixup!`, `squash!`, `amend!`, `Revert "` and `Reapply "` subjects are left as they are.
+- When the branch prefix is not one of those (for example `users/name/123-slug`) and
+  the subject has no type, the hook does not guess a type and adds no trailer. It leaves
+  the message as it is and prints one line:
+  `prepare-commit-msg: branch prefix 'users' is not a commit type; write the subject as type(scope): [#123] description`.
+  Amend the commit with a typed subject, or use a branch such as `feature/123-slug`.
+- JIRA branches keep the `Refs: PROJ-123` trailer.
+
+Turn it off in one repo, which then gets the `Refs: AB#123` trailer:
+
+```sh
+git config hooks.adoInlineWorkItem false
 ```
 
 ### `pre-commit`
@@ -263,11 +324,63 @@ out to cross-platform binaries.
 
 ### `commit-msg`
 
+Three independent checks: the empty-message check, the commit-format check and the
+AI-reference scan. Each has its own bypass variable, and the last two their own config
+key. All three run, so one commit reports every problem. Git invokes
+`commit-msg <path-to-commit-msg-file>`, so the hook sees the final message text regardless
+of `-m`, `-F`, an editor, `--amend`, or a merge. Comment lines, and with `commit.verbose`
+everything from the scissors line down, are not part of the message.
+
+#### Empty-message check
+
+Runs in every repo. Blocks a message whose only text is trailers (`Refs:`,
+`Signed-off-by:`, `Co-authored-by:`, `Reviewed-by:`, `Acked-by:`, `Tested-by:`,
+`Reported-by:`, `Helped-by:`, `Cc:`) or a bare pre-filled subject such as
+`feat: [#123]` or `type(scope): [#123]`. `prepare-commit-msg` writes those into an editor
+message before you type anything, so without this check, saving the message unedited
+would commit them instead of aborting. A message with no text at all passes this check,
+and git aborts it itself.
+
+Bypass one commit: `SKIP_EMPTY_MESSAGE=1 git commit ...`
+
+#### Commit-format check
+
+Blocks a commit whose subject does not match this format:
+
+```text
+<type>(<scope>)?!?: [#<work item id>] <description>
+```
+
+The type is one of `feat`, `fix`, `refactor`, `chore`, `docs`, `style`, `test`, `ci`,
+`build`, `perf` or `revert`. For example, `feat(api): [#123] add the endpoint`. The
+subject is the first line that is not a comment and not blank. Subjects that start with
+`Merge `, `Revert "`, `Reapply "`, `fixup! `, `squash! ` or `amend! ` pass. When the
+subject uses an old style (a leading `[#123]` prefix, `AB#123`, or a bare `#123`), the
+error message says which one.
+
+The check runs only when `git config --type=bool --get work.commitFormat` prints
+`true`. `gitconfig-work` sets the key, so the check is on in every work repo and off
+elsewhere (personal repos keep conventional commits with the `Refs:` trailer). In work
+repos, `prepare-commit-msg` writes the `[#id]` (see
+[`hooks.adoInlineWorkItem`](#ado-work-item-in-the-subject-hooksadoinlineworkitem)): it
+rewrites a `git commit -m` subject, and an editor commit opens with a pre-filled
+`feat: [#123] ` subject to finish. A `-m` subject with no type on a branch whose prefix is
+not a known type gets no id, and an editor commit on such a branch gets the
+`type(scope): [#123] ` placeholder, so the check blocks those until you write the type.
+
+Turn the check off in one repo:
+
+```sh
+git config work.commitFormat false
+```
+
+Bypass one commit: `SKIP_COMMIT_FORMAT=1 git commit ...`
+
+#### AI-reference scan
+
 Blocks a commit whose message matches `ai-agents/_shared/banned-ai-terms.txt` —
 the hard-block layer for AI/Claude/Codex/Copilot/co-authorship references
 (issue #219 layer 2), replacing a prompt-level rule that already failed once.
-Git invokes `commit-msg <path-to-commit-msg-file>`, so this sees the final
-message text regardless of `-m`, `-F`, an editor, `--amend`, or a merge.
 
 Scoped to work repos only. The scan runs when
 `git config --type=bool --get work.aiReferenceScan` prints `true`. `gitconfig-work`
@@ -290,8 +403,10 @@ Bypass one commit: `SKIP_AI_REFERENCE_SCAN=1 git commit ...`
 
 ### `post-commit`, `post-checkout`, `post-merge`, `post-rewrite`
 
-Auto-regenerate ctags after relevant git operations. Reads `~/.ctags` for
-tag configuration. Create a `.notags` file in any repo to disable.
+Auto-regenerate ctags after relevant git operations. Each one runs the shared
+`templates/hooks/ctags` script in the background (`git ctags` runs it by hand). Reads
+`~/.ctags` for tag configuration. Does nothing when `ctags` is not on `PATH`. Create a
+`.notags` file in any repo to disable.
 
 ### Ordering is additive — existing hooks still run
 
@@ -301,6 +416,7 @@ repo's own `.git/hooks` script runs **last**. Verify:
 ```console
 $ git hook list pre-commit
 dotfiles-pre-commit                 # <- gitleaks and the AI-reference scan
+work-checks                         # <- only in work repos
 hook from hookdir                   # <- only if the repo has its own pre-commit
 ```
 
@@ -315,7 +431,7 @@ git --version
 
 Below 2.54 git **ignores every `[hook]` stanza silently**. There is no error, and
 `git hook list` does not exist. No global hook runs: not gitleaks, not the
-AI-reference scan. `setup.ps1`/`setup.sh -Module git` check the
+AI-reference scan, not the work hooks. `setup.ps1 -Module git` and `setup.sh -m git` check the
 version and warn at install time. Verified on 2.56.1.windows.1. Debian bookworm ships
 2.39.2, so WSL needs a newer git before any hook runs there.
 
@@ -324,6 +440,64 @@ ignored (unknown hook keys always are) — measured identical serial timing with
 without it on 2.55. Only `git hook run --jobs=N` runs same-event hooks
 concurrently, and git does not use it on the commit path, so `git commit` is
 serial regardless.
+
+## Work hooks (`templates/work-hooks/`)
+
+`gitconfig-work` runs these scripts as config-based hooks, so they run only in the repos
+that load it: the repos that get the work identity. They are reached through the
+`~/.git_templates` link, so setup adds no extra link. Each stanza uses the same guarded
+command as the stanzas in `gitconfig`, so a hook fails open until `~/.git_templates` is
+installed:
+
+```ini
+[hook "work-checks"]
+    event = pre-commit
+    command = "f=\"$HOME/.git_templates/work-hooks/checks\"; test -f \"$f\" || exit 0; exec \"$f\""
+```
+
+| Hook | Event | What it does | Bypass for one run |
+|---|---|---|---|
+| `checks` | pre-commit | Blocks a commit on a protected branch, merge conflict markers, CRLF in a `.sh` file, and a `.json` file that does not parse | `SKIP_PROTECTED_BRANCH=1`, `SKIP_CONFLICT_MARKERS=1`, `SKIP_SH_CRLF=1`, `SKIP_JSON_CHECK=1` |
+| `push-warnings` | pre-push | Warns when the upstream of a pushed branch is gone, or when the branch is more than 20 commits behind the default branch. Never blocks | none |
+| `push-lint` | pre-push | Blocks on PSScriptAnalyzer findings in the changed PowerShell files, and on `bicep lint` findings in the changed `.bicep` files | `SKIP_PUSH_LINT=1` |
+
+`git commit --no-verify` and `git push --no-verify` skip every hook.
+
+### `checks`
+
+Runs every check, so one commit reports every problem:
+
+- Protected branch: blocks a commit on `main`, `master` or `wikiMaster` (the default
+  branch of an Azure DevOps code wiki). The list is fixed in the script. A detached
+  HEAD, an unborn branch, and a repo with no remote pass.
+- Conflict markers: blocks an added line that starts with `<<<<<<<` or `>>>>>>>`. A
+  bare `=======` is a Markdown setext heading, so it never counts.
+- CRLF in `.sh`: blocks a staged `.sh` file with a CR in its staged content. A CRLF
+  copy in the working tree over an LF staged copy passes.
+- JSON: every staged `.json` file must parse. `checks-json.ps1` does the parsing in one
+  pwsh process. It accepts JSONC comments, trailing commas, a BOM, and keys that differ
+  only by case. An empty file fails. When pwsh is not on `PATH`, the check warns and
+  skips.
+
+The CRLF and JSON checks read the staged content.
+
+### `push-warnings` and `push-lint`
+
+Both read the pushed refs from stdin and skip tags and branch deletes. They use the
+local remote-tracking refs and do not fetch. The default branch is the branch that
+`origin/HEAD` points at. If `origin/HEAD` is not set (for example, the remote was added
+by hand), it is `origin/main`, then `origin/master`. To set `origin/HEAD`, run
+`git remote set-head origin --auto`.
+
+`push-lint` lints the files that changed between the merge base with the default
+branch and the pushed commit. Without a default branch, every file in the commit
+counts as changed. It reads the working tree copy of each file, so it skips a pushed
+branch that is not checked out, with a warning. PowerShell files are linted with the
+repo's own `.vscode/PSScriptAnalyzerSettings.psd1` or `PSScriptAnalyzerSettings.psd1`,
+never with the default rules. The lint warns and skips when the repo has no settings
+file, or when pwsh, the PSScriptAnalyzer module, or the `bicep` CLI is missing. An
+error from PSScriptAnalyzer itself blocks the push. Any output from `bicep lint`,
+warnings included, counts as a finding.
 
 ## fsmonitor
 
@@ -349,7 +523,12 @@ Caveats:
 ./setup.sh  -m git        # Linux / WSL
 ```
 
-Installs `~/.gitconfig` and `~/.gitconfig-work` as `[include]` stubs pointing
-to the repo files (changes are live immediately, works cross-volume).
-Installs `~/.gitattributes` from `gitattributes`. Junctions/symlinks `~/.git_templates`
-→ `git/templates/`, then warns if git is older than 2.54.
+On Windows, `setup.ps1` installs `~/.gitconfig` and `~/.gitconfig-work` as `[include]`
+stubs pointing to the repo files (changes are live immediately, works cross-volume). It
+copies `gitignore`, `gitignore-work`, `gitmessage` and `gitattributes` to their `~/.`
+names, so re-run it after editing one of them. It junctions `~/.git_templates` →
+`git/templates/`, so hook edits are live.
+
+On Linux, `setup.sh` symlinks every file, and `~/.git_templates` → `git/templates/`.
+
+Both then warn if git is older than 2.54.

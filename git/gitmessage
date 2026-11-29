@@ -1,36 +1,48 @@
-# [ISSUE CODE]-<type>: <subject>
+# <type>(<scope>): <description>
 # |<----  Using a Maximum Of 50 Characters  ---->|
 
-# Blank line between title and body.
+# Blank line between subject and body.
 
 # |<----   Try To Limit Each Line to a Maximum Of 72 Characters   ---->|
 # Explain how the commit addresses the issue (*what* and *why*, not *how*)
 
 # IMPORTANT!! Describe any side effects of the change.
-#   - special instructions, testing steps, rake, etc.
+#   - special instructions, testing steps, etc.
 
 # --- COMMIT END ---
+# Subject format
+#   Personal repos: conventional commits, with the work item as a trailer
+#     feat(api): add the endpoint
+#
+#     Refs: AB#<id>        (or Refs: PROJ-123 for a JIRA branch)
+#   On a branch such as feature/123-slug, prepare-commit-msg adds the
+#   Refs: trailer.
+#
+#   Work repos: the work item goes in the subject, after the type
+#     feat(api): [#<id>] add the endpoint
+#   On a branch such as feature/123-slug, prepare-commit-msg pre-fills
+#   "feat: [#123] " as the first line; write the description after it.
+#   The commit-msg hook blocks a subject in any other format
+#   (bypass one commit: SKIP_COMMIT_FORMAT=1 git commit ...).
+# --------------------
 # Type can be
 #   feat     (new feature)
 #   fix      (bug fix)
 #   refactor (refactoring production code)
+#   perf     (performance improvement)
 #   style    (formatting, missing semi colons, etc; no code change)
 #   docs     (changes to documentation)
 #   test     (adding or refactoring tests; no production code change)
-#   chore    (updating grunt tasks etc; no production code change)
-#   wip      (work in progress commit to be squashed -- do not push!)**
+#   build    (build system or dependencies)
+#   ci       (CI configuration)
+#   chore    (maintenance; no production code change)
+#   revert   (reverts an earlier commit)
+# Add ! after the type or scope for a breaking change: feat(api)!: ...
 # --------------------
 # Remember to
-#   - Capitalize the subject line
 #   - Use the imperative mood in the subject line
 #   - Do not end the subject line with a period
 #   - Separate subject from body with a blank line
 #   - Use the body to explain what and why vs. how
 #   - Can use multiple lines with "-" for bullet points in body.
-# --------------------
-# ** wip commit type
-#   A wip commit should only happen on a local branch. These commits are for
-#   unfinished snapshots that should not be checked into a shared branch.
-#   These commits should be squashed before changes are merged to
-#   a shared branch.
 # --------------------
