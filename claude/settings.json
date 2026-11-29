@@ -1,6 +1,7 @@
 {
   "env": {
-    "CLAUDE_CODE_USE_POWERSHELL_TOOL": "1"
+    "CLAUDE_CODE_USE_POWERSHELL_TOOL": "1",
+    "AZURE_MCP_COLLECT_TELEMETRY": "false"
   },
   "attribution": {
     "commit": "",
@@ -118,7 +119,7 @@
     "hookify@claude-plugins-official": false,
     "csharp-lsp@claude-plugins-official": true,
     "lua-lsp@claude-plugins-official": true,
-    "azure@claude-plugins-official": true
+    "azure@claude-plugins-official": false
   },
   "extraKnownMarketplaces": {
     "claude-plugins-official": {

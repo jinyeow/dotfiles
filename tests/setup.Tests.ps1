@@ -1394,6 +1394,128 @@ Describe 'codex/config.toml mcp_servers.bicep table' {
     }
 }
 
+Describe 'Azure MCP replaces the azure plugin (issue #268)' {
+    BeforeAll {
+        $script:RepoRoot = Split-Path $script:SetupScript -Parent
+    }
+
+    It 'keeps the azure plugin disabled and Azure MCP telemetry off in claude/settings.json' {
+        $settings = Get-Content -LiteralPath (Join-Path $script:RepoRoot 'claude' 'settings.json') -Raw | ConvertFrom-Json
+        $settings.enabledPlugins.'azure@claude-plugins-official' | Should -BeFalse
+        $settings.env.AZURE_MCP_COLLECT_TELEMETRY | Should -BeExactly 'false'
+    }
+
+    It 'previews a pinned install and a read-only, telemetry-off registration in a dry run' {
+        $output = & pwsh -NoProfile -File $script:SetupScript -Module azuremcp -DryRun 2>&1 | Out-String
+        $LASTEXITCODE | Should -Be 0
+        $output | Should -Not -Match "Unknown module 'azuremcp'"
+        $output | Should -Match 'dotnet tool install --global Azure\.Mcp --version 3\.0\.0'
+        $output | Should -Match 'claude mcp add azure --scope user --transport stdio --env AZURE_MCP_COLLECT_TELEMETRY=false -- azmcp server start --read-only --namespace '
+    }
+
+    It 'gives Codex the same server args as the Claude Code registration' {
+        $output = & pwsh -NoProfile -File $script:SetupScript -Module azuremcp -DryRun 2>&1 | Out-String
+        $claudeArgs = [regex]::Match($output, '-- azmcp (.+?)\s*$', 'Multiline').Groups[1].Value -split ' '
+
+        $content = Get-Content -LiteralPath (Join-Path $script:RepoRoot 'codex' 'config.toml') -Raw
+        $block = [regex]::Match($content, '(?ms)^\[mcp_servers\.azure\]\r?\n(.*?)(?=^\[|\z)').Groups[1].Value
+        [regex]::Match($block, '(?m)^command\s*=\s*"([^"]*)"').Groups[1].Value | Should -Be 'azmcp'
+        $codexArgs = [regex]::Matches([regex]::Match($block, '(?m)^args\s*=\s*\[(.*?)\]').Groups[1].Value, '"([^"]*)"') |
+            ForEach-Object { $_.Groups[1].Value }
+        $block | Should -Match '(?m)^env\s*=\s*\{\s*AZURE_MCP_COLLECT_TELEMETRY\s*=\s*"false"\s*\}'
+
+        $claudeArgs | Should -Contain '--read-only'
+        ($codexArgs -join ' ') | Should -BeExactly ($claudeArgs -join ' ')
+    }
+
+    It 'warns and skips rather than failing when the .NET toolchain is absent' {
+        $emptyDir = Join-Path ([IO.Path]::GetTempPath()) ('setup-azuremcp-nopath-' + [guid]::NewGuid())
+        New-Item -ItemType Directory -Path $emptyDir -Force | Out-Null
+        $pwshName = if ($IsWindows) { 'pwsh.exe' } else { 'pwsh' }
+        $pwshExe = Join-Path $PSHOME $pwshName
+        $origPath = $env:PATH
+        try
+        {
+            $env:PATH = $emptyDir
+            $output = & $pwshExe -NoProfile -File $script:SetupScript -Module azuremcp 2>&1 | Out-String
+            $LASTEXITCODE | Should -Be 0
+            $output | Should -Match 'dotnet not found'
+            $output | Should -Not -Match 'Registered Azure MCP'
+        }
+        finally
+        {
+            $env:PATH = $origPath
+            Remove-Item -Path $emptyDir -Recurse -Force -ErrorAction SilentlyContinue
+        }
+    }
+
+    # Drives the version-pin branch against a fake dotnet and claude on a stripped PATH, the same
+    # shim technique as the biceptools suite.
+    Context 'install and registration, driven against shimmed dotnet and claude' -Skip:(-not $IsWindows) {
+        BeforeAll {
+            $script:PwshExe = Join-Path $PSHOME 'pwsh.exe'
+
+            # $InstalledVersion: '' when absent. Every call echoes its args so a test can assert
+            # which subcommand ran. claude.cmd exits 0 for every call.
+            function script:New-AzureMcpShim ([string]$InstalledVersion, [int]$ToolExitCode)
+            {
+                $dir = Join-Path ([IO.Path]::GetTempPath()) ('setup-azuremcp-shim-' + [guid]::NewGuid())
+                New-Item -ItemType Directory -Path $dir -Force | Out-Null
+                $listOutput = 'echo Package Id      Version      Commands'
+                if ($InstalledVersion)
+                {
+                    $listOutput += "`r`n" + "echo azure.mcp       $InstalledVersion        azmcp"
+                }
+                Set-Content -Path (Join-Path $dir 'dotnet.cmd') -Encoding ASCII -Value @"
+@echo off
+echo SHIM-CALLED %*
+if "%1"=="tool" if "%2"=="list" (
+$listOutput
+    exit /b 0
+)
+exit /b $ToolExitCode
+"@
+                Set-Content -Path (Join-Path $dir 'claude.cmd') -Encoding ASCII -Value "@echo off`r`necho CLAUDE-CALLED %*`r`nexit /b 0"
+                return $dir
+            }
+
+            function script:Invoke-AzureMcpModule ([string]$ShimDir)
+            {
+                $origPath = $env:PATH
+                try
+                {
+                    $env:PATH = $ShimDir
+                    return (& $script:PwshExe -NoProfile -File $script:SetupScript -Module azuremcp 2>&1 | Out-String)
+                }
+                finally
+                {
+                    $env:PATH = $origPath
+                    Remove-Item -Path $ShimDir -Recurse -Force -ErrorAction SilentlyContinue
+                }
+            }
+        }
+
+        It 'skips the install when the pinned version is already installed, and still registers' {
+            $output = Invoke-AzureMcpModule (New-AzureMcpShim -InstalledVersion '3.0.0' -ToolExitCode 0)
+            $output | Should -Match '\(already installed\)'
+            $output | Should -Not -Match 'SHIM-CALLED tool (install|update)'
+            $output | Should -Match 'CLAUDE-CALLED mcp add azure --scope user --transport stdio --env AZURE_MCP_COLLECT_TELEMETRY=false -- azmcp server start --read-only'
+        }
+
+        It 'moves another installed version to the pin with tool update --allow-downgrade' {
+            $output = Invoke-AzureMcpModule (New-AzureMcpShim -InstalledVersion '4.0.0-beta.7' -ToolExitCode 0)
+            $output | Should -Match 'SHIM-CALLED tool update --global Azure\.Mcp --version 3\.0\.0 --allow-downgrade'
+        }
+
+        It 'reports a failed install and does not register a server it could not install' {
+            $output = Invoke-AzureMcpModule (New-AzureMcpShim -InstalledVersion '' -ToolExitCode 1)
+            $output | Should -Match 'SHIM-CALLED tool install --global Azure\.Mcp --version 3\.0\.0'
+            $output | Should -Match 'failed \(exit 1\)'
+            $output | Should -Not -Match 'CLAUDE-CALLED mcp add'
+        }
+    }
+}
+
 Describe 'setup.ps1 Codex skill migration' {
     It 'previews removal of obsolete managed Codex skill junctions but preserves unmanaged entries' -Skip:(-not $IsWindows) {
         # ai-agents\codex\skills is Codex's own former native-skills root (issue #71) — the root
@@ -1870,6 +1992,16 @@ Describe 'setup.ps1 -Module all' {
         $winget     | Should -BeGreaterThan -1
         $biceptools | Should -BeGreaterThan $winget
         $herdr      | Should -BeGreaterThan $biceptools
+    }
+
+    It 'runs azuremcp after winget (whose curated set carries the .NET SDK) and before herdr' -Skip:(-not $IsWindows) {
+        $output = & pwsh -NoProfile -File $script:SetupScript -Module all -DryRun 2>&1 | Out-String
+        $winget = $output.IndexOf('=== winget packages')
+        $azuremcp = $output.IndexOf('=== Azure MCP')
+        $herdr = $output.IndexOf('=== Herdr')
+        $winget   | Should -BeGreaterThan -1
+        $azuremcp | Should -BeGreaterThan $winget
+        $herdr    | Should -BeGreaterThan $azuremcp
     }
 }
 

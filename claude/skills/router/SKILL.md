@@ -49,18 +49,18 @@ Two halves of the 12-lever prompting checklist.
 
 ## Azure & cloud — which one when
 
-Six skills; the value is disambiguation. Match the task, not the keyword.
+Four skills; the value is disambiguation. Match the task, not the keyword.
 
 | You're doing… | Skill |
 |---|---|
 | Boards work items — PBIs/Bugs/Tasks, sprint planning, standups | **`/azure-boards-organiser`** |
 | ARM/Bicep template & deployment-stack *knowledge* and patterns | **`/azure-resource-manager`** |
 | *Authoring* Bicep test-first — offline RED→GREEN, WAF policy, snapshot gate | **`/bicep-tdd`** |
-| Architecting enterprise topology — landing zone, hub-spoke, multi-region DR | **`/azure-enterprise-infra-planner`** |
-| Compliance / security audit — azqr, Key Vault expiry, orphaned resources | **`/azure-compliance`** |
 | Raising a Request for Change (RFC) work item — BAU firewall/NSG changes and other subtypes | **`/rfc`** |
 
-Key forks: `azure-resource-manager` is *knowledge*, `bicep-tdd` is the *authoring loop*; `azure-enterprise-infra-planner` designs the whole topology; `azure-compliance` audits standing posture.
+For live, read-only questions about deployed resources (subscriptions, resource groups, RBAC, policy, Monitor, Advisor, pricing), use the `azure` MCP tools rather than a skill.
+
+Key forks: `azure-resource-manager` is *knowledge*, `bicep-tdd` is the *authoring loop*.
 
 ## Writing & docs
 

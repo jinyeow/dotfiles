@@ -9,7 +9,7 @@
     before being replaced.
 
 .PARAMETER Module
-    One or more modules to install: neovim, vim, powershell, git, bash, tig, tmux, zellij, psmux, herdr, yazi, curl, claude, codex, pi, ai-agents, serena, context7, fastmail, langservers, biceptools, lazygit, windowsterminal, bat, vscode, winget, all.
+    One or more modules to install: neovim, vim, powershell, git, bash, tig, tmux, zellij, psmux, herdr, yazi, curl, claude, codex, pi, ai-agents, serena, context7, fastmail, langservers, biceptools, azuremcp, lazygit, windowsterminal, bat, vscode, winget, all.
     'ai-agents' is a composite that runs claude, codex, and pi in sequence; 'all' uses it
     instead of listing the three individually. claude, codex, and pi remain independently
     invocable on their own.
@@ -85,13 +85,14 @@ if ($Module -contains 'all')
     #
     # 'biceptools' carries the same two-run caveat as 'langservers', against the .NET SDK instead
     # of Volta (both are part of the curated winget set): it must come after 'winget' and before
-    # 'herdr' (below), which must stay last.
+    # 'herdr' (below), which must stay last. 'azuremcp' installs a .NET global tool too, so the
+    # same placement applies to it.
     #
     # 'ai-agents' replaces individually listing 'claude', 'codex', 'pi': it is the composite
     # module that runs all three in sequence (see Install-AiAgents). Listing both here would run
     # each runtime twice, since $Module is only deduplicated by name, not by the runtimes a
     # composite entry fans out to.
-    $Module = @('neovim', 'vim', 'powershell', 'git', 'bash', 'tig', 'tmux', 'zellij', 'psmux', 'yazi', 'curl', 'ai-agents', 'serena', 'context7', 'fastmail', 'lazygit', 'windowsterminal', 'bat', 'vscode', 'winget', 'langservers', 'biceptools', 'herdr')
+    $Module = @('neovim', 'vim', 'powershell', 'git', 'bash', 'tig', 'tmux', 'zellij', 'psmux', 'yazi', 'curl', 'ai-agents', 'serena', 'context7', 'fastmail', 'lazygit', 'windowsterminal', 'bat', 'vscode', 'winget', 'langservers', 'biceptools', 'azuremcp', 'herdr')
 }
 # @() wrapper: `Select-Object -Unique` over an empty array yields $null (and a
 # single value yields a scalar), so without it the `$Module.Count` guard below
@@ -2188,6 +2189,91 @@ function Install-BicepTools
     }
 }
 
+function Install-AzureMcp
+{
+    Write-Host ''
+    Write-Info '=== Azure MCP (pinned, read-only, for Claude Code) ==='
+
+    # Replaces the Azure MCP server that the azure@claude-plugins-official plugin ran (issue #268):
+    # that one floated on a weekly beta through npx, exposed every namespace, and allowed writes.
+    # This pins the stable .NET global tool and starts it with --read-only, so the server itself
+    # refuses writes whatever a permission rule or classifier would approve. --namespace limits
+    # it to the read-mostly governance services. Keep $namespaces in step with the azure table in
+    # codex/config.toml (a test compares them). Telemetry is off through the server's own env var.
+    $package = 'Azure.Mcp'
+    $version = '3.0.0'
+    $namespaces = @('subscription', 'group', 'role', 'policy', 'monitor', 'advisor', 'pricing', 'insights')
+    $serverArgs = @('server', 'start', '--read-only') + @($namespaces | ForEach-Object { '--namespace', $_ })
+    $registration = "claude mcp add azure --scope user --transport stdio --env AZURE_MCP_COLLECT_TELEMETRY=false -- azmcp $($serverArgs -join ' ')"
+
+    if ($Backup)
+    {
+        Write-Info 'Backup mode — skipping Azure MCP install and registration.'
+        return
+    }
+
+    if ($DryRun)
+    {
+        Write-Info "[DRY RUN] would run: dotnet tool install --global $package --version $version"
+        Write-Info "[DRY RUN] would register user-scope MCP: $registration"
+        return
+    }
+
+    # Warn and skip, never fail, as in Install-BicepTools: the .NET SDK comes from the winget set.
+    if (-not (Get-Command -Name dotnet -ErrorAction Ignore))
+    {
+        Write-Warn 'dotnet not found — install the winget module first (the .NET SDK), then re-run this module.'
+        return
+    }
+
+    # Pin check via `dotnet tool list --global`, which prints the installed version.
+    $installedTools = & dotnet tool list --global 2>$null | Out-String
+    $installed = [regex]::Match($installedTools, '(?m)^azure\.mcp\s+(\S+)')
+    if ($installed.Success -and $installed.Groups[1].Value -eq $version)
+    {
+        Write-Ok "Azure MCP: $package $version (already installed)"
+    }
+    else
+    {
+        if ($installed.Success)
+        {
+            $toolArgs = @('tool', 'update', '--global', $package, '--version', $version, '--allow-downgrade')
+        }
+        else
+        {
+            $toolArgs = @('tool', 'install', '--global', $package, '--version', $version)
+        }
+        & dotnet @toolArgs
+        if ($LASTEXITCODE -ne 0)
+        {
+            Write-Fail "dotnet $($toolArgs -join ' ') failed (exit $LASTEXITCODE)."
+            return
+        }
+        Write-Ok "Azure MCP: installed $package $version"
+    }
+
+    if (-not (Get-Command -Name claude -ErrorAction Ignore))
+    {
+        Write-Warn 'claude CLI not found — skipping MCP registration. Install the claude module first.'
+        return
+    }
+
+    # The server name comes before --env: --env takes several values, so a name after it would be
+    # read as another variable. Native command: a non-zero exit when no prior entry exists is
+    # benign and does not throw.
+    & claude mcp remove --scope user azure 2>$null | Out-Null
+    & claude mcp add azure --scope user --transport stdio --env AZURE_MCP_COLLECT_TELEMETRY=false -- azmcp @serverArgs
+    if ($LASTEXITCODE -eq 0)
+    {
+        Write-Ok 'Registered Azure MCP (user scope, read-only).'
+        Write-Info 'It signs in through the Azure CLI (`az login`). Verify with `claude mcp get azure`.'
+    }
+    else
+    {
+        Write-Fail "claude mcp add failed (exit $LASTEXITCODE)."
+    }
+}
+
 function Remove-OldBackups
 {
     Write-Host ''
@@ -2297,6 +2383,7 @@ foreach ($m in $Module)
         'fastmail' { Install-Fastmail }
         'langservers' { Install-Langservers }
         'biceptools' { Install-BicepTools }
+        'azuremcp' { Install-AzureMcp }
         'lazygit' { Install-Lazygit }
         'windowsterminal' { Install-WindowsTerminal }
         default { Write-Warn "Unknown module '$m' — skipping." }
