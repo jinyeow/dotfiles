@@ -103,6 +103,9 @@ Standards lens in `lenses.md`.)*
 - **Message Chains** — long `a.b().c().d()` navigation the caller shouldn't depend on → hide the walk behind one method.
 - **Middle Man** — a class or function that mostly just delegates onward → cut it, call the target direct.
 - **Refused Bequest** — a subclass ignoring or overriding most of what it inherits → drop the inheritance, use composition.
+- **Wide Mutable State** — state that lives wider or longer than it needs to (globals, module or shared fields, mutation where a return value would do, two values kept in sync by hand) → shrink its scope: return over mutate, local over field, field over module state; derive a value instead of syncing it.
+
+Reader test: a new reader should answer "where does X come from?" and "what can change X?" in under 30 seconds. When they can't, cut a layer (Middle Man, Message Chains) or shrink the state (Wide Mutable State). The test and the state axis are adapted from pstack's minimize-reader-load principle (Lauren Tan, MIT).
 
 ---
 

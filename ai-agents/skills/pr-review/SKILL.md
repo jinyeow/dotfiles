@@ -111,6 +111,11 @@ step 5 and only assess the earlier threads. If any condition fails, or you canno
 a full re-review: run step 5 on the whole change, and give the lenses the incremental diff
 `git diff <previous head>..<prHead>` as well.
 
+A push that only rebased the PR changes the head without changing the change. Compare
+`git diff <old base>...<previous head> | git patch-id --stable` with the same for the new head and
+base. When they match, the earlier findings still describe the change: skip the incremental diff
+and rerun only the checks that depend on the merged result.
+
 Assess each earlier review thread as Resolved, Partially resolved, Not resolved or Deferred. The
 current code decides, not the reply. When a reply states something false that a later reader
 could rely on, draft one short correction for the user to post.
