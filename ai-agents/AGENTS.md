@@ -151,7 +151,7 @@ Applies when proposing or building new agentic-workflow tooling — skills, comm
 - Keep documentation in docstrings of the functions or classes they describe, not in separate files. Separate docs files only when a concept cannot be expressed clearly in code.
 - Match the project's existing docstring/comment-based-help **placement** convention — inspect same-folder siblings first (e.g. PowerShell comment-based help can sit *above* or *inside* the function, and the choice can differ by folder within one repo). If the project has no convention, default to placing help adjacent to the definition (for PowerShell, *inside* the function, just under `function Name {`).
 - Never duplicate documentation across files. Store knowledge as current state, not as a changelog of modifications.
-- Create/update relevant documentation after implementing and testing a change, not as a separate afterthought. Before opening a PR, check every doc that describes the touched area (READMEs, `CLAUDE.md`/`AGENTS.md`, prerequisite tables) for statements the diff made false, and fix them in the same PR. A doc that contradicts the diff is a defect in the change.
+- Keep READMEs completely up to date. Every change that alters behaviour, a file or skill listing, a setup step, a config key or a prerequisite updates every doc that describes it (READMEs, `CLAUDE.md`/`AGENTS.md`, prerequisite and roster tables) in the same commit, not as a separate afterthought. Before opening a PR, check those docs again for statements the diff made false. A doc that contradicts the code is a defect in the change.
 
 ## Git worktrees
 
