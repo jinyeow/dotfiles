@@ -12,6 +12,7 @@ Git configuration, global ignore rules and attributes, commit template, and glob
 | pwsh 7+ | PowerShell hook variant; the JSON check and PowerShell lint in the work hooks | `winget install Microsoft.PowerShell` |
 | PSScriptAnalyzer (optional) | PowerShell lint in the work `push-lint` hook | `Install-Module PSScriptAnalyzer -Scope CurrentUser` |
 | bicep (optional) | Bicep lint in the work `push-lint` hook | `winget install Microsoft.Bicep` |
+| [gitleaks](https://github.com/gitleaks/gitleaks) (optional) | Secret scan in the `pre-commit` hook, skipped with a warning when missing | `winget install gitleaks.gitleaks` |
 
 ## Files
 
@@ -63,10 +64,10 @@ The include chain:
 1. `gitconfig` includes `~/.gitconfig.local` last, so its values win over the base config.
 2. The `[includeIf]` blocks in `~/.gitconfig.local` load `~/.gitconfig-work` for any repo
    with a work remote, and for repos under the work root.
-3. `gitconfig-work` sets `work.aiReferenceScan = true` and `work.commitFormat = true`,
-   then includes `~/.gitconfig-work.local` last. So the work email overrides the personal
-   one only in work repos, and the AI-reference scan and the commit-format check run only
-   there.
+3. `gitconfig-work` sets `work.aiReferenceScan = true`, `work.commitFormat = true` and
+   `hooks.adoInlineWorkItem = true`, then includes `~/.gitconfig-work.local` last. So the
+   work email overrides the personal one only in work repos, and the AI-reference scan,
+   the commit-format check and the inline `[#id]` subject apply only there.
 
 Git ignores a missing include file. Without `~/.gitconfig.local`, no repo gets the work
 identity. The `hasconfig:remote.*.url` conditions need Git 2.36+.
@@ -212,7 +213,9 @@ To see which hooks run for an event, use `git hook list --show-scope pre-commit`
 `core.hooksPath` hid those copies. Now they run after the global hooks, so a repo
 created before this change runs gitleaks and ctags twice. In a work repo the old
 `pre-commit` and `commit-msg` copies can block every commit: they look for the AI-term
-wordlist relative to `.git/hooks`, which is the wrong place. The pre-commit framework
+wordlist relative to `.git/hooks`, which is the wrong place. An old `prepare-commit-msg`
+copy predates `hooks.adoInlineWorkItem`, so it adds a `Refs: AB#123` trailer after the
+global hook has put `[#123]` in the subject. The pre-commit framework
 also keeps such a copy as `pre-commit.legacy` and runs it.
 
 In each existing repo, delete the files in `.git/hooks` that match the names in
@@ -400,8 +403,10 @@ Bypass one commit: `SKIP_AI_REFERENCE_SCAN=1 git commit ...`
 
 ### `post-commit`, `post-checkout`, `post-merge`, `post-rewrite`
 
-Auto-regenerate ctags after relevant git operations. Reads `~/.ctags` for
-tag configuration. Create a `.notags` file in any repo to disable.
+Auto-regenerate ctags after relevant git operations. Each one runs the shared
+`templates/hooks/ctags` script in the background (`git ctags` runs it by hand). Reads
+`~/.ctags` for tag configuration. Does nothing when `ctags` is not on `PATH`. Create a
+`.notags` file in any repo to disable.
 
 ### Ordering is additive — existing hooks still run
 
@@ -426,7 +431,7 @@ git --version
 
 Below 2.54 git **ignores every `[hook]` stanza silently**. There is no error, and
 `git hook list` does not exist. No global hook runs: not gitleaks, not the
-AI-reference scan, not the work hooks. `setup.ps1`/`setup.sh -Module git` check the
+AI-reference scan, not the work hooks. `setup.ps1 -Module git` and `setup.sh -m git` check the
 version and warn at install time. Verified on 2.56.1.windows.1. Debian bookworm ships
 2.39.2, so WSL needs a newer git before any hook runs there.
 
@@ -518,7 +523,12 @@ Caveats:
 ./setup.sh  -m git        # Linux / WSL
 ```
 
-Installs `~/.gitconfig` and `~/.gitconfig-work` as `[include]` stubs pointing
-to the repo files (changes are live immediately, works cross-volume).
-Installs `~/.gitattributes` from `gitattributes`. Junctions/symlinks `~/.git_templates`
-→ `git/templates/`, then warns if git is older than 2.54.
+On Windows, `setup.ps1` installs `~/.gitconfig` and `~/.gitconfig-work` as `[include]`
+stubs pointing to the repo files (changes are live immediately, works cross-volume). It
+copies `gitignore`, `gitignore-work`, `gitmessage` and `gitattributes` to their `~/.`
+names, so re-run it after editing one of them. It junctions `~/.git_templates` →
+`git/templates/`, so hook edits are live.
+
+On Linux, `setup.sh` symlinks every file, and `~/.git_templates` → `git/templates/`.
+
+Both then warn if git is older than 2.54.
