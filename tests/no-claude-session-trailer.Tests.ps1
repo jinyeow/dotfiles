@@ -115,6 +115,22 @@ AfterAll {
 }
 
 Describe 'claude/no-claude-session-trailer.sh' -Skip:(-not $script:HasBash) {
+    Context 'exempt file and folder names (the ! lines in the wordlist)' {
+        It 'allows a message that names only an exempt file or folder: <Command>' -TestCases @(
+            @{ Command = 'git commit -m "docs: update CLAUDE.md"' }
+            @{ Command = 'git commit -m "chore: move hooks into .claude/settings.json"' }
+            @{ Command = 'gh pr create --title "Read ~/.codex/config.toml" --body "Adds CLAUDE.local.md to the ignore list"' }
+        ) {
+            param($Command)
+            $out = Invoke-Hook -Command $Command
+            $out | Should -Not -Match '"permissionDecision":"deny"'
+        }
+        It 'still denies a banned term next to an exempt file name' {
+            $out = Invoke-Hook -Command 'git commit -m "docs: Claude rewrote CLAUDE.md"'
+            $out | Should -Match '"permissionDecision":"deny"'
+        }
+    }
+
     Context 'denies a git commit carrying a banned term' {
         It 'denies a plain commit with the Co-Authored-By trailer' {
             $out = Invoke-Hook -Command 'git commit -m "msg" -m "Co-Authored-By: Claude <noreply@anthropic.com>"'

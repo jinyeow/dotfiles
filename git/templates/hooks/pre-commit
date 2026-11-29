@@ -72,8 +72,19 @@ if [ "$(git config --type=bool --get work.aiReferenceScan 2>/dev/null)" = "true"
         # consumer-stripped, not grep-safe as-is (a comment line containing an
         # unbalanced paren breaks grep -E). Filter to a scratch patterns file.
         PATTERNS=$(mktemp) || exit 1
-        trap 'rm -f "$PATTERNS"' EXIT
-        grep -Ev '^#|^$' "$WORDLIST" > "$PATTERNS"
+        STRIP=$(mktemp) || exit 1
+        ADDED=$(mktemp) || exit 1
+        trap 'rm -f "$PATTERNS" "$STRIP" "$ADDED"' EXIT
+        grep -Ev '^#|^!|^$' "$WORDLIST" > "$PATTERNS"
+
+        # Exempt names ('!' lines, e.g. CLAUDE.md, .claude/) become a sed script that deletes
+        # them from each line before the banned-term match. 0x01 is the s/// delimiter, so a
+        # pattern can contain '/' or '|'. The I flag (case-insensitive) is GNU sed, which Git
+        # for Windows and Linux both ship.
+        SEP=$(printf '\001')
+        grep '^!' "$WORDLIST" | sed 's/^!//' | while IFS= read -r re; do
+            printf 's%s%s%s%sgI\n' "$SEP" "$re" "$SEP" "$SEP"
+        done > "$STRIP"
 
         # Belt-and-braces on top of the -r check above: on Windows/MSYS bash,
         # [ -r ] can report a file readable even when an NTFS ACL deny blocks
@@ -87,23 +98,37 @@ if [ "$(git config --type=bool --get work.aiReferenceScan 2>/dev/null)" = "true"
             exit 1
         fi
 
-        # Added lines only: a leading '+' from the diff format, excluding the
-        # literal '+++ ' file-header line. Anchored on the header's known shape
-        # (not "next char isn't +") so an added line whose own content starts
-        # with '+' (e.g. "++i; // ...") is still scanned — --no-color guards
-        # against grep seeing ANSI codes if color.diff=always is configured.
-        # The header exclusion is further narrowed to require one of git's own
-        # default diff path prefixes right after '+++ ' (a/, b/, /dev/null): a
-        # bare '^\+\+\+ ' would also match an added line whose own content
-        # starts with '++ ' (e.g. "++ i; // ..."), wrongly treating it as the
-        # file header and skipping it from the scan. --src-prefix/--dst-prefix
-        # force those a/ b/ prefixes on the command line regardless of a
-        # repo's diff.noprefix or diff.mnemonicPrefix config, so the exclusion
-        # keeps matching the real header instead of over-scanning it as content.
-        if git diff --cached --no-color --src-prefix=a/ --dst-prefix=b/ -U0 | grep -E '^\+' | grep -Ev '^\+\+\+ (a/|b/|/dev/null)' | grep -Eiqf "$PATTERNS"; then
+        # Added lines only, one "file:line<TAB>text" row each, with the line number in the
+        # new version of the file. A small state machine instead of a '+++' heuristic: the
+        # lines between 'diff --git' and the first '@@' are the file header, so an added line
+        # whose own text starts with '+', '++ ' or '+++ ' is still scanned, and the '+++ b/'
+        # header line is never scanned. --src-prefix/--dst-prefix force the a/ b/ prefixes
+        # whatever diff.noprefix or diff.mnemonicPrefix says; --no-color keeps ANSI codes out.
+        git diff --cached --no-color --src-prefix=a/ --dst-prefix=b/ -U0 | awk '
+            /^diff --git / { header = 1; next }
+            header && /^\+\+\+ / { file = substr($0, 5); sub(/^b\//, "", file); next }
+            /^@@ / { header = 0; split($3, range, ","); line = substr(range[1], 2) + 0; next }
+            header { next }
+            /^\+/ { print file ":" line "\t" substr($0, 2); line++ }
+        ' > "$ADDED"
+
+        HITS=$(cut -f2- "$ADDED" | sed -E -f "$STRIP" | grep -Ein -f "$PATTERNS" | cut -d: -f1)
+        if [ -n "$HITS" ]; then
             echo "" >&2
-            echo "AI-reference scan blocked this commit: a staged added line matches a banned AI/Claude/Codex/Copilot/co-authorship term (ai-agents/_shared/banned-ai-terms.txt)." >&2
-            echo "Fix it, or bypass this one commit with:  SKIP_AI_REFERENCE_SCAN=1 git commit ..." >&2
+            echo "AI-reference scan blocked this commit: these staged added lines match a banned AI/Claude/Codex/Copilot/co-authorship term (ai-agents/_shared/banned-ai-terms.txt):" >&2
+            printf '%s\n' "$HITS" | awk -F'\t' '
+                NR == FNR { hit[$1]; next }
+                FNR in hit {
+                    shown++
+                    if (shown > 20) { next }
+                    location = $1
+                    sub(/^[^\t]*\t/, "")
+                    print "  " location ": " $0
+                }
+                END { if (shown > 20) { print "  ... and " (shown - 20) " more" } }
+            ' - "$ADDED" >&2
+            echo "Fix them, turn the scan off for this repo with:  git config work.aiReferenceScan false" >&2
+            echo "or bypass this one commit with:  SKIP_AI_REFERENCE_SCAN=1 git commit ..." >&2
             exit 1
         fi
     fi

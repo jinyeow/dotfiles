@@ -2,7 +2,8 @@
 #
 # One case-insensitive ERE per line, \b-bounded (GNU grep -E, .NET regex, and JS regex all
 # support \b, so this file is consumed as-is by every layer without reformatting). Comment
-# lines start with #; blank lines are ignored.
+# lines start with #; blank lines are ignored. Lines that start with ! are exempt names
+# (see the end of this file).
 #
 # Consumers (read this file, don't hardcode a copy of these terms):
 #   - git/templates/hooks/commit-msg, git/templates/hooks/pre-commit
@@ -40,3 +41,12 @@
 \bClaude-Session:
 \bGenerated with\b
 🤖
+
+# Exempt names. A line that starts with ! is a file or folder name that may appear even
+# though it contains a banned word. Every consumer deletes each match of these patterns
+# from a line before it matches the banned terms above, so "Claude wrote CLAUDE.md" still
+# blocks. Same format as the banned terms (case-insensitive ERE). A pattern must not contain
+# the 0x01 control character: the git hooks use it as the sed delimiter.
+!CLAUDE(\.local)?\.md
+!\.claude\b
+!\.codex\b

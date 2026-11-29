@@ -96,6 +96,7 @@ function stripTypes(body) {
         .replace(/:\s*string(?:\s*\|\s*undefined)?/g, "")
         .replace(/:\s*RegExpExecArray\s*\|\s*null/g, "")
         .replace(/:\s*RegExp\[\]/g, "")
+        .replace(/:\s*Wordlist\b/g, "")
         .replace(/\s+as\s+Error/g, "");
 }
 
@@ -103,8 +104,8 @@ const commitShapedSrc = extractBlock(/const COMMIT_SHAPED_PATTERNS: RegExp\[\] =
 const noVerifySrc = extractBlock(/const NO_VERIFY_PATTERNS: RegExp\[\] = \[([\s\S]*?)\n\];/, "NO_VERIFY_PATTERNS");
 const scrubQuotedBody = stripTypes(extractBlock(/function scrubQuoted\(command: string\): string \{([\s\S]*?)\n\}/, "scrubQuoted"));
 const collectQuotedContentBody = stripTypes(extractBlock(/function collectQuotedContent\(command: string\): string \{([\s\S]*?)\n\}/, "collectQuotedContent"));
-const matchCommandBody = stripTypes(extractBlock(/function matchCommand\(command: string, wordlistPatterns: RegExp\[\]\): string \| undefined \{([\s\S]*?)\n\}/, "matchCommand"));
-const parseWordlistBody = stripTypes(extractBlock(/function parseWordlist\(text: string\): RegExp\[\] \{([\s\S]*?)\n\}/, "parseWordlist"));
+const matchCommandBody = stripTypes(extractBlock(/function matchCommand\(command: string, wordlistPatterns: Wordlist\): string \| undefined \{([\s\S]*?)\n\}/, "matchCommand"));
+const parseWordlistBody = stripTypes(extractBlock(/function parseWordlist\(text: string\): Wordlist \{([\s\S]*?)\n\}/, "parseWordlist"));
 
 const COMMIT_SHAPED_PATTERNS = eval("[" + commitShapedSrc + "]");
 const NO_VERIFY_PATTERNS = eval("[" + noVerifySrc + "]");
@@ -130,7 +131,7 @@ const matchCommand = new Function(
 
 const wordlistText = readFileSync(wordlistPath, "utf8");
 const wordlistPatterns = parseWordlist(wordlistText);
-if (!Array.isArray(wordlistPatterns) || wordlistPatterns.length === 0) {
+if (!Array.isArray(wordlistPatterns.banned) || wordlistPatterns.banned.length === 0) {
     throw new Error("parseWordlist produced no patterns from " + wordlistPath);
 }
 
@@ -322,6 +323,7 @@ function stripTypes(body) {
         .replace(/:\s*string(?:\s*\|\s*undefined)?/g, "")
         .replace(/:\s*RegExpExecArray\s*\|\s*null/g, "")
         .replace(/:\s*RegExp\[\]/g, "")
+        .replace(/:\s*Wordlist\b/g, "")
         .replace(/\s+as\s+Error/g, "");
 }
 
@@ -333,11 +335,11 @@ const HOMEDIR_WORDLIST_PATH = join(homedir(), ".pi", "agent", "banned-ai-terms.t
 const DEFAULT_WORDLIST_CANDIDATES = [RELATIVE_WORDLIST_PATH, HOMEDIR_WORDLIST_PATH];
 
 const resolveWordlistPathBody = stripTypes(extractBlock(/function resolveWordlistPath\(\): string \| URL \{([\s\S]*?)\n\}/, "resolveWordlistPath"));
-const loadWordlistPatternsBody = stripTypes(extractBlock(/function loadWordlistPatterns\(\): RegExp\[\] \{([\s\S]*?)\n\}/, "loadWordlistPatterns"));
-const parseWordlistBody = stripTypes(extractBlock(/function parseWordlist\(text: string\): RegExp\[\] \{([\s\S]*?)\n\}/, "parseWordlist"));
+const loadWordlistPatternsBody = stripTypes(extractBlock(/function loadWordlistPatterns\(\): Wordlist \{([\s\S]*?)\n\}/, "loadWordlistPatterns"));
+const parseWordlistBody = stripTypes(extractBlock(/function parseWordlist\(text: string\): Wordlist \{([\s\S]*?)\n\}/, "parseWordlist"));
 const scrubQuotedBody = stripTypes(extractBlock(/function scrubQuoted\(command: string\): string \{([\s\S]*?)\n\}/, "scrubQuoted"));
 const collectQuotedContentBody = stripTypes(extractBlock(/function collectQuotedContent\(command: string\): string \{([\s\S]*?)\n\}/, "collectQuotedContent"));
-const matchCommandBody = stripTypes(extractBlock(/function matchCommand\(command: string, wordlistPatterns: RegExp\[\]\): string \| undefined \{([\s\S]*?)\n\}/, "matchCommand"));
+const matchCommandBody = stripTypes(extractBlock(/function matchCommand\(command: string, wordlistPatterns: Wordlist\): string \| undefined \{([\s\S]*?)\n\}/, "matchCommand"));
 const commitShapedSrc = extractBlock(/const COMMIT_SHAPED_PATTERNS: RegExp\[\] = \[([\s\S]*?)\n\];/, "COMMIT_SHAPED_PATTERNS");
 const noVerifySrc = extractBlock(/const NO_VERIFY_PATTERNS: RegExp\[\] = \[([\s\S]*?)\n\];/, "NO_VERIFY_PATTERNS");
 
@@ -424,6 +426,24 @@ process.stdout.write(JSON.stringify({ resolvedPath, result: result ?? null }));
 }
 
 Describe 'pi/extensions/ai-reference-guard.ts' {
+    Context 'exempt file and folder names (the ! lines in the wordlist)' {
+        It 'allows a message that names only an exempt file or folder: <Command>' -TestCases @(
+            @{ Command = 'git commit -m "docs: update CLAUDE.md"' }
+            @{ Command = 'git commit -m "chore: move hooks into .claude/settings.json"' }
+            @{ Command = 'gh pr create --title "Read ~/.codex/config.toml" --body "Adds CLAUDE.local.md to the ignore list"' }
+        ) {
+            param($Command)
+            $results = Invoke-AiReferenceGuard -Command $Command
+            $results[$Command] | Should -BeFalse
+        }
+
+        It 'still blocks a banned term next to an exempt file name' {
+            $command = 'git commit -m "docs: Claude rewrote CLAUDE.md"'
+            $results = Invoke-AiReferenceGuard -Command $command
+            $results[$command] | Should -BeTrue
+        }
+    }
+
     Context 'commit-shaped command + wordlist match denies' {
         It 'blocks <Command>' -TestCases @(
             @{ Command = 'git commit -m "Generated with Claude"' }

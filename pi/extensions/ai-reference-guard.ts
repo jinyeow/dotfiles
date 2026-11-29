@@ -193,15 +193,23 @@ function isRepoScopedIn(cwd: string, command: string): boolean {
 	return aiReferenceScan.trim() === "true";
 }
 
+// The parsed wordlist: banned terms, and exempt names (file and folder names such as
+// CLAUDE.md or .claude/ that are deleted from the content before the banned-term match).
+type Wordlist = { banned: RegExp[]; exempt: RegExp[] };
+
 // Parses banned-ai-terms.txt's documented format (one case-insensitive ERE per line,
-// '#'-prefixed comments and blank lines ignored) into compiled RegExp patterns. Pure and
-// deterministic so a wordlist edit changes behavior without touching this file.
-function parseWordlist(text: string): RegExp[] {
-	return text
+// '#'-prefixed comments and blank lines ignored, '!'-prefixed lines are exempt names) into
+// compiled RegExp patterns. Pure and deterministic so a wordlist edit changes behavior
+// without touching this file.
+function parseWordlist(text: string): Wordlist {
+	const lines = text
 		.split(/\r?\n/)
 		.map((line) => line.trim())
-		.filter((line) => line.length > 0 && !line.startsWith("#"))
-		.map((line) => new RegExp(line, "i"));
+		.filter((line) => line.length > 0 && !line.startsWith("#"));
+	return {
+		banned: lines.filter((line) => !line.startsWith("!")).map((line) => new RegExp(line, "i")),
+		exempt: lines.filter((line) => line.startsWith("!")).map((line) => new RegExp(line.slice(1), "gi")),
+	};
 }
 
 // Same quote-scrubbing approach as git-guardrails.ts's scrubQuoted, duplicated here (not
@@ -325,7 +333,7 @@ const NO_VERIFY_PATTERNS: RegExp[] = [
 // Pure matcher: given a raw command string and an already-parsed wordlist, returns a
 // block reason or undefined to allow. No I/O — the caller owns reading the wordlist file,
 // so this stays testable without a filesystem.
-function matchCommand(command: string, wordlistPatterns: RegExp[]): string | undefined {
+function matchCommand(command: string, wordlistPatterns: Wordlist): string | undefined {
 	// SKIP_AI_REFERENCE_SCAN/SKIP_GITLEAKS=1 is git/templates/hooks/{commit-msg,pre-commit}'s
 	// own human bypass hatch (matching the existing SKIP_GITLEAKS convention those hooks
 	// already ship). Pi invoking a bash command can set either var just as easily as a
@@ -360,8 +368,13 @@ function matchCommand(command: string, wordlistPatterns: RegExp[]): string | und
 		return undefined;
 	}
 
-	const quotedContent = collectQuotedContent(command);
-	const hasBannedTerm = wordlistPatterns.some((pattern) => pattern.test(quotedContent));
+	// Exempt names are deleted first, the same way the git hooks do it, so a message that
+	// names only CLAUDE.md passes while "Claude rewrote CLAUDE.md" still blocks.
+	const quotedContent = wordlistPatterns.exempt.reduce(
+		(content, pattern) => content.replace(pattern, ""),
+		collectQuotedContent(command),
+	);
+	const hasBannedTerm = wordlistPatterns.banned.some((pattern) => pattern.test(quotedContent));
 	if (!hasBannedTerm) {
 		return undefined;
 	}
@@ -369,13 +382,13 @@ function matchCommand(command: string, wordlistPatterns: RegExp[]): string | und
 	return `Blocked: does not have authority to run "${command}" — this command's message content matches the AI-reference blocklist.`;
 }
 
-let cachedWordlistPatterns: RegExp[] | undefined;
+let cachedWordlistPatterns: Wordlist | undefined;
 
 // Reads and parses the wordlist, caching the compiled patterns after the first success.
 // Throws on a missing/unreadable file — the caller (the tool_call handler below) is
 // responsible for turning that into a fail-closed block, per the locked contract: fail
 // closed ONLY when the wordlist itself is missing or unreadable.
-function loadWordlistPatterns(): RegExp[] {
+function loadWordlistPatterns(): Wordlist {
 	if (cachedWordlistPatterns) {
 		return cachedWordlistPatterns;
 	}
@@ -397,7 +410,7 @@ export default function (pi: ExtensionAPI) {
 			return;
 		}
 
-		let wordlistPatterns: RegExp[];
+		let wordlistPatterns: Wordlist;
 		try {
 			wordlistPatterns = loadWordlistPatterns();
 		} catch (error) {

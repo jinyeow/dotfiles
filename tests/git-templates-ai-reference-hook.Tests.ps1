@@ -165,6 +165,7 @@ BeforeAll {
             [hashtable] $Env = @{}
         )
         $file = Join-Path $Repo $FileName
+        New-Item -ItemType Directory -Path (Split-Path -Path $file -Parent) -Force | Out-Null
         Set-Content -Path $file -Value $FileContent -NoNewline
         & git -C $Repo add $FileName 2>&1 | Out-Null
 
@@ -227,6 +228,33 @@ Describe 'git/templates/hooks/commit-msg' -Skip:(-not $script:HasBash) {
         $script:Repo = New-TestRepo -OriginUrl $script:WorkHttps -AiReferenceScan 'true'
         $r = Invoke-CommitMsgHook -Repo $script:Repo -Message 'feat: integrate Azure AI Search and M365 Copilot'
         $r.ExitCode | Should -Be 0
+    }
+
+    It 'allows a message that names only an exempt file or folder: <Message>' -TestCases @(
+        @{ Message = 'docs: update CLAUDE.md' }
+        @{ Message = 'docs: add CLAUDE.local.md to the ignore list' }
+        @{ Message = 'chore: move hooks into .claude/settings.json' }
+        @{ Message = 'chore: read ~/.codex/config.toml' }
+    ) {
+        param($Message)
+        $script:Repo = New-TestRepo -OriginUrl $script:WorkHttps -AiReferenceScan 'true'
+        $r = Invoke-CommitMsgHook -Repo $script:Repo -Message $Message
+        $r.ExitCode | Should -Be 0
+    }
+
+    It 'still blocks a banned term next to an exempt file name' {
+        $script:Repo = New-TestRepo -OriginUrl $script:WorkHttps -AiReferenceScan 'true'
+        $r = Invoke-CommitMsgHook -Repo $script:Repo -Message 'docs: Claude rewrote CLAUDE.md'
+        $r.ExitCode | Should -Not -Be 0
+    }
+
+    It 'prints each matching message line with its line number, and names the per-repo opt-out' {
+        $script:Repo = New-TestRepo -OriginUrl $script:WorkHttps -AiReferenceScan 'true'
+        $r = Invoke-CommitMsgHook -Repo $script:Repo -Message "feat: add the thing`n`nDrafted with Claude"
+        $r.ExitCode | Should -Not -Be 0
+        $r.Output | Should -Match '(?m)^\s+3: Drafted with Claude\s*$'
+        $r.Output | Should -Not -Match '1: feat: add the thing'
+        $r.Output | Should -Match 'git config work\.aiReferenceScan false'
     }
 
     It 'allows a banned term in a work-remote repo when the key is <Value>' -TestCases @(
@@ -422,6 +450,38 @@ Describe 'git/templates/hooks/pre-commit AI-reference section' -Skip:(-not $scri
         $r = Invoke-PreCommitHook -Repo $script:Repo -FileContent '++ i; // written with Claude'
         $r.ExitCode | Should -Not -Be 0
         $r.Output | Should -Match 'AI-reference scan blocked'
+    }
+
+    It 'allows an added line that names only an exempt file or folder' {
+        $script:Repo = New-TestRepo -OriginUrl $script:WorkHttps -AiReferenceScan 'true'
+        $r = Invoke-PreCommitHook -Repo $script:Repo -FileName 'notes.md' -FileContent "- No ``CLAUDE.md``.`n- Settings live in .claude/settings.json and ~/.codex/config.toml."
+        $r.ExitCode | Should -Be 0
+    }
+
+    It 'still blocks a banned term on a line that also names an exempt file' {
+        $script:Repo = New-TestRepo -OriginUrl $script:WorkHttps -AiReferenceScan 'true'
+        $r = Invoke-PreCommitHook -Repo $script:Repo -FileName 'notes.md' -FileContent 'Claude wrote CLAUDE.md'
+        $r.ExitCode | Should -Not -Be 0
+    }
+
+    It 'prints each matching line with its file and line number, and names the per-repo opt-out' {
+        $script:Repo = New-TestRepo -OriginUrl $script:WorkHttps -AiReferenceScan 'true'
+        $r = Invoke-PreCommitHook -Repo $script:Repo -FileName 'docs/notes.md' -FileContent "line one`nreviewed by Sonnet`nline three`nsee CLAUDE.md`nby: Codex"
+        $r.ExitCode | Should -Not -Be 0
+        $r.Output | Should -Match '(?m)^\s+docs/notes\.md:2: reviewed by Sonnet\s*$'
+        $r.Output | Should -Match '(?m)^\s+docs/notes\.md:5: by: Codex\s*$'
+        $r.Output | Should -Not -Match 'notes\.md:4:'
+        $r.Output | Should -Match 'git config work\.aiReferenceScan false'
+    }
+
+    It 'reports line numbers from the new file when an existing file gains a line' {
+        $script:Repo = New-TestRepo -OriginUrl $script:WorkHttps -AiReferenceScan 'true'
+        $r0 = Invoke-PreCommitHook -Repo $script:Repo -FileName 'a.md' -FileContent "one`ntwo`nthree"
+        $r0.ExitCode | Should -Be 0
+        & git -C $script:Repo commit -q -m init 2>&1 | Out-Null
+        $r = Invoke-PreCommitHook -Repo $script:Repo -FileName 'a.md' -FileContent "one`ntwo`nadded by Opus`nthree"
+        $r.ExitCode | Should -Not -Be 0
+        $r.Output | Should -Match '(?m)^\s+a\.md:3: added by Opus\s*$'
     }
 
     It 'does not false-positive-block on the real "+++" diff file header' {

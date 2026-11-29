@@ -120,7 +120,8 @@ tracking remains a known, accepted limitation.
 Ported in structure from `block-dangerous-git.sh` (same stdin JSON extraction tiers, same
 `BLOCKED:`/`Reason:` stderr format); the wordlist scan itself is new. Reads
 `ai-agents/_shared/banned-ai-terms.txt` (one case-insensitive extended regex per line,
-`#`-comments and blank lines ignored) as a sibling file next to itself at
+`#`-comments and blank lines ignored; `!` lines are exempt names such as `CLAUDE.md` and
+`.claude`, deleted from the message values before the match) as a sibling file next to itself at
 `~/.codex/banned-ai-terms.txt` — copied alongside the script by `setup.ps1 -Module codex`, not
 hardcoded. Fails **closed** (exit 2) only when that wordlist file is missing or unreadable;
 fails open for every other non-match condition, matching `block-dangerous-git.sh`'s own

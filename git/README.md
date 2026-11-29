@@ -314,9 +314,11 @@ Two independent checks, gitleaks first:
   the gitleaks CI job is the backstop. Bypass one commit: `SKIP_GITLEAKS=1 git commit ...`
 - **AI-reference scan** — blocks a commit whose staged diff adds a line matching
   `ai-agents/_shared/banned-ai-terms.txt` (added lines only; a banned term on a
-  removed line does not block). Scoped to work repos only — see
-  `### commit-msg` below for the scoping rule and fail-open/closed behaviour,
-  which this check shares. Bypass one commit: `SKIP_AI_REFERENCE_SCAN=1 git commit ...`
+  removed line does not block). When it blocks, it prints each matching line as
+  `file:line: text` (the first 20). Exempt names are handled as in the message scan
+  below. Scoped to work repos only — see `### commit-msg` below for the scoping rule
+  and fail-open/closed behaviour, which this check shares. Bypass one commit:
+  `SKIP_AI_REFERENCE_SCAN=1 git commit ...`
 
 Both checks run in the same file, under the one `dotfiles-pre-commit` stanza.
 Neither check has pwsh-native logic worth a `.ps1`/`.sh` split: both only shell
@@ -381,6 +383,12 @@ Bypass one commit: `SKIP_COMMIT_FORMAT=1 git commit ...`
 Blocks a commit whose message matches `ai-agents/_shared/banned-ai-terms.txt` —
 the hard-block layer for AI/Claude/Codex/Copilot/co-authorship references
 (issue #219 layer 2), replacing a prompt-level rule that already failed once.
+When it blocks, it prints each matching message line with its line number.
+
+Lines in the wordlist that start with `!` are exempt names: `CLAUDE.md`,
+`CLAUDE.local.md`, `.claude` and `.codex`. Both scans, and the Claude Code, Codex and
+Pi guards, delete these names from a line before they match the banned terms. A line
+that only names `CLAUDE.md` passes; "Claude rewrote CLAUDE.md" still blocks.
 
 Scoped to work repos only. The scan runs when
 `git config --type=bool --get work.aiReferenceScan` prints `true`. `gitconfig-work`
@@ -388,7 +396,9 @@ sets the key, so the `[includeIf]` blocks that apply the work identity also turn
 the scan. The remote does not matter. GitHub repos (dotfiles, wiki, brain)
 legitimately say "Claude"/"Codex" in their own subject matter and are never scanned.
 If the key is unset, false, or not a boolean, or this is not a repo, the commit is
-allowed. To turn the scan off in one work repo:
+allowed. A work repo with no remote is scanned too. To turn the scan off in one work
+repo, for example a local notes repo that is never pushed (the `setup-home-repo` skill
+does this for the Home Repo):
 
 ```sh
 git config work.aiReferenceScan false
