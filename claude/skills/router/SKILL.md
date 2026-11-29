@@ -49,20 +49,21 @@ Two halves of the 12-lever prompting checklist.
 
 ## Azure & cloud — which one when
 
-Six skills; the value is disambiguation. Match the task, not the keyword.
+Seven skills; the value is disambiguation. Match the task, not the keyword.
 
 | You're doing… | Skill |
 |---|---|
 | Boards work items — PBIs/Bugs/Tasks, sprint planning, standups | **`/azure-boards-organiser`** |
 | ARM/Bicep template & deployment-stack *knowledge* and patterns | **`/azure-resource-manager`** |
 | *Authoring* Bicep test-first — offline RED→GREEN, WAF policy, snapshot gate | **`/bicep-tdd`** |
-| Architecting enterprise topology — landing zone, hub-spoke, multi-region DR | **`/azure-enterprise-infra-planner`** |
-| Compliance / security audit — azqr, Key Vault expiry, orphaned resources | **`/azure-compliance`** |
+| What the bill actually was — cost breakdown, spikes, AKS or AI spend | **`/cost-analysis`** |
+| What it will cost — forecasts, retail or negotiated prices, region and tier comparisons | **`/cost-estimation`** |
+| Cutting existing spend — rightsizing, idle resources, Reservations and Savings Plans | **`/cost-optimization`** |
 | Raising a Request for Change (RFC) work item — BAU firewall/NSG changes and other subtypes | **`/rfc`** |
 
 For live, read-only questions about deployed resources (subscriptions, resource groups, RBAC, policy, Monitor, Advisor, pricing), use the `azure` MCP tools rather than a skill.
 
-Key forks: `azure-resource-manager` is *knowledge*, `bicep-tdd` is the *authoring loop*; `azure-enterprise-infra-planner` designs the whole topology; `azure-compliance` audits standing posture.
+Key forks: `azure-resource-manager` is *knowledge*, `bicep-tdd` is the *authoring loop*; the three `cost-*` skills split past spend, future spend and savings.
 
 ## Writing & docs
 

@@ -154,8 +154,9 @@ Not sure which one fits? Run `/router` — a manual index that maps these as flo
 | `rfc` | local | Draft and create an Azure DevOps Request for Change (RFC) work item |
 | `azure-resource-manager` | MicrosoftDocs/Agent-Skills | Bicep/ARM troubleshooting, deployment stacks, template specs |
 | `bicep-tdd` | local | Offline RED→GREEN loop for authoring Azure Bicep |
-| `azure-enterprise-infra-planner` | microsoft/azure-skills | Architect enterprise infra — landing zones, hub-spoke, Bicep/Terraform |
-| `azure-compliance` | microsoft/azure-skills | Compliance/security audits via `azqr`, Key Vault expiry checks |
+| `cost-analysis` | microsoft/azure-skills | Actual Azure spend, bill changes and spikes, AKS and AI costs |
+| `cost-estimation` | microsoft/azure-skills | Forecast Azure spend; price planned resources from retail or negotiated rates |
+| `cost-optimization` | microsoft/azure-skills | Rightsize and find idle resources; Reservation and Savings Plan analysis |
 | `write` | tw93/Waza | De-AI and polish English prose (drafts, READMEs, release notes) |
 | `teach` | mattpocock/skills | Learn a concept over multiple sessions (stateful workspace) |
 | `grill-me` | mattpocock/skills | Grilling without a repo, saving nothing |
