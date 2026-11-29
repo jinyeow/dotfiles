@@ -299,9 +299,14 @@ Describe 'git/gitconfig-work' {
         & git config --file $script:WorkConfig --get "hook.$Name.command" | Should -Be $expected
     }
 
+    It 'puts the ADO work item inline in -m commit subjects' {
+        $value = & git config --file $script:WorkConfig --type=bool --get hooks.adoInlineWorkItem
+        $value | Should -Be 'true'
+    }
+
     It 'leaves the commit-format check off' {
-        # prepare-commit-msg writes the work item as a Refs: trailer, so the check would
-        # block every commit it prepares. See git/README.md for how to turn it on.
+        # prepare-commit-msg puts [#id] in the subject only for `git commit -m`, so the check
+        # would block every editor commit. See git/README.md for how to turn it on.
         & git config --file $script:WorkConfig --get work.commitFormat | Should -BeNullOrEmpty
     }
 }

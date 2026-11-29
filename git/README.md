@@ -18,7 +18,7 @@ Git configuration, global ignore rules and attributes, commit template, and glob
 | File | Installed as | Notes |
 |---|---|---|
 | `gitconfig` | `~/.gitconfig` | Base config for all machines. Ends by including the untracked `~/.gitconfig.local` |
-| `gitconfig-work` | `~/.gitconfig-work` | Work overrides; included per repo by the `[includeIf]` blocks in `~/.gitconfig.local`. Sets `work.aiReferenceScan = true` and adds the work-only hook stanzas. Ends by including the untracked `~/.gitconfig-work.local` |
+| `gitconfig-work` | `~/.gitconfig-work` | Work overrides; included per repo by the `[includeIf]` blocks in `~/.gitconfig.local`. Sets `work.aiReferenceScan = true` and `hooks.adoInlineWorkItem = true`, and adds the work-only hook stanzas. Ends by including the untracked `~/.gitconfig-work.local` |
 | `gitignore` | `~/.gitignore` | Global ignore rules |
 | `gitignore-work` | `~/.gitignore-work` | Global ignore rules for work repos. Replaces `gitignore` there via `core.excludesFile` in `gitconfig-work`. Adds .NET, Terraform, and Azure Functions build output, plus AI tooling files |
 | `gitmessage` | `~/.gitmessage` | Commit message template |
@@ -245,6 +245,42 @@ Override the skip list per-repo:
 git config hooks.skipBranches "main,release/*,hotfix/*"
 ```
 
+#### ADO work item in the subject (`hooks.adoInlineWorkItem`)
+
+In work repos the team standard is the work item in the subject, as
+`type(scope): [#id] description`, not a `Refs:` trailer. `gitconfig-work` sets
+`hooks.adoInlineWorkItem = true`, and in a repo with the key on, an ADO branch puts the
+work item in the subject, in the format that the commit-format check expects. The
+`Refs: AB#123` trailer above is used only where the key is off:
+
+```text
+git commit -m "add the endpoint"         on feature/123-slug  ->  feat: [#123] add the endpoint
+git commit -m "feat(api): add the endpoint"                    ->  feat(api): [#123] add the endpoint
+git commit -m "[#123] add the endpoint"                        ->  feat: [#123] add the endpoint
+```
+
+- Only `git commit -m` messages change. An editor commit, `-F`, or `--amend` is left as
+  it is, with no `[#id]` and no trailer.
+- The type comes from the subject when it starts with one of the commit-format types,
+  such as `feat(api):`. Otherwise it comes from the branch prefix: `feature` gives
+  `feat`, `bugfix` and `hotfix` give `fix`, and a prefix that is itself a type, such
+  as `chore/123-slug`, gives that type.
+- A leading `[#id]` moves to after the type. A subject that has a type and already
+  contains `[#id]` is left as it is.
+- `fixup!`, `squash!`, `amend!`, `Revert "` and `Reapply "` subjects are left as they are.
+- When the branch prefix is not one of those (for example `users/name/123-slug`) and
+  the subject has no type, the hook does not guess a type and adds no trailer. It leaves
+  the message as it is and prints one line:
+  `prepare-commit-msg: branch prefix 'users' is not a commit type; write the subject as type(scope): [#123] description`.
+  Amend the commit with a typed subject, or use a branch such as `feature/123-slug`.
+- JIRA branches keep the `Refs: PROJ-123` trailer.
+
+Turn it off in one repo, which then gets the `Refs: AB#123` trailer:
+
+```sh
+git config hooks.adoInlineWorkItem false
+```
+
 ### `pre-commit`
 
 Two independent checks, gitleaks first:
@@ -286,11 +322,13 @@ subject uses an old style (a leading `[#123]` prefix, `AB#123`, or a bare `#123`
 error message says which one.
 
 The check runs only when `git config --type=bool --get work.commitFormat` prints
-`true`. No tracked file sets the key, so the check is off by default.
-`prepare-commit-msg` writes the work item as a `Refs:` trailer at the end of the
-message. The check needs `[#id]` in the subject, so with the check on, every commit that
-`prepare-commit-msg` prepares is blocked until you edit the subject. To turn the check on
-in every work repo, add the key to `~/.gitconfig-work.local`:
+`true`. No tracked file sets the key, so the check is off by default. In work repos,
+`prepare-commit-msg` puts `[#id]` in the subject only for `git commit -m` messages (see
+[`hooks.adoInlineWorkItem`](#ado-work-item-in-the-subject-hooksadoinlineworkitem)). An
+editor commit gets no id, and neither does a `-m` subject with no type on a branch whose
+prefix is not a known type, so with the check on those commits are blocked until you edit
+the subject. To
+turn the check on in every work repo, add the key to `~/.gitconfig-work.local`:
 
 ```ini
 [work]

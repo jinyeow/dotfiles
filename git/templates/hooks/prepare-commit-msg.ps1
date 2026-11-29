@@ -31,6 +31,7 @@ foreach ($pattern in $skipList)
 # Detect ticket ID from branch name:
 #   JIRA: feature/PROJ-123-description  →  Refs: PROJ-123
 #   ADO:  feature/1234-description      →  Refs: AB#1234
+#         (or `feat: [#1234] text` in the subject, with hooks.adoInlineWorkItem; see below)
 $trailer = $null
 if ($branchName -cmatch '.*/(?<ticket>[A-Z][A-Z]+-\d+)')
 {
@@ -38,7 +39,84 @@ if ($branchName -cmatch '.*/(?<ticket>[A-Z][A-Z]+-\d+)')
 }
 elseif ($branchName -cmatch '.*/(?<id>\d+)-')
 {
-    $trailer = "Refs: AB#$($Matches.id)"
+    $id = $Matches.id
+    $trailer = "Refs: AB#$id"
+
+    # hooks.adoInlineWorkItem (set in gitconfig-work) puts an ADO work item in the subject
+    # instead, as `type(scope): [#id] text`, for `git commit -m` messages only. Any other
+    # commit (editor, -F, amend) is left as it is. The type comes from the subject, or else
+    # from the branch prefix. With neither, the message is left as it is, with a warning.
+    # The Refs: trailer is used only when the key is off.
+    # Keep this block in step with prepare-commit-msg.sh.
+    $adoInline = git config --type=bool --get hooks.adoInlineWorkItem 2>$null
+    if ($adoInline -eq 'true')
+    {
+        if ($CommitSource -ne 'message') { exit 0 }
+        $lines = @(([string](Get-Content -Path $CommitMsgFile -Raw)) -split "`n", 2)
+        $subject = $lines[0].TrimEnd("`r")
+        # fixup/squash/amend keep their prefix for autosquash. git revert passes "message"
+        # too, and its Revert/Reapply header stays as git wrote it. An empty subject stays
+        # empty, so git still aborts the commit.
+        if (-not $subject -or $subject -cmatch '^((fixup|squash|amend)! |(Revert|Reapply) ")') { exit 0 }
+
+        # The types the commit-format check in commit-msg accepts.
+        $types = 'feat', 'fix', 'refactor', 'chore', 'docs', 'style', 'test', 'ci', 'build', 'perf', 'revert'
+        $typed = '^(?<head>(' + ($types -join '|') + ')(\([^)]*\))?!?): (?<text>.*)$'
+        $prefix = $branchName.Split('/')[0]
+        $type = switch -CaseSensitive ($prefix)
+        {
+            'feature' { 'feat' }
+            { $_ -cin 'bugfix', 'hotfix' } { 'fix' }
+            { $_ -cin $types } { $_ }
+            default { $null }
+        }
+
+        $new = $null
+        $hasId = $subject.Contains("[#$id]")
+        if ($subject -cmatch $typed)
+        {
+            if ($hasId) { exit 0 }
+            $new = "$($Matches.head): [#$id] $($Matches.text)"
+        }
+        elseif ($hasId)
+        {
+            if ($subject.StartsWith("[#$id]"))
+            {
+                # A leading [#id] moves to after the type. When the rest starts with a
+                # type (the old `[#id]-feat(x): ...` style), that type is used.
+                $rest = $subject -replace "^\[#$id\][ :-]*", ''
+                if ($rest -cmatch $typed)
+                {
+                    $new = "$($Matches.head): [#$id] $($Matches.text)"
+                }
+                elseif ($type)
+                {
+                    $new = "${type}: [#$id] $rest"
+                }
+            }
+            elseif ($type)
+            {
+                # The id elsewhere in the subject stays where it is.
+                $new = "${type}: $subject"
+            }
+        }
+        elseif ($type)
+        {
+            $new = "${type}: [#$id] $subject"
+        }
+
+        if ($new)
+        {
+            $lines[0] = $new
+            Set-Content -Path $CommitMsgFile -Value ($lines -join "`n") -NoNewline
+            exit 0
+        }
+        # The branch prefix is not a known type and the subject has none. Guessing a type
+        # would be wrong, and the Refs: trailer is not the team format, so leave the
+        # message as it is and say what to write.
+        [Console]::Error.WriteLine("prepare-commit-msg: branch prefix '$prefix' is not a commit type; write the subject as type(scope): [#$id] description")
+        exit 0
+    }
 }
 else
 {

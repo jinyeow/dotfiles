@@ -11,6 +11,10 @@
 # The sh variant used [A-Z][A-Z]* (1+ letters) for the project key, which wrongly
 # accepted single-letter keys like "A-123" that JIRA never issues (keys are >= 2
 # chars) — both fixed here.
+#
+# Every git call sees an empty global config and no system config, so the developer's own
+# settings (such as hooks.adoInlineWorkItem from git/gitconfig-work) cannot change what
+# the hooks do.
 
 # Discovery-time constant: -ForEach is evaluated during Pester's discovery pass,
 # before any BeforeAll runs, so this must be a plain script-scope variable, not
@@ -30,6 +34,19 @@ BeforeAll {
     $script:HookPs1 = Join-Path $script:HooksDir 'prepare-commit-msg.ps1'
     $script:HookSh = Join-Path $script:HooksDir 'prepare-commit-msg.sh'
     $script:TestBash = Resolve-TestBash
+
+    $script:Root = Join-Path ([IO.Path]::GetTempPath()) ('pcm-config-' + [guid]::NewGuid())
+    New-Item -ItemType Directory -Path $script:Root -Force | Out-Null
+    $emptyGlobal = Join-Path $script:Root 'empty.gitconfig'
+    Set-Content -Path $emptyGlobal -Value '' -NoNewline
+
+    $script:SavedEnv = @{}
+    foreach ($name in 'GIT_CONFIG_GLOBAL', 'GIT_CONFIG_NOSYSTEM')
+    {
+        $script:SavedEnv[$name] = [Environment]::GetEnvironmentVariable($name)
+    }
+    $env:GIT_CONFIG_GLOBAL = $emptyGlobal
+    $env:GIT_CONFIG_NOSYSTEM = '1'
 
     function New-TestRepo
     {
@@ -56,14 +73,16 @@ BeforeAll {
             [ValidateSet('ps1', 'sh')] [string] $Variant,
             [string] $Repo,
             [string] $MsgFile,
-            [string] $Source = ''
+            [string] $Source = '',
+            # Return the hook's stdout and stderr lines as strings instead of discarding them.
+            [switch] $PassThru
         )
         Push-Location $Repo
         try
         {
             if ($Variant -eq 'ps1')
             {
-                & pwsh -NoProfile -File $script:HookPs1 $MsgFile $Source 2>&1 | Out-Null
+                $output = & pwsh -NoProfile -File $script:HookPs1 $MsgFile $Source 2>&1
             }
             else
             {
@@ -71,14 +90,26 @@ BeforeAll {
                 {
                     throw 'No usable bash found; Resolve-TestBash returned $null.'
                 }
-                & $script:TestBash $script:HookSh $MsgFile $Source 2>&1 | Out-Null
+                $output = & $script:TestBash $script:HookSh $MsgFile $Source 2>&1
             }
+            if ($PassThru) { return @($output | ForEach-Object { "$_" }) }
         }
         finally
         {
             Pop-Location
         }
     }
+}
+
+AfterAll {
+    # [NullString]::Value unsets a variable that was unset before. A plain $null reaches
+    # .NET as ''.
+    foreach ($name in $script:SavedEnv.Keys)
+    {
+        $value = if ($null -eq $script:SavedEnv[$name]) { [NullString]::Value } else { $script:SavedEnv[$name] }
+        [Environment]::SetEnvironmentVariable($name, $value)
+    }
+    Remove-Item -Path $script:Root -Recurse -Force -ErrorAction SilentlyContinue
 }
 
 Describe 'prepare-commit-msg hooks (ps1 + sh)' {
@@ -138,5 +169,147 @@ Describe 'prepare-commit-msg hooks (ps1 + sh)' {
         Set-Content -Path $script:MsgFile -Value 'Merge branch' -NoNewline
         Invoke-Hook -Variant $Variant -Repo $script:Repo -MsgFile $script:MsgFile -Source 'merge'
         (Get-Content -Path $script:MsgFile -Raw) | Should -Be 'Merge branch'
+    }
+}
+
+# hooks.adoInlineWorkItem=true (set by git/gitconfig-work) puts an ADO work item in the
+# subject of a `git commit -m` message, as `type(scope): [#id] text`, instead of the
+# Refs: AB#id trailer. COMMIT_SOURCE is "message" for -m (and for git revert).
+Describe 'prepare-commit-msg hooks, ADO work item inline (ps1 + sh)' {
+    BeforeEach {
+        $script:Repo = New-TestRepo
+        $script:MsgFile = Join-Path $script:Repo 'COMMIT_EDITMSG'
+        & git -C $script:Repo config hooks.adoInlineWorkItem true 2>&1 | Out-Null
+    }
+
+    AfterEach {
+        Remove-Item -Path $script:Repo -Recurse -Force -ErrorAction SilentlyContinue
+    }
+
+    It '<Variant> rewrites "<Subject>" on <Branch> to "<Expected>"' -ForEach @(
+        foreach ($v in 'ps1', 'sh')
+        {
+            @{ Variant = $v; Branch = 'feature/123-foo'; Subject = 'add the endpoint'; Expected = 'feat: [#123] add the endpoint' }
+            @{ Variant = $v; Branch = 'feature/123-foo'; Subject = 'feat(api): add the endpoint'; Expected = 'feat(api): [#123] add the endpoint' }
+            @{ Variant = $v; Branch = 'feature/123-foo'; Subject = 'refactor(db)!: drop a parameter'; Expected = 'refactor(db)!: [#123] drop a parameter' }
+            @{ Variant = $v; Branch = 'feature/123-foo'; Subject = 'docs: explain the flag'; Expected = 'docs: [#123] explain the flag' }
+            @{ Variant = $v; Branch = 'bugfix/123-foo'; Subject = 'handle an empty list'; Expected = 'fix: [#123] handle an empty list' }
+            @{ Variant = $v; Branch = 'hotfix/123-foo'; Subject = 'handle an empty list'; Expected = 'fix: [#123] handle an empty list' }
+            @{ Variant = $v; Branch = 'chore/123-foo'; Subject = 'bump tools'; Expected = 'chore: [#123] bump tools' }
+            # A subject type wins over the branch prefix, and works on any branch prefix.
+            @{ Variant = $v; Branch = 'users/someone/123-foo'; Subject = 'fix(api): handle an empty list'; Expected = 'fix(api): [#123] handle an empty list' }
+        }
+    ) {
+        Set-TestBranch -Repo $script:Repo -Branch $Branch
+        Set-Content -Path $script:MsgFile -Value "$Subject`n`nBody line." -NoNewline
+        Invoke-Hook -Variant $Variant -Repo $script:Repo -MsgFile $script:MsgFile -Source 'message'
+        (Get-Content -Path $script:MsgFile -Raw).TrimEnd() | Should -Be "$Expected`n`nBody line."
+    }
+
+    It '<Variant> moves or keeps an existing [#id]: "<Subject>" to "<Expected>"' -ForEach @(
+        foreach ($v in 'ps1', 'sh')
+        {
+            @{ Variant = $v; Subject = '[#123] add the endpoint'; Expected = 'feat: [#123] add the endpoint' }
+            @{ Variant = $v; Subject = '[#123]-feat(api): add the endpoint'; Expected = 'feat(api): [#123] add the endpoint' }
+            @{ Variant = $v; Subject = '[#123] fix: handle it'; Expected = 'fix: [#123] handle it' }
+            @{ Variant = $v; Subject = 'add [#123] the endpoint'; Expected = 'feat: add [#123] the endpoint' }
+        }
+    ) {
+        Set-TestBranch -Repo $script:Repo -Branch 'feature/123-foo'
+        Set-Content -Path $script:MsgFile -Value "$Subject`n`nBody line." -NoNewline
+        Invoke-Hook -Variant $Variant -Repo $script:Repo -MsgFile $script:MsgFile -Source 'message'
+        (Get-Content -Path $script:MsgFile -Raw).TrimEnd() | Should -Be "$Expected`n`nBody line."
+    }
+
+    It '<Variant> leaves "<Subject>" unchanged' -ForEach @(
+        foreach ($v in 'ps1', 'sh')
+        {
+            @{ Variant = $v; Subject = 'feat(api): [#123] add the endpoint' }
+            @{ Variant = $v; Subject = 'fixup! feat(api): add the endpoint' }
+            @{ Variant = $v; Subject = 'squash! feat(api): add the endpoint' }
+            @{ Variant = $v; Subject = 'amend! feat(api): add the endpoint' }
+        }
+    ) {
+        Set-TestBranch -Repo $script:Repo -Branch 'feature/123-foo'
+        Set-Content -Path $script:MsgFile -Value $Subject -NoNewline
+        Invoke-Hook -Variant $Variant -Repo $script:Repo -MsgFile $script:MsgFile -Source 'message'
+        (Get-Content -Path $script:MsgFile -Raw).TrimEnd() | Should -Be $Subject
+    }
+
+    # git passes COMMIT_SOURCE "message" for `git revert`, so the hook sees the generated
+    # Revert/Reapply header as a -m message and must leave it alone.
+    It '<Variant> leaves the git revert header "<Subject>" unchanged' -ForEach @(
+        foreach ($v in 'ps1', 'sh')
+        {
+            @{ Variant = $v; Subject = 'Revert "feat(api): [#456] add the endpoint"' }
+            @{ Variant = $v; Subject = 'Reapply "feat(api): [#456] add the endpoint"' }
+        }
+    ) {
+        Set-TestBranch -Repo $script:Repo -Branch 'feature/123-foo'
+        Set-Content -Path $script:MsgFile -Value "$Subject`n`nThis reverts commit abc123." -NoNewline
+        Invoke-Hook -Variant $Variant -Repo $script:Repo -MsgFile $script:MsgFile -Source 'message'
+        (Get-Content -Path $script:MsgFile -Raw).TrimEnd() | Should -Be "$Subject`n`nThis reverts commit abc123."
+    }
+
+    # An unknown branch prefix gives no type, so the hook must not invent one such as
+    # `users:` or `dependabot:`. With no type in the subject either, it leaves the message
+    # as it is (no Refs: trailer, which is not the team format) and says what to write.
+    It '<Variant> leaves "<Subject>" on <Branch> unchanged and warns' -ForEach @(
+        foreach ($v in 'ps1', 'sh')
+        {
+            @{ Variant = $v; Branch = 'users/someone/123-foo'; Prefix = 'users'; Subject = 'add the endpoint' }
+            @{ Variant = $v; Branch = 'dependabot/123-foo'; Prefix = 'dependabot'; Subject = 'bump a package' }
+            @{ Variant = $v; Branch = 'users/someone/123-foo'; Prefix = 'users'; Subject = '[#123] add the endpoint' }
+            @{ Variant = $v; Branch = 'users/someone/123-foo'; Prefix = 'users'; Subject = 'note: not a known type' }
+        }
+    ) {
+        Set-TestBranch -Repo $script:Repo -Branch $Branch
+        Set-Content -Path $script:MsgFile -Value $Subject -NoNewline
+        $output = Invoke-Hook -Variant $Variant -Repo $script:Repo -MsgFile $script:MsgFile -Source 'message' -PassThru
+        (Get-Content -Path $script:MsgFile -Raw).TrimEnd() | Should -Be $Subject
+        $expected = "prepare-commit-msg: branch prefix '$Prefix' is not a commit type; write the subject as type(scope): [#123] description"
+        $output | Should -Be @($expected)
+    }
+
+    It '<Variant> leaves an editor message (no -m) unchanged' -ForEach $script:Variants {
+        Set-TestBranch -Repo $script:Repo -Branch 'feature/123-foo'
+        Set-Content -Path $script:MsgFile -Value 'add the endpoint' -NoNewline
+        Invoke-Hook -Variant $Variant -Repo $script:Repo -MsgFile $script:MsgFile
+        (Get-Content -Path $script:MsgFile -Raw).TrimEnd() | Should -Be 'add the endpoint'
+    }
+
+    It '<Variant> leaves an empty -m message empty, so git still aborts' -ForEach $script:Variants {
+        Set-TestBranch -Repo $script:Repo -Branch 'feature/123-foo'
+        Set-Content -Path $script:MsgFile -Value '' -NoNewline
+        Invoke-Hook -Variant $Variant -Repo $script:Repo -MsgFile $script:MsgFile -Source 'message'
+        [string](Get-Content -Path $script:MsgFile -Raw) | Should -BeNullOrEmpty
+    }
+
+    It '<Variant> keeps the JIRA trailer for feature/PROJ-123-foo' -ForEach $script:Variants {
+        Set-TestBranch -Repo $script:Repo -Branch 'feature/PROJ-123-foo'
+        Set-Content -Path $script:MsgFile -Value 'add the endpoint' -NoNewline
+        Invoke-Hook -Variant $Variant -Repo $script:Repo -MsgFile $script:MsgFile -Source 'message'
+        (Get-Content -Path $script:MsgFile -Raw).TrimEnd() | Should -Be "add the endpoint`n`nRefs: PROJ-123"
+    }
+
+    It '<Variant> keeps the trailer for a -m message when the key is <Value>' -ForEach @(
+        foreach ($v in 'ps1', 'sh')
+        {
+            @{ Variant = $v; Value = 'false' }
+            @{ Variant = $v; Value = 'unset' }
+        }
+    ) {
+        if ($Value -eq 'unset')
+        {
+            & git -C $script:Repo config --unset hooks.adoInlineWorkItem 2>&1 | Out-Null
+        }
+        else
+        {
+            & git -C $script:Repo config hooks.adoInlineWorkItem $Value 2>&1 | Out-Null
+        }
+        Set-TestBranch -Repo $script:Repo -Branch 'feature/123-foo'
+        Set-Content -Path $script:MsgFile -Value 'add the endpoint' -NoNewline
+        Invoke-Hook -Variant $Variant -Repo $script:Repo -MsgFile $script:MsgFile -Source 'message'
+        (Get-Content -Path $script:MsgFile -Raw).TrimEnd() | Should -Be "add the endpoint`n`nRefs: AB#123"
     }
 }

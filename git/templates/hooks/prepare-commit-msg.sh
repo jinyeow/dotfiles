@@ -31,6 +31,7 @@ IFS="$OLD_IFS"
 # Detect ticket ID from branch name:
 #   JIRA: feature/PROJ-123-description  →  Refs: PROJ-123
 #   ADO:  feature/1234-description      →  Refs: AB#1234
+#         (or `feat: [#1234] text` in the subject, with hooks.adoInlineWorkItem; see below)
 TICKET=$(printf '%s' "$BRANCH" | sed -n 's|.*/\([A-Z][A-Z][A-Z]*-[0-9][0-9]*\).*|\1|p')
 if [ -n "$TICKET" ]; then
     TRAILER="Refs: $TICKET"
@@ -38,6 +39,73 @@ else
     ID=$(printf '%s' "$BRANCH" | sed -n 's|.*/\([0-9][0-9]*\)-.*|\1|p')
     [ -n "$ID" ] || exit 0
     TRAILER="Refs: AB#$ID"
+
+    # hooks.adoInlineWorkItem (set in gitconfig-work) puts an ADO work item in the subject
+    # instead, as `type(scope): [#id] text`, for `git commit -m` messages only. Any other
+    # commit (editor, -F, amend) is left as it is. The type comes from the subject, or else
+    # from the branch prefix. With neither, the message is left as it is, with a warning.
+    # The Refs: trailer is used only when the key is off.
+    # Keep this block in step with prepare-commit-msg.ps1.
+    if [ "$(git config --type=bool --get hooks.adoInlineWorkItem 2>/dev/null)" = "true" ]; then
+        [ "$COMMIT_SOURCE" = "message" ] || exit 0
+        SUBJECT=$(head -n 1 "$COMMIT_MSG_FILE" | tr -d '\r')
+        # fixup/squash/amend keep their prefix for autosquash. git revert passes "message"
+        # too, and its Revert/Reapply header stays as git wrote it. An empty subject stays
+        # empty, so git still aborts the commit.
+        case "$SUBJECT" in
+            ""|"fixup! "*|"squash! "*|"amend! "*|'Revert "'*|'Reapply "'*) exit 0 ;;
+        esac
+
+        # The types the commit-format check in commit-msg accepts.
+        TYPED='^((feat|fix|refactor|chore|docs|style|test|ci|build|perf|revert)(\([^)]*\))?!?): '
+        PREFIX="${BRANCH%%/*}"
+        case "$PREFIX" in
+            feature) TYPE=feat ;;
+            bugfix|hotfix) TYPE=fix ;;
+            feat|fix|refactor|chore|docs|style|test|ci|build|perf|revert) TYPE="$PREFIX" ;;
+            *) TYPE="" ;;
+        esac
+
+        NEW=""
+        case "$SUBJECT" in
+            *"[#$ID]"*) HAS_ID=1 ;;
+            *) HAS_ID=0 ;;
+        esac
+        if printf '%s\n' "$SUBJECT" | grep -Eq "$TYPED"; then
+            [ "$HAS_ID" = "1" ] && exit 0
+            NEW=$(printf '%s\n' "$SUBJECT" | sed -E "s/$TYPED/\\1: [#$ID] /")
+        elif [ "$HAS_ID" = "1" ]; then
+            case "$SUBJECT" in
+                "[#$ID]"*)
+                    # A leading [#id] moves to after the type. When the rest starts with a
+                    # type (the old `[#id]-feat(x): ...` style), that type is used.
+                    REM=$(printf '%s\n' "$SUBJECT" | sed -E "s/^\[#$ID\][ :-]*//")
+                    if printf '%s\n' "$REM" | grep -Eq "$TYPED"; then
+                        NEW=$(printf '%s\n' "$REM" | sed -E "s/$TYPED/\\1: [#$ID] /")
+                    elif [ -n "$TYPE" ]; then
+                        NEW="$TYPE: [#$ID] $REM"
+                    fi
+                    ;;
+                *)
+                    # The id elsewhere in the subject stays where it is.
+                    [ -n "$TYPE" ] && NEW="$TYPE: $SUBJECT"
+                    ;;
+            esac
+        elif [ -n "$TYPE" ]; then
+            NEW="$TYPE: [#$ID] $SUBJECT"
+        fi
+
+        if [ -n "$NEW" ]; then
+            REST=$(tail -n +2 "$COMMIT_MSG_FILE")
+            { printf '%s\n' "$NEW"; [ -n "$REST" ] && printf '%s\n' "$REST"; } > "$COMMIT_MSG_FILE"
+            exit 0
+        fi
+        # The branch prefix is not a known type and the subject has none. Guessing a type
+        # would be wrong, and the Refs: trailer is not the team format, so leave the
+        # message as it is and say what to write.
+        echo "prepare-commit-msg: branch prefix '$PREFIX' is not a commit type; write the subject as type(scope): [#$ID] description" >&2
+        exit 0
+    fi
 fi
 
 # Skip if trailer already present (e.g. amending an already-tagged commit)
