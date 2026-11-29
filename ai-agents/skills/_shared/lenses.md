@@ -85,7 +85,11 @@ exploited. For this lens, likelihood means exploitability.
 ### Performance
 Trigger: the diff touches queries, loops over collections, hot paths, caching, or concurrency.
 Looks for N+1 queries, poor algorithmic complexity, leaks, and independent work run in series
-for no reason. Skips micro-optimisations.
+for no reason. Skips micro-optimisations. A fix approach takes the cheapest rung that meets the
+need: don't do the work at all (nothing uses the result), don't do it again (cache or reuse), do
+less of it, do it later, do it where nobody waits for it, do it concurrently, and only then make
+it cheaper. A claimed speed-up needs a measurement, per "Explain the number" in `AGENTS.md`.
+The ladder is adapted from the Perf issue playbook in pstack by Lauren Tan (MIT).
 
 ### Tests
 Trigger: test files changed, or production code changed with no test change. Reports missing or
