@@ -60,6 +60,8 @@ Six skills; the value is disambiguation. Match the task, not the keyword.
 | Compliance / security audit — azqr, Key Vault expiry, orphaned resources | **`/azure-compliance`** |
 | Raising a Request for Change (RFC) work item — BAU firewall/NSG changes and other subtypes | **`/rfc`** |
 
+For live, read-only questions about deployed resources (subscriptions, resource groups, RBAC, policy, Monitor, Advisor, pricing), use the `azure` MCP tools rather than a skill.
+
 Key forks: `azure-resource-manager` is *knowledge*, `bicep-tdd` is the *authoring loop*; `azure-enterprise-infra-planner` designs the whole topology; `azure-compliance` audits standing posture.
 
 ## Writing & docs

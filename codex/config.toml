@@ -37,12 +37,19 @@ hooks = true
 # Official Bicep MCP server (Azure.Bicep.McpServer), run via the .NET SDK's `dnx` tool
 # runner. Buys file diagnostics, formatting, decompile, resource-type schemas, and
 # best-practices lookup for .bicep files — not symbol-level go-to-definition/references,
-# which stays out of scope. Not
-# registered for Claude Code: the Azure MCP plugin's `bicepschema` tool plus the
-# self-authored LSP plugin already cover that ground there.
+# which stays out of scope. Not registered for Claude Code yet: issue #267 trials it there.
 [mcp_servers.bicep]
 command = "dnx"
 args = ["-y", "Azure.Bicep.McpServer"]
+
+# Azure MCP, the same pinned, read-only server that `setup.ps1 -Module azuremcp` installs (the
+# Azure.Mcp 3.0.0 .NET global tool) and registers for Claude Code. --read-only makes the server
+# refuse writes; keep the namespaces in step with $namespaces in Install-AzureMcp (a test
+# compares them). Signs in through the Azure CLI (`az login`).
+[mcp_servers.azure]
+command = "azmcp"
+args = ["server", "start", "--read-only", "--namespace", "subscription", "--namespace", "group", "--namespace", "role", "--namespace", "policy", "--namespace", "monitor", "--namespace", "advisor", "--namespace", "pricing", "--namespace", "insights"]
+env = { AZURE_MCP_COLLECT_TELEMETRY = "false" }
 
 # Custom agents for the portable review skills (code-review / refine-until-ready / fix-findings,
 # ai-agents/skills/). Dispatched via the `multi_agent` feature's `spawn_agent` tool with

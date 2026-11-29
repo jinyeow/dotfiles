@@ -48,7 +48,7 @@ cd $HOME/dotfiles
 .\setup.ps1 -Module all -DryRun  # preview without changes
 ```
 
-Available modules: `neovim`, `vim`, `powershell`, `git`, `bash`, `tig`, `tmux`, `zellij`, `psmux`, `yazi`, `curl`, `claude`, `codex`, `pi`, `ai-agents`, `serena`, `context7`, `fastmail`, `langservers`, `biceptools`, `herdr`, `lazygit`, `windowsterminal`, `bat`, `vscode`, `winget`
+Available modules: `neovim`, `vim`, `powershell`, `git`, `bash`, `tig`, `tmux`, `zellij`, `psmux`, `yazi`, `curl`, `claude`, `codex`, `pi`, `ai-agents`, `serena`, `context7`, `fastmail`, `langservers`, `biceptools`, `azuremcp`, `herdr`, `lazygit`, `windowsterminal`, `bat`, `vscode`, `winget`
 
 `ai-agents` is a composite that runs `claude`, `codex`, and `pi` in sequence (used by `all` instead of listing the three individually); each remains independently invocable on its own.
 
@@ -57,6 +57,13 @@ Azure.Bicep.LangServer`) so `bicep-ls` is on PATH. Like `langservers`, it depend
 from the curated winget set (here, the .NET SDK) that the `winget` module only prints the
 bootstrap command for — on a bare machine it warns and skips until `winget/packages.ps1` has
 actually been run, then a re-run of `setup.ps1` picks it up.
+
+`azuremcp` installs the Azure MCP server pinned to a stable release (`dotnet tool install
+--global Azure.Mcp --version 3.0.0`) and registers it for Claude Code as the user-scope `azure`
+server, started with `--read-only`, a short list of governance namespaces, and telemetry off.
+Codex gets the same server from `codex/config.toml`. It has the same .NET SDK dependency as
+`biceptools`. It replaces the `azure@claude-plugins-official` plugin, which `claude/settings.json`
+now disables (see [`claude/README.md`](claude/README.md#azure-mcp)).
 
 ### Linux / WSL
 

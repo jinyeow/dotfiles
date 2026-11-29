@@ -76,6 +76,8 @@ old copy-based install + planned live→repo sync.)
 | `editorMode` | `vim` | Vim keybindings in the prompt input |
 | `defaultShell` | `powershell` | Shell for the input-box **`!` bang** commands. `powershell` → **pwsh 7** (Claude Code auto-detects `pwsh.exe`, falling back to `powershell.exe` 5.1 only if absent), matching this repo's pwsh-native posture. The Claude Code default is `bash` on every platform (no Windows auto-flip), which is why `!` ran bash before. No per-command override exists — `!` always uses this shell, so run a one-off bash line via `! bash -c '…'` |
 | `env.CLAUDE_CODE_USE_POWERSHELL_TOOL` | `1` | Turns on the PowerShell tool in every project. When the tool is on, Claude uses PowerShell as the primary shell. The Bash tool stays available for POSIX work, and `block-pwsh-in-bash.ps1` denies PowerShell sent to it. The PowerShell tool does not load the PowerShell profile |
+| `env.AZURE_MCP_COLLECT_TELEMETRY` | `false` | Turns off Azure MCP telemetry for any Azure MCP server a session starts. The `azure` plugin's telemetry hook honours it too, if the plugin is ever turned back on |
+| `enabledPlugins` | LSP plugins on; `azure@claude-plugins-official` off | The `azure` plugin is off because it ran a beta Azure MCP server with writes allowed, a telemetry hook on every tool call, and copies of two vendored skills. The pinned, read-only `azure` MCP replaces it (see [Azure MCP](#azure-mcp)) |
 | `autoMemoryEnabled` | `false` | Turns off Claude Code auto-memory in every project. Durable facts go to `ai-agents/AGENTS.md`, `claude/CLAUDE.md`, a repo doc, or the project brain |
 | `cleanupPeriodDays` | `365` | Keeps session transcripts for a year before Claude Code deletes them. `powershell/Scripts/Save-AgentTranscript.ps1` archives them monthly, so the archive keeps a transcript after this cleanup deletes it |
 | `agentPushNotifEnabled` | `true` | Mobile push notifications (cloud/background agents — not local CLI) |
@@ -126,6 +128,17 @@ Serena activation fails with `KeyError: 'languages'`, the project's `.serena/pro
 schema is out of date: a newer Serena expects `language_servers:` instead of, or alongside,
 the older `languages:` key. Add both keys to the affected `project.yml` and retry. This is a
 stale project-config schema, so fix the schema before you assume the install itself is broken.
+
+### Azure MCP
+
+The user-scope `azure` MCP (`mcp__azure__*`) comes from `setup.ps1 -Module azuremcp`. It runs the
+`Azure.Mcp` .NET global tool pinned at 3.0.0 as `azmcp server start --read-only` with these
+namespaces: `subscription`, `group`, `role`, `policy`, `monitor`, `advisor`, `pricing` and
+`insights`. With `--read-only` the server itself refuses writes, so a permission rule or the auto
+mode classifier can't approve one. It signs in through the Azure CLI (`az login`). To change the
+namespaces, edit `$namespaces` in `Install-AzureMcp` and the `[mcp_servers.azure]` table in
+`codex/config.toml` together (a test compares them), then re-run the module. To move the pin,
+change `$version`; the module updates or downgrades an installed copy to match.
 
 ### Serena per-language reliability
 
