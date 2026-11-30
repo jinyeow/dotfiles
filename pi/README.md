@@ -93,6 +93,16 @@ mangles multi-byte characters — a non-ASCII `cwd` going in, or characters read
 Scoped to this extension's own invocation only, not a `session-start.ps1` change, so
 Claude Code's and Codex's hook invocations are unaffected.
 
+`pi/extensions/workspace-wiki.ts` brings the shared planning rule in
+`ai-agents/AGENTS.d/workspace-wiki.md` to Pi (#218): read the workspace's Home Repo wiki
+before planning, and offer to record the durable facts planning surfaces. Claude Code and Codex
+load that rule through the global `AGENTS.md`, which Pi does not load. Once per session, on
+`before_agent_start`, the extension finds the wiki the way the rule says (the `brains.json`
+entry whose scope is the longest ancestor of cwd, with path `<scope>/gateroom/brain`, and a
+`<scope>/gateroom/wiki/index.md`) and injects the wiki path plus the rule's text. It reads the
+rule relative to its own module in the repo, or else from `~/.pi/agent/AGENTS.d/`, which setup
+links to `ai-agents/AGENTS.d/`. A missing or unreadable file injects nothing.
+
 Skills are projected as individual children into `~/.pi/agent/skills/` from:
 
 1. `ai-agents/skills/`;

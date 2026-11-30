@@ -604,6 +604,10 @@ install_pi() {
     for resource in extensions prompts themes; do
         make_symlink "$DOTFILES/pi/$resource" "$pi_dir/$resource"
     done
+    # The shared AGENTS.d satellites. Pi does not load them itself; extensions/workspace-wiki.ts
+    # reads its planning rule from here when the loader does not resolve the extensions/
+    # symlink back into the repo (issue #218).
+    make_symlink "$DOTFILES/ai-agents/AGENTS.d" "$pi_dir/AGENTS.d"
 
     local skill_dir name link entry entry_name
     local portable_skills_root="$DOTFILES/ai-agents/skills"

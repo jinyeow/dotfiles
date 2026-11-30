@@ -1776,6 +1776,26 @@ Describe 'setup.ps1 claude module AGENTS.d' {
     }
 }
 
+Describe 'setup.ps1 pi module AGENTS.d (issue #218)' {
+    It 'junctions ai-agents/AGENTS.d into ~/.pi/agent/AGENTS.d' -Skip:(-not $IsWindows) {
+        $tmpHome = Join-Path ([IO.Path]::GetTempPath()) ('setup-pi-agentsd-' + [guid]::NewGuid())
+        New-Item -ItemType Directory -Path $tmpHome -Force | Out-Null
+        $origUP = $env:USERPROFILE
+        try
+        {
+            $env:USERPROFILE = $tmpHome
+            $output = & pwsh -NoProfile -File $script:SetupScript -Module pi -DryRun 2>&1 | Out-String
+            $LASTEXITCODE | Should -Be 0
+            $output | Should -Match '\[DRY RUN\] junction .*\.pi\\agent\\AGENTS\.d'
+        }
+        finally
+        {
+            $env:USERPROFILE = $origUP
+            Remove-Item -Path $tmpHome -Recurse -Force -ErrorAction SilentlyContinue
+        }
+    }
+}
+
 Describe 'setup.ps1 codex module AGENTS.d' {
     It 'copies each ai-agents/AGENTS.d file into ~/.codex/AGENTS.d' -Skip:(-not $IsWindows) {
         $tmpHome = Join-Path ([IO.Path]::GetTempPath()) ('setup-codex-agentsd-' + [guid]::NewGuid())

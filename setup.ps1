@@ -1294,6 +1294,10 @@ function Install-Pi
     {
         New-Junction -Link (Join-Path $piDir $resource) -Target (Join-Path $Dotfiles "pi\$resource")
     }
+    # The shared AGENTS.d satellites. Pi does not load them itself; extensions/workspace-wiki.ts
+    # reads its planning rule from here when the loader does not resolve the extensions/
+    # junction back into the repo (issue #218).
+    New-Junction -Link (Join-Path $piDir 'AGENTS.d') -Target (Join-Path $Dotfiles 'ai-agents\AGENTS.d')
     # Shared wordlist ai-reference-guard.ts reads as a sibling of the junctioned extensions/
     # dir, not inside it — extensions/ is a whole-directory JUNCTION straight into this
     # repo's pi/extensions/, so a symlink placed inside it would land as a real filesystem
