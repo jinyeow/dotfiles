@@ -114,6 +114,8 @@ Portable skills live in `ai-agents/skills/`; Claude-native skills live in `claud
 
 Not sure which one fits? Run `/router` — a manual index that maps these as flows and decision tables. Built-in Claude Code skills (`compact`, `deep-research`, `security-review`, `verify`) are provided by the harness and aren't listed here. The `code-review` skill below replaces the built-in `/code-review`. The `mattpocock/skills` rows are unedited copies of upstream at commit `6f7f783` (2026-11-25), including each skill's `agents/openai.yaml` Codex metadata; re-sync by copying the folders again. `code-review` is a local skill adapted from upstream's `code-review` at that commit, so a re-sync skips it. The customized versions they replaced are at commit `c7a774c`.
 
+The table is written by hand. `tests/agent-skills.Tests.ps1` fails when a skill folder has no row, a row has no folder, or a Claude-, Codex- or Pi-native skill is not marked `local`.
+
 | Skill | Source | Purpose |
 |---|---|---|
 | `grill-with-docs` | mattpocock/skills | Grill a plan against the domain model, updating `GLOSSARY.md` and ADRs as decisions land |
