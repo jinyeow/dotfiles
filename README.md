@@ -198,5 +198,3 @@ The table is written by hand. `tests/agent-skills.Tests.ps1` fails when a skill 
 | `ask-matt` | mattpocock/skills | Router over the mattpocock skills and the main flow |
 | `router` | local | Index over your own skills, as flows and decision tables; defers the mattpocock flow to `ask-matt` |
 | `writing-for-agents` | mattpocock/skills | Reference for writing skills, AGENTS.md and CLAUDE.md for agents |
-| `fastmail` | local | Live inbox + calendar digest |
-| `linkedin-jobs` | local | Parse LinkedIn job-alert emails and InMails into cards |
