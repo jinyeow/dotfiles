@@ -179,6 +179,23 @@ Describe 'codex/ai-reference-guard.sh' {
         }
     }
 
+    Context 'exempt file and folder names (the ! lines in the wordlist)' {
+        It 'allows a message that names only an exempt file or folder: <Command>' -TestCases @(
+            @{ Command = 'git commit -m "docs: update CLAUDE.md"' }
+            @{ Command = 'git commit -m "chore: move hooks into .claude/settings.json"' }
+            @{ Command = 'gh pr create --title "Read ~/.codex/config.toml" --body "Adds CLAUDE.local.md to the ignore list"' }
+        ) {
+            param($Command)
+            $result = Invoke-GuardrailHook -Command $Command
+            $result.ExitCode | Should -Be 0
+        }
+
+        It 'still blocks a banned term next to an exempt file name' {
+            $result = Invoke-GuardrailHook -Command 'git commit -m "docs: Claude rewrote CLAUDE.md"'
+            $result.ExitCode | Should -Be 2
+        }
+    }
+
     Context 'gh pr create / gh pr edit' {
         It 'blocks gh pr create with a Co-Authored-By trailer' {
             $result = Invoke-GuardrailHook -Command 'gh pr create --title "x" --body "Co-Authored-By: Claude <noreply@anthropic.com>"'

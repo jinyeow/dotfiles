@@ -151,7 +151,10 @@ if [[ ! -r "$wordlist" ]]; then
   deny "AI-reference hard-block wordlist is missing or unreadable at $wordlist — failing closed."
 fi
 
-wordlist_pattern=$(grep -Ev '^[[:space:]]*(#|$)' "$wordlist" | paste -sd'|' -)
+wordlist_pattern=$(grep -Ev '^[[:space:]]*(#|!|$)' "$wordlist" | paste -sd'|' -)
+# Exempt names: the wordlist's '!' lines (e.g. CLAUDE.md, .claude/), deleted from the message
+# content before the banned-term match below, the same way the git hooks do it.
+exempt_pattern=$(grep -E '^[[:space:]]*!' "$wordlist" | sed -E 's/^[[:space:]]*!//' | paste -sd'|' -)
 
 # A leading global flag's optional argument token: a double- or single-quoted (possibly
 # multi-word) value, or a bare non-flag token — mirrors c_path_token_re
@@ -279,6 +282,11 @@ if matches "$gh_pr_re"; then
   gh_title_body_re='(?:^|[[:space:]])(?:-t|-b)(?:[[:space:]]+|=)\K(?:[A-Za-z0-9_.-]+=)?("(?:[^"\\]|\\.)*"|'"'"'[^'"'"']*'"'"'|[^[:space:]]+)'
   gh_title_body_content=$(printf '%s' "$flat_cmd" | grep -oP -- "$gh_title_body_re")
   message_content=$(printf '%s\n%s' "$message_content" "$gh_title_body_content")
+fi
+
+# 0x01 is the s/// delimiter, so an exempt pattern can contain '/' or '|'; the I flag is GNU sed.
+if [[ -n "$exempt_pattern" ]]; then
+  message_content=$(printf '%s' "$message_content" | sed -E "s"$'\x01'"${exempt_pattern}"$'\x01\x01'"gI")
 fi
 
 matches_message_ci() {

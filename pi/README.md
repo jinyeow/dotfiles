@@ -57,7 +57,8 @@ extension's inherited cwd; `cd <path> && git ...` shell-state tracking remains a
 accepted limitation.
 
 The wordlist (`ai-agents/_shared/banned-ai-terms.txt`, one case-insensitive `\b`-bounded ERE
-per line) is read from a sibling file projected next to `~/.pi/agent/` (a `New-FileSymlink`
+per line; `!` lines are exempt names such as `CLAUDE.md` and `.claude`, deleted from the
+message content before the match) is read from a sibling file projected next to `~/.pi/agent/` (a `New-FileSymlink`
 entry in `setup.ps1`, deliberately OUTSIDE the whole-directory `extensions/` junction so the
 symlink doesn't land inside this tracked repo). Path resolution tries a
 relative-to-this-module candidate first, falling back to a `$HOME`-derived candidate, since

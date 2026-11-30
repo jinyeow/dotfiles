@@ -311,9 +311,18 @@ if $IS_RISKY; then
   MULTI_VALUES=$(echo "$COMMAND_FLAT" | grep -oP -- '(?:^|[[:space:]])(?:'"$MULTI_VALUE_FLAGS"')(?:[[:space:]]+|=)\K'"$VALUE_TOKEN"'(?:[[:space:]]+(?!-)'"$VALUE_TOKEN"')*' || echo "")
   MESSAGE_VALUES=$(printf '%s\n%s' "$MESSAGE_VALUES" "$MULTI_VALUES")
 
-  # Strip comment/blank lines before using the wordlist as a grep -f pattern file —
-  # grep -f treats every line as a pattern, so a raw blank line would match everything.
-  if [[ -n "$MESSAGE_VALUES" ]] && echo "$MESSAGE_VALUES" | grep -qEi -f <(grep -vE '^[[:space:]]*(#|$)' "$WORDLIST_PATH"); then
+  # Exempt names: the wordlist's '!' lines (e.g. CLAUDE.md, .claude/), deleted from the
+  # message values before the banned-term match, the same way the git hooks do it. 0x01 is
+  # the s/// delimiter, so a pattern can contain '/' or '|'; the I flag is GNU sed.
+  EXEMPT_PATTERN=$(grep -E '^[[:space:]]*!' "$WORDLIST_PATH" | sed -E 's/^[[:space:]]*!//' | paste -sd'|' -)
+  if [[ -n "$EXEMPT_PATTERN" ]]; then
+    MESSAGE_VALUES=$(printf '%s' "$MESSAGE_VALUES" | sed -E "s"$'\x01'"${EXEMPT_PATTERN}"$'\x01\x01'"gI")
+  fi
+
+  # Strip comment, exempt-name and blank lines before using the wordlist as a grep -f
+  # pattern file — grep -f treats every line as a pattern, so a raw blank line would match
+  # everything.
+  if [[ -n "$MESSAGE_VALUES" ]] && echo "$MESSAGE_VALUES" | grep -qEi -f <(grep -vE '^[[:space:]]*(#|!|$)' "$WORDLIST_PATH"); then
     echo "BLOCKED: Codex does not have authority to run: $COMMAND_FLAT" >&2
     echo "Reason: this command carries a commit/PR/board reference and matches the banned AI-reference wordlist ($WORDLIST_PATH)." >&2
     echo "If you want to run this command, do it yourself in a terminal." >&2
