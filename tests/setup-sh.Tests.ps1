@@ -1317,3 +1317,113 @@ printf '#!/bin/sh\necho "Bicep CLI version %s (test)"\n' "$FAKE_BICEP_VERSION" >
         (Get-Content $script:SetupSh -Raw) | Should -Match 'MODULES=\([^)]*\bbicep\b[^)]*\)'
     }
 }
+
+Describe 'setup.sh azurecli module' -Skip:$IsWindows {
+    BeforeAll {
+        # A fake az that logs each call. `extension show` exits $FAKE_AZ_EXT_RC; `config get`
+        # prints $FAKE_AZ_BICEP_VALUE, or fails when it is empty (unset); every other call exits
+        # $FAKE_AZ_RC.
+        function script:New-AzTestEnv ([switch]$WithAz)
+        {
+            $root = Join-Path ([IO.Path]::GetTempPath()) ('setup-sh-az-' + [guid]::NewGuid())
+            $bin = Join-Path $root 'bin'
+            New-Item -ItemType Directory -Path (Join-Path $root 'home'), $bin -Force | Out-Null
+            # Every system command except az: GitHub's Ubuntu runners ship a real az. Linked with
+            # bash, since names such as '[' are wildcards to PowerShell's path cmdlets.
+            & $script:Bash -c 'for d in /usr/local/bin /usr/bin /bin; do for f in "$d"/*; do n="${f##*/}"; [ "$n" = az ] || [ -e "$1/$n" ] || ln -s "$f" "$1/$n"; done; done' _ $bin
+            if ($WithAz)
+            {
+                $az = Join-Path $bin 'az'
+                Set-Content -Path $az -Value @'
+#!/bin/bash
+echo "$*" >> "$AZ_LOG"
+case "$1 $2" in
+    "extension show") exit "$FAKE_AZ_EXT_RC" ;;
+    "config get")
+        if [ -n "$FAKE_AZ_BICEP_VALUE" ]; then echo "$FAKE_AZ_BICEP_VALUE"; exit 0; fi
+        echo "ERROR: configuration is not set" >&2
+        exit 1
+        ;;
+    *) exit "$FAKE_AZ_RC" ;;
+esac
+'@
+                & chmod +x $az
+            }
+            return [PSCustomObject]@{ Root = $root; Home = (Join-Path $root 'home'); Bin = $bin; Log = (Join-Path $root 'az.log') }
+        }
+
+        function script:Invoke-AzureCliModule ($TestEnv, [int]$ExtRc = 1, [string]$BicepValue = '', [int]$Rc = 0, [switch]$DryRun)
+        {
+            $names = 'HOME', 'PATH', 'AZ_LOG', 'FAKE_AZ_EXT_RC', 'FAKE_AZ_BICEP_VALUE', 'FAKE_AZ_RC'
+            $saved = @{}
+            foreach ($name in $names) { $saved[$name] = [Environment]::GetEnvironmentVariable($name) }
+            try
+            {
+                $env:HOME = $TestEnv.Home
+                $env:PATH = $TestEnv.Bin
+                $env:AZ_LOG = $TestEnv.Log
+                $env:FAKE_AZ_EXT_RC = "$ExtRc"
+                $env:FAKE_AZ_BICEP_VALUE = $BicepValue
+                $env:FAKE_AZ_RC = "$Rc"
+                $moduleArgs = @('-m', 'azurecli')
+                if ($DryRun) { $moduleArgs += '--dry-run' }
+                $out = & $script:Bash $script:SetupSh @moduleArgs 2>&1 | Out-String
+                return [PSCustomObject]@{ ExitCode = $LASTEXITCODE; Output = $out; Calls = @(if (Test-Path $TestEnv.Log) { Get-Content $TestEnv.Log }) }
+            }
+            finally
+            {
+                foreach ($name in $names) { [Environment]::SetEnvironmentVariable($name, $saved[$name]) }
+            }
+        }
+    }
+
+    AfterEach {
+        if ($script:AzEnv) { Remove-Item -Path $script:AzEnv.Root -Recurse -Force -ErrorAction SilentlyContinue }
+    }
+
+    It 'previews the extension and the bicep setting and calls nothing in a dry run' {
+        $script:AzEnv = New-AzTestEnv -WithAz
+        $r = Invoke-AzureCliModule -TestEnv $script:AzEnv -DryRun
+        $r.Output | Should -Match '\[DRY RUN\] would add the azure-devops az extension and set bicep\.use_binary_from_path=true'
+        $r.Calls | Should -BeNullOrEmpty
+    }
+
+    It 'prints the Microsoft install command instead of running it when az is missing' {
+        $script:AzEnv = New-AzTestEnv
+        $r = Invoke-AzureCliModule -TestEnv $script:AzEnv
+        $r.ExitCode | Should -Be 0
+        $r.Output | Should -Match 'az not found'
+        $r.Output | Should -Match 'curl -sL https://aka\.ms/InstallAzureCLIDeb \| sudo bash'
+    }
+
+    It 'adds the extension and sets the bicep option when neither is in place' {
+        $script:AzEnv = New-AzTestEnv -WithAz
+        $r = Invoke-AzureCliModule -TestEnv $script:AzEnv -ExtRc 1 -BicepValue ''
+        $r.Calls | Should -Contain 'extension add --name azure-devops --only-show-errors'
+        $r.Calls | Should -Contain 'config set bicep.use_binary_from_path=true --only-show-errors'
+        $r.Output | Should -Match 'az extension: added azure-devops'
+        $r.Output | Should -Match 'bicep\.use_binary_from_path: set to true'
+    }
+
+    It 'changes nothing when both are already in place' {
+        $script:AzEnv = New-AzTestEnv -WithAz
+        $r = Invoke-AzureCliModule -TestEnv $script:AzEnv -ExtRc 0 -BicepValue 'true'
+        @($r.Calls | Where-Object { $_ -match '^(extension add|config set)' }) | Should -BeNullOrEmpty
+        $r.Output | Should -Match 'azure-devops \(already installed\)'
+        $r.Output | Should -Match 'bicep\.use_binary_from_path: true \(already set\)'
+    }
+
+    It 'reports a failed az call without aborting the run' {
+        $script:AzEnv = New-AzTestEnv -WithAz
+        $r = Invoke-AzureCliModule -TestEnv $script:AzEnv -ExtRc 1 -BicepValue '' -Rc 1
+        $r.ExitCode | Should -Be 0
+        $r.Output | Should -Match 'az extension add --name azure-devops failed \(exit 1\)'
+        $r.Output | Should -Match 'az config set bicep\.use_binary_from_path=true failed \(exit 1\)'
+    }
+
+    It 'is listed in the header, the usage text and -m all, after bicep' {
+        (Get-Content $script:SetupSh -TotalCount 8)[-1] | Should -Match '\bbicep, azurecli\b'
+        (& $script:Bash $script:SetupSh --help 2>&1 | Out-String) | Should -Match '\bazurecli\b'
+        (Get-Content $script:SetupSh -Raw) | Should -Match 'MODULES=\([^)]*\bbicep azurecli\b[^)]*\)'
+    }
+}

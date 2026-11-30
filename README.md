@@ -48,7 +48,7 @@ cd $HOME/dotfiles
 .\setup.ps1 -Module all -DryRun  # preview without changes
 ```
 
-Available modules: `neovim`, `vim`, `powershell`, `git`, `bash`, `tig`, `tmux`, `zellij`, `psmux`, `yazi`, `curl`, `claude`, `codex`, `pi`, `ai-agents`, `serena`, `context7`, `fastmail`, `langservers`, `biceptools`, `bicep`, `azuremcp`, `herdr`, `lazygit`, `windowsterminal`, `bat`, `vscode`, `winget`
+Available modules: `neovim`, `vim`, `powershell`, `git`, `bash`, `tig`, `tmux`, `zellij`, `psmux`, `yazi`, `curl`, `claude`, `codex`, `pi`, `ai-agents`, `serena`, `context7`, `fastmail`, `langservers`, `biceptools`, `bicep`, `azurecli`, `azuremcp`, `herdr`, `lazygit`, `windowsterminal`, `bat`, `vscode`, `winget`
 
 `ai-agents` is a composite that runs `claude`, `codex`, and `pi` in sequence (used by `all` instead of listing the three individually); each remains independently invocable on its own.
 
@@ -62,6 +62,13 @@ actually been run, then a re-run of `setup.ps1` picks it up.
 list) is on `PATH` and reports its version. It installs nothing: `winget/packages.json` stays
 the single install list, and `biceptools` covers the language server. On Linux, `setup.sh -m
 bicep` downloads a pinned release into `~/.local/bin` instead.
+
+`azurecli` sets up `az`, which comes from `Microsoft.AzureCLI` in the winget list. It adds the
+`azure-devops` extension, which the Azure Boards skills use, and sets
+`bicep.use_binary_from_path=true`, so `az` deployments use the standalone `bicep` instead of
+`az`'s own private copy. Both settings belong to the active `az` profile, so after `azs <name>`
+switches profile, run the module again. When `az` is missing, it warns and points at the winget
+list.
 
 `azuremcp` installs the Azure MCP server pinned to a stable release (`dotnet tool install
 --global Azure.Mcp --version 3.0.0`) and registers it for Claude Code as the user-scope `azure`
@@ -80,7 +87,7 @@ cd ~/dotfiles
 ./setup.sh -m all --dry-run    # preview without changes
 ```
 
-Available modules: `neovim`, `vim`, `powershell`, `git`, `bash`, `tig`, `tmux`, `zellij`, `curl`, `claude`, `codex`, `pi`, `ai-agents`, `langservers`, `bicep`, `herdr`, `lazygit`, `windowsterminal`
+Available modules: `neovim`, `vim`, `powershell`, `git`, `bash`, `tig`, `tmux`, `zellij`, `curl`, `claude`, `codex`, `pi`, `ai-agents`, `langservers`, `bicep`, `azurecli`, `herdr`, `lazygit`, `windowsterminal`
 
 `ai-agents` is a composite that runs `claude`, `codex`, and `pi` in sequence (used by `all` instead of listing the three individually); each remains independently invocable on its own.
 
@@ -88,6 +95,10 @@ Available modules: `neovim`, `vim`, `powershell`, `git`, `bash`, `tig`, `tmux`, 
 `~/.local/bin` (no sudo). It compares the installed binary's version with the pin, and replaces
 it only with a download that reports the pinned version. It warns when `~/.local/bin` is not on
 `PATH`.
+
+`azurecli` does the same `az` setup as on Windows. It does not install `az`, because Microsoft's
+Debian/Ubuntu install needs sudo: when `az` is missing, it prints that command
+(`curl -sL https://aka.ms/InstallAzureCLIDeb | sudo bash`) instead.
 
 ## Requirements
 
