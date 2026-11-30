@@ -48,7 +48,7 @@ cd $HOME/dotfiles
 .\setup.ps1 -Module all -DryRun  # preview without changes
 ```
 
-Available modules: `neovim`, `vim`, `powershell`, `git`, `bash`, `tig`, `tmux`, `zellij`, `psmux`, `yazi`, `curl`, `claude`, `codex`, `pi`, `ai-agents`, `serena`, `context7`, `fastmail`, `langservers`, `biceptools`, `azuremcp`, `herdr`, `lazygit`, `windowsterminal`, `bat`, `vscode`, `winget`
+Available modules: `neovim`, `vim`, `powershell`, `git`, `bash`, `tig`, `tmux`, `zellij`, `psmux`, `yazi`, `curl`, `claude`, `codex`, `pi`, `ai-agents`, `serena`, `context7`, `fastmail`, `langservers`, `biceptools`, `bicep`, `azuremcp`, `herdr`, `lazygit`, `windowsterminal`, `bat`, `vscode`, `winget`
 
 `ai-agents` is a composite that runs `claude`, `codex`, and `pi` in sequence (used by `all` instead of listing the three individually); each remains independently invocable on its own.
 
@@ -57,6 +57,11 @@ Azure.Bicep.LangServer`) so `bicep-ls` is on PATH. Like `langservers`, it depend
 from the curated winget set (here, the .NET SDK) that the `winget` module only prints the
 bootstrap command for — on a bare machine it warns and skips until `winget/packages.ps1` has
 actually been run, then a re-run of `setup.ps1` picks it up.
+
+`bicep` checks that the standalone Bicep CLI (the compiler, `Microsoft.Bicep` in the winget
+list) is on `PATH` and reports its version. It installs nothing: `winget/packages.json` stays
+the single install list, and `biceptools` covers the language server. On Linux, `setup.sh -m
+bicep` downloads a pinned release into `~/.local/bin` instead.
 
 `azuremcp` installs the Azure MCP server pinned to a stable release (`dotnet tool install
 --global Azure.Mcp --version 3.0.0`) and registers it for Claude Code as the user-scope `azure`
@@ -75,9 +80,14 @@ cd ~/dotfiles
 ./setup.sh -m all --dry-run    # preview without changes
 ```
 
-Available modules: `neovim`, `vim`, `powershell`, `git`, `bash`, `tig`, `tmux`, `zellij`, `curl`, `claude`, `codex`, `pi`, `ai-agents`, `langservers`, `herdr`, `lazygit`, `windowsterminal`
+Available modules: `neovim`, `vim`, `powershell`, `git`, `bash`, `tig`, `tmux`, `zellij`, `curl`, `claude`, `codex`, `pi`, `ai-agents`, `langservers`, `bicep`, `herdr`, `lazygit`, `windowsterminal`
 
 `ai-agents` is a composite that runs `claude`, `codex`, and `pi` in sequence (used by `all` instead of listing the three individually); each remains independently invocable on its own.
+
+`bicep` downloads the standalone Bicep CLI, pinned, from the Azure/bicep GitHub release into
+`~/.local/bin` (no sudo). It compares the installed binary's version with the pin, and replaces
+it only with a download that reports the pinned version. It warns when `~/.local/bin` is not on
+`PATH`.
 
 ## Requirements
 
