@@ -124,3 +124,61 @@ Describe 'repository instruction hierarchy' {
         }
     }
 }
+
+Describe 'shared AGENTS.md satellites' {
+    BeforeAll {
+        $script:SharedAgentsPath = Join-Path $script:RepoRoot 'ai-agents/AGENTS.md'
+        $script:SharedAgents = Get-Content -Raw $script:SharedAgentsPath
+    }
+
+    It 'links only AGENTS.d satellites that exist' {
+        $targets = @([regex]::Matches($script:SharedAgents, '\]\((AGENTS\.d/[^)#]+)') |
+                ForEach-Object { $_.Groups[1].Value } | Select-Object -Unique)
+
+        $targets.Count | Should -BeGreaterThan 0
+        foreach ($target in $targets)
+        {
+            (Test-Path (Join-Path $script:RepoRoot "ai-agents/$target")) | Should -BeTrue -Because "ai-agents/AGENTS.md links $target"
+        }
+    }
+}
+
+Describe 'workspace wiki in planning (issue #217)' {
+    BeforeAll {
+        $script:SharedAgents = Get-Content -Raw (Join-Path $script:RepoRoot 'ai-agents/AGENTS.md')
+        $script:WikiRulePath = Join-Path $script:RepoRoot 'ai-agents/AGENTS.d/workspace-wiki.md'
+    }
+
+    It 'points the always-loaded Workspace wiki bullet at the planning rule' {
+        $bullet = ($script:SharedAgents -split "`n" | Where-Object { $_ -match '^\- \*\*Workspace wiki\*\*' }) -join "`n"
+
+        $bullet | Should -Match 'plan'
+        $bullet | Should -Match ([regex]::Escape('](AGENTS.d/workspace-wiki.md)'))
+    }
+
+    It 'finds the wiki through the brains.json Home Repo, and skips when there is none' {
+        $rule = Get-Content -Raw $script:WikiRulePath
+
+        $rule | Should -Match ([regex]::Escape('~/.claude/project-brain/brains.json'))
+        $rule | Should -Match ([regex]::Escape('<scope>/gateroom/brain'))
+        $rule | Should -Match ([regex]::Escape('wiki/index.md'))
+        $rule | Should -Match '(?i)skip'
+    }
+
+    It 'reads the relevant pages before planning and follows the wiki''s own schema' {
+        $rule = Get-Content -Raw $script:WikiRulePath
+
+        $rule | Should -Match '(?i)before the first question'
+        $rule | Should -Match '(?i)schema'
+    }
+
+    It 'writes back only on the user''s yes, keeps the hand-written rules, logs and commits' {
+        $rule = Get-Content -Raw $script:WikiRulePath
+
+        $rule | Should -Match '(?i)one question'
+        $rule | Should -Match '(?i)nothing without'
+        $rule | Should -Match '(?i)hand-written rules'
+        $rule | Should -Match ([regex]::Escape('wiki/log.md'))
+        $rule | Should -Match '(?i)commit'
+    }
+}
