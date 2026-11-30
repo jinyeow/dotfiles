@@ -60,7 +60,7 @@ Describe 'setup.ps1 Codex bootstrap boundary' {
         $source | Should -Not -Match '&\s*codex\s+login'
 
         $installStart = $source.IndexOf('function Install-Codex')
-        $installEnd = $source.IndexOf('function Install-Serena', $installStart)
+        $installEnd = $source.IndexOf('function Install-Context7', $installStart)
         $installBody = $source.Substring($installStart, $installEnd - $installStart)
         $installBody.IndexOf('if (-not (Confirm-CodexCli))') | Should -BeGreaterOrEqual 0
         $installBody.IndexOf('if (-not (Confirm-CodexCli))') | Should -BeLessThan $installBody.IndexOf('Copy-Dotfile')
