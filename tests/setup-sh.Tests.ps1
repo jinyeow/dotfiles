@@ -1427,3 +1427,53 @@ esac
         (Get-Content $script:SetupSh -Raw) | Should -Match 'MODULES=\([^)]*\bbicep azurecli\b[^)]*\)'
     }
 }
+
+Describe 'setup.sh AGENTS.d projection (issue #240)' -Skip:$IsWindows {
+    BeforeAll {
+        $script:AgentsDSource = Join-Path $script:Repo 'ai-agents/AGENTS.d'
+        $script:AgentsDFiles = @(Get-ChildItem -LiteralPath $script:AgentsDSource -File | ForEach-Object Name)
+    }
+
+    It 'links ~/.claude/AGENTS.d to the repo directory in the claude module' {
+        $tmpHome = Join-Path ([IO.Path]::GetTempPath()) ('setup-sh-claude-agentsd-' + [guid]::NewGuid())
+        New-Item -ItemType Directory -Path $tmpHome -Force | Out-Null
+        $origHome = $env:HOME
+        try
+        {
+            $env:HOME = $tmpHome
+            $out = & $script:Bash $script:SetupSh -m claude --dry-run 2>&1 | Out-String
+            $out | Should -Match '\.claude/AGENTS\.d -> .*ai-agents/AGENTS\.d'
+        }
+        finally
+        {
+            $env:HOME = $origHome
+            Remove-Item -Path $tmpHome -Recurse -Force -ErrorAction SilentlyContinue
+        }
+    }
+
+    It 'copies every AGENTS.d file into ~/.codex/AGENTS.d in the codex module' {
+        $script:AgentsDFiles | Should -Not -BeNullOrEmpty
+        $tmpHome = Join-Path ([IO.Path]::GetTempPath()) ('setup-sh-codex-agentsd-' + [guid]::NewGuid())
+        $shim = Join-Path $tmpHome 'bin'
+        New-Item -ItemType Directory -Path $shim -Force | Out-Null
+        Set-Content -LiteralPath (Join-Path $shim 'codex') -Value "#!/usr/bin/env bash`nexit 0`n"
+        & $script:Bash -c 'chmod +x "$1"' _ (Join-Path $shim 'codex')
+        $origHome = $env:HOME
+        try
+        {
+            $env:HOME = $tmpHome
+            $null = & $script:Bash -c 'PATH="$1" bash "$2" -m codex' _ "${shim}:/usr/bin:/bin" $script:SetupSh 2>&1
+            foreach ($name in $script:AgentsDFiles)
+            {
+                $copy = Join-Path $tmpHome ".codex/AGENTS.d/$name"
+                Test-Path -LiteralPath $copy | Should -BeTrue -Because "$name should be copied"
+                (Get-FileHash -LiteralPath $copy).Hash | Should -Be (Get-FileHash -LiteralPath (Join-Path $script:AgentsDSource $name)).Hash
+            }
+        }
+        finally
+        {
+            $env:HOME = $origHome
+            Remove-Item -Path $tmpHome -Recurse -Force -ErrorAction SilentlyContinue
+        }
+    }
+}

@@ -165,7 +165,7 @@ workaround is applied here.
 ## Platform support
 
 Linux/WSL parity is provided by `setup.sh -m codex`: it installs the Codex CLI via OpenAI's
-native installer, copies `config.toml` + `AGENTS.md` into `~/.codex/`, projects skills into
+native installer, copies `config.toml`, `AGENTS.md` and the `AGENTS.d/` files into `~/.codex/`, projects skills into
 `~/.codex/skills/`, and registers the MCP reviewer. It does not yet install the git guardrail
 hook or the project-brain `SessionStart` hook (both need the `hooks.json` merge covered above);
 that merge is currently `setup.ps1 -Module codex`-only. One caveat: the `bicep` MCP server in `config.toml` needs `dnx`
