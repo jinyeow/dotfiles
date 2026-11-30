@@ -507,3 +507,48 @@ Describe 'session-start banner (claude/settings.json)' {
         $bannerSkills | Should -Be $chainSkills
     }
 }
+
+Describe 'root README skills table' {
+    BeforeAll {
+        $repo = Split-Path $PSScriptRoot -Parent
+        $readme = Get-Content (Join-Path $repo 'README.md') -Raw
+        $table = [regex]::Match($readme, '(?ms)^\| Skill \| Source \| Purpose \|\r?\n\|---\|---\|---\|\r?\n((?:\|.*\r?\n?)+)').Groups[1].Value
+        $script:TableRows = @([regex]::Matches($table, '(?m)^\| `([^`]+)` \| ([^|]+?) \|') | ForEach-Object {
+                [PSCustomObject]@{ Name = $_.Groups[1].Value; Source = $_.Groups[2].Value }
+            })
+
+        # Every skill folder the installers project: portable plus each runtime's native skills.
+        $script:SkillDirs = @(foreach ($root in 'ai-agents/skills', 'claude/skills', 'codex/skills', 'pi/skills')
+            {
+                $rootPath = Join-Path $repo $root
+                if (Test-Path -LiteralPath $rootPath)
+                {
+                    Get-ChildItem -LiteralPath $rootPath -Directory |
+                        Where-Object { Test-Path -LiteralPath (Join-Path $_.FullName 'SKILL.md') } |
+                        ForEach-Object { [PSCustomObject]@{ Name = $_.Name; Root = $root } }
+                }
+            })
+    }
+
+    It 'finds the table and the skill folders' {
+        $script:TableRows.Count | Should -BeGreaterThan 0
+        $script:SkillDirs.Count | Should -BeGreaterThan 0
+    }
+
+    It 'lists every skill folder exactly once, and no skill that has no folder' {
+        $tableNames = @($script:TableRows.Name)
+        $dirNames = @($script:SkillDirs.Name | Sort-Object -Unique)
+        ($tableNames | Group-Object | Where-Object Count -GT 1).Name | Should -BeNullOrEmpty -Because 'each skill has one row'
+        Compare-Object -ReferenceObject $dirNames -DifferenceObject ($tableNames | Sort-Object -Unique) |
+            ForEach-Object { '{0} {1}' -f $_.SideIndicator, $_.InputObject } |
+            Should -BeNullOrEmpty -Because '<= is a folder with no row, => is a row with no folder'
+    }
+
+    It 'marks every runtime-native skill as local' {
+        $native = $script:SkillDirs | Where-Object Root -NE 'ai-agents/skills'
+        foreach ($dir in $native)
+        {
+            ($script:TableRows | Where-Object Name -EQ $dir.Name).Source | Should -Be 'local' -Because "$($dir.Root)/$($dir.Name) is not a vendored copy"
+        }
+    }
+}
