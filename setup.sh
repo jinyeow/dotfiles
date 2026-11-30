@@ -841,6 +841,78 @@ ensure_codex_cli() {
     return 0
 }
 
+# Merges this repo's Codex hooks (codex/hooks.json) into ~/.codex/hooks.json without touching
+# anyone else's entries — herdr, for one, writes its own SessionStart hook there — the same way
+# setup.ps1 does. Per hook, not per entry: this install's own hooks (matched by script name) are
+# removed wherever they are, entries left empty are dropped, then the current ones are appended
+# with absolute paths, since Codex runs hook commands without a shell and would not expand `~`.
+# A guardrail whose script or data file is missing is left out, because a merged-but-broken
+# guardrail fails closed on every Codex Bash call. The project-brain SessionStart hook runs a
+# PowerShell script, so it is left out where pwsh is not installed.
+merge_codex_hooks() {
+    local codex_dir="$HOME/.codex"
+    local source="$DOTFILES/codex/hooks.json"
+    local dest="$codex_dir/hooks.json"
+
+    if [[ $DRY_RUN -eq 1 ]]; then
+        info "[DRY RUN] would merge the Codex hooks into $dest"
+        return 0
+    fi
+    if ! command -v jq >/dev/null 2>&1; then
+        warn "jq not found — skipping the Codex hooks merge into $dest. Install jq, then re-run: ./setup.sh -m codex"
+        return 0
+    fi
+
+    local guard=true ai=true brain=true
+    if [[ ! -f "$DOTFILES/ai-agents/_shared/destructive-git-rules.json" ]]; then
+        warn 'destructive-git-rules.json not found — leaving out the git guardrail hook (without its rules it denies every git command).'
+        guard=false
+    fi
+    if [[ ! -f "$DOTFILES/codex/ai-reference-guard.sh" || ! -f "$DOTFILES/ai-agents/_shared/banned-ai-terms.txt" ]]; then
+        warn 'ai-reference-guard.sh or its wordlist not found — leaving out the AI-reference hook (without them it denies every commit).'
+        ai=false
+    fi
+    if ! command -v pwsh >/dev/null 2>&1; then
+        info 'pwsh not found — leaving out the project-brain SessionStart hook, which runs a PowerShell script. Install PowerShell 7, then re-run: ./setup.sh -m codex'
+        brain=false
+    elif [[ ! -f "$DOTFILES/ai-agents/skills/project-brain/scripts/session-start.ps1" ]]; then
+        warn 'project-brain session-start.ps1 not found — leaving out the SessionStart hook.'
+        brain=false
+    fi
+
+    local existing='{"hooks":{}}'
+    if [[ -f "$dest" ]]; then
+        existing="$(cat "$dest")"
+    fi
+    local merged
+    # shellcheck disable=SC2016  # $-names below are jq variables, not shell expansions.
+    if ! merged="$(jq --argjson source "$(cat "$source")" --arg codex "$codex_dir" \
+        --argjson guard "$guard" --argjson ai "$ai" --argjson brain "$brain" '
+        def without($pattern): [.[]? | .hooks |= map(select((.command // "") | test($pattern) | not)) | select(.hooks | length > 0)];
+        def from_source($event; $pattern): [$source.hooks[$event][]? | select(any(.hooks[]; (.command // "") | test($pattern)))];
+        def absolute: .hooks |= map(.command |= (
+            if test("^bash\\s+~/\\.codex/") then "bash \"" + $codex + "/" + sub("^bash\\s+~/\\.codex/"; "") + "\""
+            elif test("session-start\\.ps1") then "pwsh -NoProfile -File \"" + $codex + "/skills/project-brain/scripts/session-start.ps1\""
+            else . end));
+        .hooks //= {}
+        | if $guard then .hooks.PreToolUse = ((.hooks.PreToolUse | without("block-dangerous-git\\.sh")) + (from_source("PreToolUse"; "block-dangerous-git\\.sh") | map(absolute))) else . end
+        | if $ai then .hooks.PreToolUse = ((.hooks.PreToolUse | without("ai-reference-guard\\.sh")) + (from_source("PreToolUse"; "ai-reference-guard\\.sh") | map(absolute))) else . end
+        | .hooks.SessionStart = ((.hooks.SessionStart | without("project-brain/scripts/session-start\\.ps1")) + (if $brain then from_source("SessionStart"; "session-start\\.ps1") | map(absolute) else [] end))
+        ' <<< "$existing")"; then
+        fail "Could not merge the Codex hooks into $dest — is it valid JSON? Nothing was changed."
+        return 0
+    fi
+
+    if [[ -f "$dest" ]] && jq -e --argjson merged "$merged" '. == $merged' "$dest" >/dev/null 2>&1; then
+        ok "hooks.json is up to date: $dest"
+        return 0
+    fi
+    backup "$dest"
+    mkdir -p "$codex_dir"
+    printf '%s\n' "$merged" > "$dest"
+    ok "Merged the Codex hooks into $dest"
+}
+
 install_codex() {
     echo ''
     info '=== Codex CLI ==='
@@ -865,6 +937,14 @@ install_codex() {
         [[ -f "$agents_d_file" ]] || continue
         copy_dotfile "$agents_d_file" "$HOME/.codex/AGENTS.d/$(basename "$agents_d_file")"
     done
+
+    # 3b. Guardrail hooks: the git guardrail (issue #170) and the AI-reference hard-block (issue
+    #     #219), each copied with the data file it reads as a sibling, then wired in hooks.json.
+    copy_dotfile "$DOTFILES/codex/block-dangerous-git.sh" "$HOME/.codex/block-dangerous-git.sh"
+    copy_dotfile "$DOTFILES/ai-agents/_shared/destructive-git-rules.json" "$HOME/.codex/destructive-git-rules.json"
+    copy_dotfile "$DOTFILES/codex/ai-reference-guard.sh" "$HOME/.codex/ai-reference-guard.sh"
+    copy_dotfile "$DOTFILES/ai-agents/_shared/banned-ai-terms.txt" "$HOME/.codex/banned-ai-terms.txt"
+    merge_codex_hooks
 
     # 4. Register Codex as a user-scope, read-only MCP reviewer in Claude Code. The -c overrides
     #    pin the reviewer read-only and non-interactive regardless of ~/.codex/config.toml.

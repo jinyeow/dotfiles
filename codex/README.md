@@ -37,11 +37,11 @@ conventions in `ai-agents/AGENTS.md` only; re-run the installer to push the copy
 | `config.toml` | `~/.codex/config.toml` | Model + standalone permissions; also registers the `bicep` MCP server (`[mcp_servers.bicep]`) and the read-only `azure` MCP server (`[mcp_servers.azure]`, the `azmcp` tool that `setup.ps1 -Module azuremcp` installs); scope and rationale are in the file's comments |
 | `../ai-agents/AGENTS.md` (shared) | `~/.codex/AGENTS.md` | Personal conventions (sourced from the ai-agents module) |
 | `../ai-agents/AGENTS.d/` (shared) | `~/.codex/AGENTS.d/` | Progressive-disclosure satellite files `AGENTS.md` links out to on demand (sourced from the ai-agents module) |
-| `block-dangerous-git.sh` | `~/.codex/block-dangerous-git.sh` | `PreToolUse` hook that denies dangerous git commands — see "Git guardrails" below. Installed by `setup.ps1 -Module codex` only; `setup.sh` does not copy this file yet |
-| `ai-reference-guard.sh` | `~/.codex/ai-reference-guard.sh` | `PreToolUse` hook that hard-blocks AI/Claude/Codex/Copilot/co-authored-by references from landing in a commit, PR, or Azure Boards item — see "AI-reference hard-block" below. Installed by `setup.ps1 -Module codex` only; `setup.sh` does not copy this file yet |
+| `block-dangerous-git.sh` | `~/.codex/block-dangerous-git.sh` | `PreToolUse` hook that denies dangerous git commands — see "Git guardrails" below. Copied by both installers |
+| `ai-reference-guard.sh` | `~/.codex/ai-reference-guard.sh` | `PreToolUse` hook that hard-blocks AI/Claude/Codex/Copilot/co-authored-by references from landing in a commit, PR, or Azure Boards item — see "AI-reference hard-block" below. Copied by both installers |
 | `../ai-agents/_shared/banned-ai-terms.txt` (shared) | `~/.codex/banned-ai-terms.txt` | Wordlist `ai-reference-guard.sh` reads as a sibling file — shared with the same hook's Claude Code and Pi ports (issue #219) |
-| `../ai-agents/_shared/destructive-git-rules.json` (shared) | `~/.codex/destructive-git-rules.json` | Rules `block-dangerous-git.sh` reads as a sibling file, shared with the Claude Code and Pi guards. Copied by `setup.ps1 -Module codex` only |
-| `hooks.json` | merged into `~/.codex/hooks.json` | Tracked `hooks.PreToolUse` (two entries: `block-dangerous-git.sh`, `ai-reference-guard.sh`) + `hooks.SessionStart` fragment; the installer merges all three, preserving any pre-existing foreign entry or hook in either event key (e.g. herdr's own `SessionStart` entry). Merged by `setup.ps1 -Module codex` only; `setup.sh` does not merge it yet |
+| `../ai-agents/_shared/destructive-git-rules.json` (shared) | `~/.codex/destructive-git-rules.json` | Rules `block-dangerous-git.sh` reads as a sibling file, shared with the Claude Code and Pi guards. Copied by both installers |
+| `hooks.json` | merged into `~/.codex/hooks.json` | Tracked `hooks.PreToolUse` (two entries: `block-dangerous-git.sh`, `ai-reference-guard.sh`) + `hooks.SessionStart` fragment; the installer merges all three, preserving any pre-existing foreign entry or hook in either event key (e.g. herdr's own `SessionStart` entry). Merged by both installers; `setup.sh` needs `jq` for the merge |
 | `ai-agents/skills/<name>/` (portable) | `~/.codex/skills/<name>/` | Portable global skills |
 | `codex/skills/<name>/` | `~/.codex/skills/<name>/` | Codex-native skills (win on name collision) |
 | `templates/work-AGENTS.md` | — (manual copy) | Drop into an Azure work repo root as `AGENTS.md` |
@@ -75,10 +75,11 @@ entry — see the "AI-reference hard-block" section below), while `SessionStart`
 individual-hook level so a foreign hook sharing an entry with a stale project-brain hook is
 kept — see `Install-Codex` in `setup.ps1`.
 
-Today this hook is installed only by `setup.ps1 -Module codex`; `setup.sh` does not yet copy
-`block-dangerous-git.sh` or merge `hooks.json`, so it is not present on a Linux/WSL install.
-The tracked `codex/hooks.json` fragment's hook command is `bash ~/.codex/block-dangerous-git.sh`,
-which would be correct as-is on Linux once installed there. Codex CLI executes command hooks with no shell field, so on
+Both installers copy the hook and merge `hooks.json`. The tracked `codex/hooks.json` fragment's
+hook command is `bash ~/.codex/block-dangerous-git.sh`. Codex CLI executes command hooks with no
+shell field, so the `~` would not expand: `setup.sh` (`merge_codex_hooks`) rewrites each merged
+command to `bash "<absolute path>"`, filters per hook like `setup.ps1`, and needs `jq`; without
+`jq` it warns and skips the merge. On
 Windows a bare `bash` resolves through normal PATH search — on a machine with WSL installed
 (the common case), that hits `C:\Windows\System32\bash.exe`, the WSL launcher, where the
 guardrail script does not exist, silently disabling the hook. On Windows the installer instead
@@ -166,9 +167,9 @@ workaround is applied here.
 
 Linux/WSL parity is provided by `setup.sh -m codex`: it installs the Codex CLI via OpenAI's
 native installer, copies `config.toml`, `AGENTS.md` and the `AGENTS.d/` files into `~/.codex/`, projects skills into
-`~/.codex/skills/`, and registers the MCP reviewer. It does not yet install the git guardrail
-hook or the project-brain `SessionStart` hook (both need the `hooks.json` merge covered above);
-that merge is currently `setup.ps1 -Module codex`-only. One caveat: the `bicep` MCP server in `config.toml` needs `dnx`
+`~/.codex/skills/`, copies the git guardrail and AI-reference hooks with their data files,
+merges `hooks.json` (needs `jq`), and registers the MCP reviewer. It adds the project-brain
+`SessionStart` hook only when `pwsh` is installed, since that hook runs a PowerShell script. One caveat: the `bicep` MCP server in `config.toml` needs `dnx`
 from a .NET 10 SDK, which neither installer provisions on Linux — without it the server fails
 at session start and Codex degrades to a session without Bicep tools (the entry is not
 `required`, so startup itself is unaffected).

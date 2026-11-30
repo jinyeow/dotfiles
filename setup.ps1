@@ -1598,9 +1598,9 @@ function Install-Codex
         }
         # On Windows, rewrite each tracked `bash ~/.codex/<script>.sh` command to a resolved
         # absolute Git-for-Windows bash.exe + absolute script path — see Resolve-CodexGuardrailBash.
-        # This guardrail install/rewrite is Windows/setup.ps1-only today; setup.sh does not
-        # copy these scripts or merge hooks.json. Modify the source fragment's own entries
-        # before they are assigned into $merged below.
+        # setup.sh's merge_codex_hooks does the Linux equivalent (an absolute script path,
+        # no bash lookup). Modify the source fragment's own entries before they are assigned
+        # into $merged below.
         #
         # Per-hook by the SCRIPT'S OWN FILENAME, not a single hardcoded block-dangerous-git.sh
         # path: a prior version of this rewrite blindly repointed every `^bash\s` hook to
