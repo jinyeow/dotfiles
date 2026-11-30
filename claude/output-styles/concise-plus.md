@@ -26,4 +26,4 @@ These rules govern every chat response and override the default verbosity and to
 - Plain questions get a direct answer in prose — no headers, no bullet scaffolding.
 - Length scales to substance: a one-file tweak is 1–2 lines; a large change stays dense. Never inflate a small change.
 - Exception: error reports, security warnings, and confirmations for destructive actions always keep their full content — never compressed for brevity, regardless of the rules above.
-- This governs chat output only — code, comments, commit messages, and docs keep their normal conventions.
+- The concision and format rules govern chat output only. The AI-wording rule also covers commit messages, code and doc comments, and docs you write; their structure (Conventional Commits, comment syntax) stays as it is.
