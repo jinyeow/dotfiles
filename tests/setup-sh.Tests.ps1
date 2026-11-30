@@ -540,7 +540,9 @@ Describe 'setup.sh -m ai-agents (composite)' -Skip:$IsWindows {
         try
         {
             $env:HOME = $tmpHome
-            $out = & $script:Bash -c 'PATH="$1" bash "$2" -m ai-agents,git' _ $shimPath $script:SetupSh 2>&1 | Out-String
+            # Merge stderr into stdout inside bash: fail() writes to stderr, and PowerShell reads
+            # the two streams on separate pipes, so a PowerShell-side 2>&1 can reorder them.
+            $out = & $script:Bash -c 'PATH="$1" bash "$2" -m ai-agents,git 2>&1' _ $shimPath $script:SetupSh | Out-String
             # (a) the composite does not abort: every module's output is present, and the whole
             # invocation still exits 0.
             $out | Should -Match '=== Claude Code ==='
