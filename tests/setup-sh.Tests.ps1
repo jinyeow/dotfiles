@@ -1453,6 +1453,23 @@ Describe 'setup.sh AGENTS.d projection (issue #240)' -Skip:$IsWindows {
         }
     }
 
+    It 'links ~/.pi/agent/AGENTS.d to the repo directory in the pi module (issue #218)' {
+        $tmpHome = Join-Path ([IO.Path]::GetTempPath()) ('setup-sh-pi-agentsd-' + [guid]::NewGuid())
+        New-Item -ItemType Directory -Path $tmpHome -Force | Out-Null
+        $origHome = $env:HOME
+        try
+        {
+            $env:HOME = $tmpHome
+            $out = & $script:Bash $script:SetupSh -m pi --dry-run 2>&1 | Out-String
+            $out | Should -Match '\.pi/agent/AGENTS\.d -> .*ai-agents/AGENTS\.d'
+        }
+        finally
+        {
+            $env:HOME = $origHome
+            Remove-Item -Path $tmpHome -Recurse -Force -ErrorAction SilentlyContinue
+        }
+    }
+
     It 'copies every AGENTS.d file into ~/.codex/AGENTS.d in the codex module' {
         $script:AgentsDFiles | Should -Not -BeNullOrEmpty
         $tmpHome = Join-Path ([IO.Path]::GetTempPath()) ('setup-sh-codex-agentsd-' + [guid]::NewGuid())
