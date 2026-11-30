@@ -90,7 +90,7 @@ foreach ($key in $keys)
     elseif (-not $new)
     {
         $status = 'removed'
-        $change = if ($null -ne $oldCost) { -$oldCost } else { $null }
+        $change = if ($null -ne $oldCost) { 0 - $oldCost } else { $null }
     }
     else
     {
