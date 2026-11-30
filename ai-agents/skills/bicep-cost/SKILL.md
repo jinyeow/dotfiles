@@ -1,6 +1,6 @@
 ---
 name: bicep-cost
-description: "Estimate the monthly Azure cost of a Bicep template from retail list prices. Resolves the template with bicep snapshot, prices each resource from the public Azure Retail Prices API, asks once for usage assumptions (GB stored, executions, ingestion), and reports a table with a total. Use when asked what a Bicep template, module or deployment would cost per month. Never deploys and never signs in to Azure."
+description: "Estimate the monthly Azure cost of a Bicep template from retail list prices. Resolves the template with bicep snapshot, prices each resource from the public Azure Retail Prices API, asks once for usage assumptions (GB stored, executions, ingestion), and reports a table with a total, or the monthly change between two versions of the template (base branch versus this branch). Use when asked what a Bicep template, module or deployment would cost per month, or what a change does to the cost. Never deploys and never signs in to Azure."
 metadata:
   author: justin
   version: "1.0.0"
@@ -99,3 +99,30 @@ accept.
   upper bounds (serverless at full use, autoscale at its maximum).
 
 Then delete the temporary `.bicepparam`, its snapshot and the assumptions file.
+
+## Before and after a change
+
+Use this when the question is what a change does to the cost, for example for a pull request's
+description or `prove-it`'s evidence.
+
+1. Pick the base: the merge-base with the default branch (`git merge-base origin/main HEAD`),
+   unless the user names another ref.
+2. Check the base out next to the repo, without touching the current checkout:
+   `git worktree add --detach <temp-folder> <base>`.
+3. Run step 1 in the base worktree and in the current checkout, with the same parameter values
+   and `--location`. When the template does not exist at the base (a new template), write
+   `{ "predictedResources": [] }` to a temporary file and use it as the base snapshot.
+4. Compare, with one assumptions file for both sides (step 3 above covers asking for it):
+
+   ```powershell
+   pwsh -NoProfile -Command "& '<skill>/scripts/Compare-BicepCost.ps1' -BaseSnapshotFile '<base snapshot>' -HeadSnapshotFile '<head snapshot>' -AssumptionsFile '<assumptions>' | ConvertTo-Json -Depth 6"
+   ```
+
+   The result has `Changes` (each meter `added`, `removed`, `changed`, `unchanged` or
+   `unknown`, with
+   `Before`, `After` and `Change`), `BaseTotal`, `HeadTotal`, `Change`, `Complete` and
+   `MissingAssumptions`.
+5. Report the rows that are not `unchanged`, then the totals before and after and the monthly
+   change, with the same labels and caveats as step 4 above. A side that is not complete makes
+   the change incomplete too; say so.
+6. Clean up: the temporary files, then `git worktree remove <temp-folder>`.
