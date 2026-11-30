@@ -19,7 +19,7 @@ param([switch] $DryRun)
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 
-function Install-Package ([string]$Id, [string]$Source)
+function Install-WingetPackage ([string]$Id, [string]$Source)
 {
     if ($DryRun)
     {
@@ -51,7 +51,7 @@ foreach ($source in $sources)
     Write-Host "`n=== $sourceName ($($packages.Count) packages) ===" -ForegroundColor Green
     foreach ($package in $packages)
     {
-        Install-Package -Id $package.PackageIdentifier -Source $sourceName
+        Install-WingetPackage -Id $package.PackageIdentifier -Source $sourceName
     }
 }
 
