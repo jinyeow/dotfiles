@@ -85,16 +85,23 @@ Describe 'Save-AgentTranscript' -Skip:(-not $IsWindows) {
     It 'archives the other sources when one source has a locked file, then fails naming that source' {
         $locked = Join-Path $SourceHome '.claude' 'projects' 'E--Personal-dotfiles' 'personal.jsonl'
         $handle = [IO.File]::Open($locked, 'Open', 'Read', 'None')
+        $thrown = $null
         try
         {
-            { & $ScriptPath -ArchiveRoot $Archive -SourceHome $SourceHome -WorkProjectPattern '^E--Acme' } |
-                Should -Throw '*E--Personal-dotfiles*'
+            & $ScriptPath -ArchiveRoot $Archive -SourceHome $SourceHome -WorkProjectPattern '^E--Acme' -WarningVariable warnings -WarningAction SilentlyContinue
+        }
+        catch
+        {
+            $thrown = $_
         }
         finally
         {
             $handle.Dispose()
         }
 
+        "$thrown" | Should -BeLike '*E--Personal-dotfiles*'
+        $warnings | Should -HaveCount 1
+        "$($warnings[0])" | Should -BeLike '*robocopy exit code*E--Personal-dotfiles*'
         Join-Path $Archive 'personal' 'codex' 'sessions' '2026' '11' 'rollout.jsonl' | Should -Exist
         Join-Path $Archive 'personal' 'pi' 'sessions' 'pi.jsonl' | Should -Exist
     }
