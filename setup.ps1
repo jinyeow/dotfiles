@@ -1092,9 +1092,11 @@ function Install-Claude
     # projected to Codex (copied) and Pi (symlinked) — see those modules below.
     New-FileSymlink -Link (Join-Path $claudeDir 'banned-ai-terms.txt') -Target (Join-Path $Dotfiles 'ai-agents\_shared\banned-ai-terms.txt')
     # pwsh-native hooks wired in settings.json: PreToolUse guardrails (destructive git, PowerShell
-    # mis-sent to the Bash tool) and a PostToolUse PSScriptAnalyzer lint-on-edit pass.
+    # mis-sent to the Bash tool, a git commit -F - here-string argument) and a PostToolUse
+    # PSScriptAnalyzer lint-on-edit pass.
     New-FileSymlink -Link (Join-Path $claudeDir 'block-destructive-vcs.ps1') -Target (Join-Path $Dotfiles 'claude\block-destructive-vcs.ps1')
     New-FileSymlink -Link (Join-Path $claudeDir 'block-pwsh-in-bash.ps1') -Target (Join-Path $Dotfiles 'claude\block-pwsh-in-bash.ps1')
+    New-FileSymlink -Link (Join-Path $claudeDir 'block-git-commit-heredoc.ps1') -Target (Join-Path $Dotfiles 'claude\block-git-commit-heredoc.ps1')
     New-FileSymlink -Link (Join-Path $claudeDir 'lint-powershell.ps1') -Target (Join-Path $Dotfiles 'claude\lint-powershell.ps1')
     # PreToolUse ask-to-confirm on edits to legacy/do-not-touch dotfiles; PostToolUse hardcoded-secret warn.
     New-FileSymlink -Link (Join-Path $claudeDir 'warn-legacy-files.ps1') -Target (Join-Path $Dotfiles 'claude\warn-legacy-files.ps1')

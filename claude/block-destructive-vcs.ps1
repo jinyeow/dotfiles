@@ -23,6 +23,7 @@
 # fed the same payload), so a Bash call spawns one pwsh hook process instead of two. A
 # destructive-git deny is reported first; the pwsh-in-bash check runs only when this hook
 # allows. That check keeps its own fail-open behaviour and is skipped if the sibling is absent.
+# PowerShell calls run claude/block-git-commit-heredoc.ps1 the same way, under the same rules.
 $ErrorActionPreference = 'Stop'
 
 $payload = [Console]::In.ReadToEnd()
@@ -137,13 +138,18 @@ foreach ($rule in $rules)
     }
 }
 
-if ($call.tool_name -eq 'Bash')
+$sibling = switch ($call.tool_name)
 {
-    $pwshInBash = [System.IO.Path]::Combine($PSScriptRoot, 'block-pwsh-in-bash.ps1')
-    if ([System.IO.File]::Exists($pwshInBash))
+    'Bash' { 'block-pwsh-in-bash.ps1' }
+    'PowerShell' { 'block-git-commit-heredoc.ps1' }
+}
+if ($sibling)
+{
+    $siblingPath = [System.IO.Path]::Combine($PSScriptRoot, $sibling)
+    if ([System.IO.File]::Exists($siblingPath))
     {
         [Console]::SetIn([System.IO.StringReader]::new($payload))
-        try { & $pwshInBash } catch { $null = $_ }
+        try { & $siblingPath } catch { $null = $_ }
     }
 }
 exit 0

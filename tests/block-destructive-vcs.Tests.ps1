@@ -253,6 +253,18 @@ Describe 'claude/block-destructive-vcs.ps1' {
         }
     }
 
+    Context 'in-process git-commit-heredoc check (one hook process per PowerShell call)' {
+        It 'denies a here-string passed after git commit -F - on the PowerShell tool' {
+            $json = @{ tool_name = 'PowerShell'; tool_input = @{ command = "git commit -F - @'`nfeat: x`n'@" } } | ConvertTo-Json -Compress
+            Invoke-Hook -Payload $json | Should -Match 'here-string'
+        }
+
+        It 'does not apply the git-commit-heredoc check to the Bash tool' {
+            $json = @{ tool_name = 'Bash'; tool_input = @{ command = "git commit -F - @'`nfeat: x`n'@" } } | ConvertTo-Json -Compress
+            (Invoke-Hook -Payload $json).Trim() | Should -BeNullOrEmpty
+        }
+    }
+
     Context 'fails open' {
         It 'allows on empty stdin' {
             (Invoke-Hook -Payload '').Trim() | Should -BeNullOrEmpty
