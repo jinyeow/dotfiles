@@ -9,8 +9,8 @@ Claude Code is the primary driver. Codex is registered as the `codex` MCP server
 can ask it for a cross-model review on demand: `code-review` offers it as a second opinion
 (see the "Second opinion: Claude Code mechanics" section in `claude/CLAUDE.md`). The
 integration is one-way: Claude → Codex. The MCP registration below is currently Claude-only
-(`claude mcp add`). Pi has no equivalent registration yet, so Pi cannot add the Codex second
-opinion until that is added (tracked in #208).
+(`claude mcp add`). Pi has no Codex MCP registration. From Pi, `code-review`'s second-opinion
+step uses the `codex` CLI when it is on `PATH`, and skips the step when it finds no reviewer.
 
 Two permission postures, one config file:
 

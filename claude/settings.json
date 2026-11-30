@@ -19,6 +19,16 @@
             "shell": "bash"
           }
         ]
+      },
+      {
+        "matcher": "startup",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "printf '%s\\n' '{\"systemMessage\":\"Skill chain: /grill-with-docs → [/council] → /to-spec → [/to-hld] → /to-tickets → /critique-plan → /implement → /prove-it → /refine-until-ready → [/cross-examine] → /to-pullrequest. Type /i-have-adhd for ADHD mode.\"}'",
+            "shell": "bash"
+          }
+        ]
       }
     ],
     "UserPromptSubmit": [
