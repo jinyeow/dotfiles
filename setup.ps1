@@ -9,7 +9,7 @@
     before being replaced.
 
 .PARAMETER Module
-    One or more modules to install: neovim, vim, powershell, git, bash, tig, tmux, zellij, psmux, herdr, yazi, curl, claude, codex, pi, ai-agents, serena, context7, fastmail, langservers, biceptools, bicep, azurecli, azuremcp, lazygit, windowsterminal, bat, vscode, winget, all.
+    One or more modules to install: neovim, vim, powershell, git, bash, tig, tmux, zellij, psmux, herdr, yazi, curl, claude, codex, pi, ai-agents, context7, fastmail, langservers, biceptools, bicep, azurecli, azuremcp, lazygit, windowsterminal, bat, vscode, winget, all.
     'ai-agents' is a composite that runs claude, codex, and pi in sequence; 'all' uses it
     instead of listing the three individually. claude, codex, and pi remain independently
     invocable on their own.
@@ -93,7 +93,7 @@ if ($Module -contains 'all')
     # module that runs all three in sequence (see Install-AiAgents). Listing both here would run
     # each runtime twice, since $Module is only deduplicated by name, not by the runtimes a
     # composite entry fans out to.
-    $Module = @('neovim', 'vim', 'powershell', 'git', 'bash', 'tig', 'tmux', 'zellij', 'psmux', 'yazi', 'curl', 'ai-agents', 'serena', 'context7', 'fastmail', 'lazygit', 'windowsterminal', 'bat', 'vscode', 'winget', 'langservers', 'biceptools', 'bicep', 'azurecli', 'azuremcp', 'herdr')
+    $Module = @('neovim', 'vim', 'powershell', 'git', 'bash', 'tig', 'tmux', 'zellij', 'psmux', 'yazi', 'curl', 'ai-agents', 'context7', 'fastmail', 'lazygit', 'windowsterminal', 'bat', 'vscode', 'winget', 'langservers', 'biceptools', 'bicep', 'azurecli', 'azuremcp', 'herdr')
 }
 # @() wrapper: `Select-Object -Unique` over an empty array yields $null (and a
 # single value yields a scalar), so without it the `$Module.Count` guard below
@@ -1897,90 +1897,13 @@ function Install-AiAgents
     }
 }
 
-function Install-Serena
-{
-    Write-Host ''
-    Write-Info '=== serena (semantic code-intelligence MCP for Claude Code) ==='
-
-    # 1. Install the serena-agent tool (idempotent) via uv, and ensure uv's tool-bin dir is on PATH
-    #    so the `serena` launch command resolves in future shells. Pins Python 3.13 (uv fetches it if
-    #    absent). `uv` itself comes from the winget module; under -Module all winget runs after this,
-    #    so a fresh machine may need a serena re-run once uv is present. The uv check sits after
-    #    $Backup/$DryRun so those no-op modes work regardless.
-    if ($Backup)
-    {
-        Write-Info 'Backup mode — skipping serena install.'
-    }
-    elseif ($DryRun)
-    {
-        Write-Info '[DRY RUN] would run: uv tool install -p 3.13 serena-agent; uv tool update-shell'
-    }
-    elseif (-not (Get-Command -Name uv -ErrorAction Ignore))
-    {
-        Write-Warn 'uv not found — install the winget module first (astral-sh.uv), then re-run.'
-    }
-    else
-    {
-        & uv tool install -p 3.13 serena-agent
-        if ($LASTEXITCODE -ne 0)
-        {
-            Write-Fail "uv tool install serena-agent failed (exit $LASTEXITCODE)."
-        }
-        else
-        {
-            & uv tool update-shell
-            if ($LASTEXITCODE -eq 0)
-            {
-                Write-Ok 'Installed serena-agent (uv tool).'
-            }
-            else
-            {
-                Write-Warn "serena-agent installed, but 'uv tool update-shell' failed (exit $LASTEXITCODE) — ensure uv's tool-bin dir is on PATH or the serena MCP command won't resolve in new shells."
-            }
-        }
-    }
-
-    # 2. Register serena as a user-scope MCP server in Claude Code. Like the codex reviewer this is
-    #    a CLI registration in ~/.claude.json (not a tracked file). --context claude-code +
-    #    --project-from-cwd activate the project from each session's working dir. Idempotent.
-    #    --open-web-dashboard False stops a dashboard window opening on every session start; to also
-    #    tie a manually-opened dashboard's lifecycle to the session, set web_dashboard_interface: app
-    #    in ~/.serena/serena_config.yml (no CLI flag exists for the interface, so it can't live here).
-    if ($Backup)
-    {
-        Write-Info 'Backup mode — skipping MCP registration.'
-    }
-    elseif (-not (Get-Command -Name claude -ErrorAction Ignore))
-    {
-        Write-Warn 'claude CLI not found — skipping MCP registration. Install the claude module first.'
-    }
-    elseif ($DryRun)
-    {
-        Write-Info '[DRY RUN] would register user-scope MCP: claude mcp add --scope user serena -- serena start-mcp-server --context claude-code --project-from-cwd --open-web-dashboard False'
-    }
-    else
-    {
-        # Native command: a non-zero exit when no prior entry exists is benign and does not throw.
-        & claude mcp remove --scope user serena 2>$null | Out-Null
-        & claude mcp add --scope user --transport stdio serena -- serena start-mcp-server --context claude-code --project-from-cwd --open-web-dashboard False
-        if ($LASTEXITCODE -eq 0)
-        {
-            Write-Ok 'Registered serena MCP (user scope).'
-        }
-        else
-        {
-            Write-Fail "claude mcp add failed (exit $LASTEXITCODE)."
-        }
-    }
-}
-
 function Install-Context7
 {
     Write-Host ''
     Write-Info '=== Context7 (up-to-date library-docs MCP for Claude Code) ==='
 
     # Context7 is a hosted docs service — nothing to install locally. Register it as a user-scope
-    # remote HTTP MCP in Claude Code (~/.claude.json, not a tracked file), mirroring the codex/serena
+    # remote HTTP MCP in Claude Code (~/.claude.json, not a tracked file), mirroring the codex
     # registrations. No API key is required for basic use; set $env:CONTEXT7_API_KEY (free key from
     # context7.com/dashboard) before running to raise rate limits — it is passed as a request header
     # and lives only in ~/.claude.json, never in the repo. Idempotent: remove any prior entry first.
@@ -2034,7 +1957,7 @@ function Install-Fastmail
     Write-Info '=== Fastmail (official email/calendar/contacts MCP for Claude Code) ==='
 
     # Fastmail's official MCP server is hosted — nothing to install locally. Register it as a user-scope
-    # remote HTTP MCP in Claude Code (~/.claude.json, not a tracked file), mirroring the context7/serena
+    # remote HTTP MCP in Claude Code (~/.claude.json, not a tracked file), mirroring the context7
     # registrations. Unlike context7 (API-key header), Fastmail authenticates via OAuth 2.0, so this
     # registers the endpoint only — the browser consent is a separate one-time `claude mcp login fastmail`
     # step (like `codex login`). Read-only vs write vs send is an access tier chosen on Fastmail's consent
@@ -2483,7 +2406,6 @@ foreach ($m in $Module)
         'codex' { Install-Codex }
         'pi' { Install-Pi }
         'ai-agents' { Install-AiAgents }
-        'serena' { Install-Serena }
         'context7' { Install-Context7 }
         'fastmail' { Install-Fastmail }
         'langservers' { Install-Langservers }

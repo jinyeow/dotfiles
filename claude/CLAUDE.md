@@ -9,24 +9,11 @@ Codex CLI follow the same rules. Everything below is Claude-specific.
 
 Route by capability and language; see `ai-agents/AGENTS.md` → "Code navigation" for the portable principle behind this split. Check `claude plugin list` before assuming the built-in `LSP` tool covers a given language, since its supported set is whatever plugin that command shows enabled.
 
-- **Reading, `.cs`/`.lua` files**: prefer the built-in `LSP` tool (go-to-definition,
-  find-references, hover, symbol overview, call hierarchy) — no separate process, no
-  downloaded binaries. Serena's equivalent read tools (`find_symbol`, `find_declaration`,
-  `find_referencing_symbols`, `find_implementations`, `get_symbols_overview`) are redundant
-  there.
-- **Reading, everything else** (PowerShell, Python, Go, TypeScript, Zig, Gleam, Bicep, …):
-  no `LSP`-tool backend exists — use Serena's read tools.
-- **Editing** (symbol-scoped rename/replace/insert/delete), any language: use Serena's
-  `rename_symbol`, `replace_symbol_body`, `insert_before_symbol`, `insert_after_symbol`,
-  `safe_delete_symbol` — the built-in `LSP` tool has no edit operations. Per-language Serena
-  reliability: see `claude/README.md`.
-- **Always re-diff after a Serena edit** before treating it as done — its issue tracker
-  documents cases where a rename reports success while silently omitting edits in files
-  that weren't already open.
-- `get_diagnostics_for_file`, `search_for_pattern`, `read_file`, `list_dir`, `find_file`,
-  `replace_content`, `replace_in_files`, `create_text_file`, and Serena's project-memory
-  tools (`write_memory`/`read_memory`/`list_memories`) have no `LSP`-tool equivalent and
-  stay available regardless of language.
+- Reading `.cs`/`.lua` files: prefer the built-in `LSP` tool (go-to-definition,
+  find-references, hover, symbol overview, call hierarchy).
+- Reading other languages, and all edits: use `rg`, Read and Edit. The built-in `LSP` tool
+  has no edit operations. After a cross-file rename, run `rg` for the old name to confirm
+  that no reference is left.
 
 ## Auto-memory
 

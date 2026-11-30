@@ -60,7 +60,7 @@ Describe 'setup.ps1 Codex bootstrap boundary' {
         $source | Should -Not -Match '&\s*codex\s+login'
 
         $installStart = $source.IndexOf('function Install-Codex')
-        $installEnd = $source.IndexOf('function Install-Serena', $installStart)
+        $installEnd = $source.IndexOf('function Install-Context7', $installStart)
         $installBody = $source.Substring($installStart, $installEnd - $installStart)
         $installBody.IndexOf('if (-not (Confirm-CodexCli))') | Should -BeGreaterOrEqual 0
         $installBody.IndexOf('if (-not (Confirm-CodexCli))') | Should -BeLessThan $installBody.IndexOf('Copy-Dotfile')
@@ -564,6 +564,8 @@ Describe 'setup.ps1 Codex hooks.json guardrail bash resolution (Windows)' -Skip:
         try
         {
             $env:USERPROFILE = $tmpHome
+            # Pester 6 throws when no filtered mock matches, so other Test-Path calls pass through.
+            Mock Test-Path { & (Get-Command Test-Path -CommandType Cmdlet) @PesterBoundParameters }
             Mock Test-Path -ParameterFilter { $LiteralPath -eq $bannedTermsSource } { $false }
             $output = Install-Codex *>&1 | Out-String
             $output | Should -Match 'ai-reference-guard\.sh or its wordlist not found'
@@ -648,6 +650,8 @@ Describe 'setup.ps1 Codex hooks.json guardrail bash resolution (Windows)' -Skip:
         try
         {
             $env:USERPROFILE = $tmpHome
+            # Pester 6 throws when no filtered mock matches, so other Test-Path calls pass through.
+            Mock Test-Path { & (Get-Command Test-Path -CommandType Cmdlet) @PesterBoundParameters }
             Mock Test-Path -ParameterFilter { $LiteralPath -eq $sessionStartSource } { $false }
             $output = Install-Codex *>&1 | Out-String
             $output | Should -Match 'project-brain.*session-start\.ps1.*not found'
