@@ -12,6 +12,7 @@ PowerShell 7 profile and prompt for Windows (and Linux where applicable).
 | [git-completion](https://github.com/kzrnm/git-completion-pwsh) | Git tab completion | `Install-Module git-completion` |
 | [fzf](https://github.com/junegunn/fzf) | Fuzzy finder | `winget install junegunn.fzf` |
 | [zoxide](https://github.com/ajeetdsouza/zoxide) | Smart `cd` | `winget install ajeetdsouza.zoxide` |
+| [Azure CLI](https://learn.microsoft.com/cli/azure/) | `azs` profile switch and the prompt's `az:` tag | `winget install Microsoft.AzureCLI`, then `setup.ps1 -Module azurecli` for the `azure-devops` extension and the Bicep setting |
 | [Az.Tools.Predictor](https://github.com/Azure/azure-powershell) | Azure command prediction | `Install-Module Az.Tools.Predictor` |
 | [WinGet.CommandNotFound](https://github.com/microsoft/winget-command-not-found) | Package suggestions | installed via Microsoft Store |
 | [jujutsu (jj)](https://github.com/jj-vcs/jj) | _Optional_ — jj VCS segment in the prompt | `winget install jj-vcs.jj` |

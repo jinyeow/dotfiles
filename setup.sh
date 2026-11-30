@@ -5,7 +5,7 @@
 #   ./setup.sh -m neovim,vim
 #   ./setup.sh -m all --dry-run
 #
-# Modules: neovim, vim, powershell, git, bash, tig, tmux, zellij, herdr, curl, claude, codex, pi, ai-agents, langservers, bicep, lazygit, windowsterminal, all
+# Modules: neovim, vim, powershell, git, bash, tig, tmux, zellij, herdr, curl, claude, codex, pi, ai-agents, langservers, bicep, azurecli, lazygit, windowsterminal, all
 #   'ai-agents' is a composite that runs claude, codex, and pi in sequence; 'all' uses it instead
 #   of listing the three individually. claude, codex, and pi remain independently invocable.
 
@@ -22,7 +22,7 @@ MAX_BACKUP_AGE_DAYS=0
 
 usage() {
     echo "Usage: $0 -m <module[,module,...]> [--dry-run] [--clean-backups [--keep-backups N] [--max-backup-age-days N]]"
-    echo "  Modules: neovim, vim, powershell, git, bash, tig, tmux, zellij, herdr, curl, claude, codex, pi, ai-agents, langservers, bicep, lazygit, windowsterminal, all"
+    echo "  Modules: neovim, vim, powershell, git, bash, tig, tmux, zellij, herdr, curl, claude, codex, pi, ai-agents, langservers, bicep, azurecli, lazygit, windowsterminal, all"
     echo "  --clean-backups          remove old .bak.TIMESTAMP files from previous runs"
     echo "  --keep-backups N         keep N most recent backups per file (default: 5, 0 = no limit)"
     echo "  --max-backup-age-days N  delete backups older than N days (default: 0 = disabled)"
@@ -70,7 +70,7 @@ for m in "${MODULES[@]}"; do
         # module that runs all three in sequence (see install_ai_agents). Listing them here too
         # would run each runtime twice, since MODULES is not deduplicated by the runtimes a
         # composite entry fans out to.
-        MODULES=(neovim vim powershell git bash tig tmux zellij curl ai-agents langservers bicep lazygit windowsterminal herdr)
+        MODULES=(neovim vim powershell git bash tig tmux zellij curl ai-agents langservers bicep azurecli lazygit windowsterminal herdr)
         break
     fi
 done
@@ -492,6 +492,50 @@ install_bicep() {
         *":$bin_dir:"*) ;;
         *) warn "$bin_dir is not on PATH — add it so 'bicep' resolves in new shells." ;;
     esac
+}
+
+install_azurecli() {
+    echo ''
+    info '=== Azure CLI (az) ==='
+
+    # Post-install setup for az (issue #167): the azure-devops extension, which the Azure Boards
+    # skills use, and bicep.use_binary_from_path=true, so az deployments use the standalone bicep
+    # from the bicep module instead of az's own private copy. az itself is not installed here:
+    # Microsoft's Debian/Ubuntu install needs sudo and apt, so the module prints that command.
+    # Both settings live in the active az profile ($AZURE_CONFIG_DIR, else ~/.azure); rerun the
+    # module after switching profiles.
+    local extension='azure-devops'
+
+    if [[ $DRY_RUN -eq 1 ]]; then
+        info "[DRY RUN] would add the $extension az extension and set bicep.use_binary_from_path=true"
+        return 0
+    fi
+
+    if ! command -v az >/dev/null 2>&1; then
+        warn 'az not found — install it, then re-run this module. On Debian or Ubuntu:'
+        info '  curl -sL https://aka.ms/InstallAzureCLIDeb | sudo bash'
+        info '  Other distributions: https://learn.microsoft.com/cli/azure/install-azure-cli-linux'
+        return 0
+    fi
+    info "Applies to the active az profile: ${AZURE_CONFIG_DIR:-$HOME/.azure}"
+
+    if az extension show --name "$extension" --only-show-errors >/dev/null 2>&1; then
+        ok "az extension: $extension (already installed)"
+    elif az extension add --name "$extension" --only-show-errors; then
+        ok "az extension: added $extension"
+    else
+        fail "az extension add --name $extension failed (exit $?)."
+    fi
+
+    local value
+    value="$(az config get bicep.use_binary_from_path --query value -o tsv --only-show-errors 2>/dev/null || true)"
+    if [[ "$value" == 'true' ]]; then
+        ok 'bicep.use_binary_from_path: true (already set)'
+    elif az config set bicep.use_binary_from_path=true --only-show-errors; then
+        ok 'bicep.use_binary_from_path: set to true'
+    else
+        fail "az config set bicep.use_binary_from_path=true failed (exit $?)."
+    fi
 }
 
 install_lazygit() {
@@ -1032,6 +1076,7 @@ for module in "${MODULES[@]}"; do
         ai-agents)  install_ai_agents  ;;
         langservers) install_langservers ;;
         bicep)      install_bicep      ;;
+        azurecli)   install_azurecli   ;;
         lazygit)         install_lazygit    ;;
         windowsterminal) warn 'Windows Terminal is Windows-only — skipping.' ;;
         *)               warn "Unknown module '$module' — skipping." ;;

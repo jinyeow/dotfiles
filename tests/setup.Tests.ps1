@@ -1573,6 +1573,103 @@ Describe 'setup.ps1 bicep module (issue #168)' {
     }
 }
 
+Describe 'setup.ps1 azurecli module (issue #167)' {
+    BeforeAll {
+        $script:PwshExe = Join-Path $PSHOME ($IsWindows ? 'pwsh.exe' : 'pwsh')
+
+        # Runs the module with PATH replaced by one directory, optionally holding a fake az that
+        # logs each call: `extension show` exits $ExtRc, `config get` prints $BicepValue (or fails
+        # when it is empty), and every other call exits $Rc.
+        function script:Invoke-AzureCliModule ([switch]$WithAz, [int]$ExtRc = 1, [string]$BicepValue = '', [int]$Rc = 0, [switch]$DryRun)
+        {
+            $dir = Join-Path ([IO.Path]::GetTempPath()) ('setup-azurecli-' + [guid]::NewGuid())
+            New-Item -ItemType Directory -Path $dir -Force | Out-Null
+            $log = Join-Path $dir 'az.log'
+            if ($WithAz)
+            {
+                if ($IsWindows)
+                {
+                    Set-Content -Path (Join-Path $dir 'az.cmd') -Encoding ASCII -Value @"
+@echo off
+echo %*>>"$log"
+if "%1"=="extension" if "%2"=="show" exit /b $ExtRc
+if "%1"=="config" if "%2"=="get" goto configget
+exit /b $Rc
+:configget
+if "$BicepValue"=="" exit /b 1
+echo $BicepValue
+exit /b 0
+"@
+                }
+                else
+                {
+                    $fake = Join-Path $dir 'az'
+                    Set-Content -Path $fake -Value @"
+#!/bin/sh
+echo "`$*" >> '$log'
+case "`$1 `$2" in
+    "extension show") exit $ExtRc ;;
+    "config get") if [ -n '$BicepValue' ]; then echo '$BicepValue'; exit 0; fi; exit 1 ;;
+    *) exit $Rc ;;
+esac
+"@
+                    & chmod +x $fake
+                }
+            }
+            $origPath = $env:PATH
+            try
+            {
+                $env:PATH = $dir
+                $moduleArgs = @('-NoProfile', '-File', $script:SetupScript, '-Module', 'azurecli')
+                if ($DryRun) { $moduleArgs += '-DryRun' }
+                $out = & $script:PwshExe @moduleArgs 2>&1 | Out-String
+                $calls = @(if (Test-Path -LiteralPath $log) { Get-Content -LiteralPath $log | ForEach-Object { $_.Trim() } })
+                return [PSCustomObject]@{ ExitCode = $LASTEXITCODE; Output = $out; Calls = $calls }
+            }
+            finally
+            {
+                $env:PATH = $origPath
+                Remove-Item -Path $dir -Recurse -Force -ErrorAction SilentlyContinue
+            }
+        }
+    }
+
+    It 'previews the checks and calls nothing in a dry run' {
+        $r = Invoke-AzureCliModule -WithAz -DryRun
+        $r.Output | Should -Not -Match "Unknown module 'azurecli'"
+        $r.Output | Should -Match '\[DRY RUN\] would check that az .*winget/packages\.json.*add the azure-devops az extension.*bicep\.use_binary_from_path=true'
+        $r.Calls | Should -BeNullOrEmpty
+    }
+
+    It 'warns and points at the winget list when az is not on PATH' {
+        $r = Invoke-AzureCliModule
+        $r.ExitCode | Should -Be 0
+        $r.Output | Should -Match 'az not found .*winget[\\/]packages\.ps1'
+    }
+
+    It 'adds the extension and sets the bicep option when neither is in place' {
+        $r = Invoke-AzureCliModule -WithAz -ExtRc 1 -BicepValue ''
+        $r.Calls | Should -Contain 'extension add --name azure-devops --only-show-errors'
+        $r.Calls | Should -Contain 'config set bicep.use_binary_from_path=true --only-show-errors'
+        $r.Output | Should -Match 'az extension: added azure-devops'
+        $r.Output | Should -Match 'bicep\.use_binary_from_path: set to true'
+    }
+
+    It 'changes nothing when both are already in place' {
+        $r = Invoke-AzureCliModule -WithAz -ExtRc 0 -BicepValue 'true'
+        @($r.Calls | Where-Object { $_ -match '^(extension add|config set)' }) | Should -BeNullOrEmpty
+        $r.Output | Should -Match 'azure-devops \(already installed\)'
+        $r.Output | Should -Match 'bicep\.use_binary_from_path: true \(already set\)'
+    }
+
+    It 'reports a failed az call without failing the run' {
+        $r = Invoke-AzureCliModule -WithAz -ExtRc 1 -BicepValue '' -Rc 1
+        $r.ExitCode | Should -Be 0
+        $r.Output | Should -Match 'az extension add --name azure-devops failed \(exit 1\)'
+        $r.Output | Should -Match 'az config set bicep\.use_binary_from_path=true failed \(exit 1\)'
+    }
+}
+
 Describe 'setup.ps1 Codex skill migration' {
     It 'previews removal of obsolete managed Codex skill junctions but preserves unmanaged entries' -Skip:(-not $IsWindows) {
         # ai-agents\codex\skills is Codex's own former native-skills root (issue #71) — the root
@@ -2059,6 +2156,16 @@ Describe 'setup.ps1 -Module all' {
         $winget | Should -BeGreaterThan -1
         $bicep  | Should -BeGreaterThan $winget
         $herdr  | Should -BeGreaterThan $bicep
+    }
+
+    It 'runs azurecli after bicep (both check the winget set) and before herdr' -Skip:(-not $IsWindows) {
+        $output = & pwsh -NoProfile -File $script:SetupScript -Module all -DryRun 2>&1 | Out-String
+        $bicep = $output.IndexOf('=== Bicep CLI')
+        $azurecli = $output.IndexOf('=== Azure CLI (az)')
+        $herdr = $output.IndexOf('=== Herdr')
+        $bicep    | Should -BeGreaterThan -1
+        $azurecli | Should -BeGreaterThan $bicep
+        $herdr    | Should -BeGreaterThan $azurecli
     }
 
     It 'runs azuremcp after winget (whose curated set carries the .NET SDK) and before herdr' -Skip:(-not $IsWindows) {

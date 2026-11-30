@@ -9,7 +9,7 @@
     before being replaced.
 
 .PARAMETER Module
-    One or more modules to install: neovim, vim, powershell, git, bash, tig, tmux, zellij, psmux, herdr, yazi, curl, claude, codex, pi, ai-agents, serena, context7, fastmail, langservers, biceptools, bicep, azuremcp, lazygit, windowsterminal, bat, vscode, winget, all.
+    One or more modules to install: neovim, vim, powershell, git, bash, tig, tmux, zellij, psmux, herdr, yazi, curl, claude, codex, pi, ai-agents, serena, context7, fastmail, langservers, biceptools, bicep, azurecli, azuremcp, lazygit, windowsterminal, bat, vscode, winget, all.
     'ai-agents' is a composite that runs claude, codex, and pi in sequence; 'all' uses it
     instead of listing the three individually. claude, codex, and pi remain independently
     invocable on their own.
@@ -86,13 +86,14 @@ if ($Module -contains 'all')
     # 'biceptools' carries the same two-run caveat as 'langservers', against the .NET SDK instead
     # of Volta (both are part of the curated winget set): it must come after 'winget' and before
     # 'herdr' (below), which must stay last. 'azuremcp' installs a .NET global tool too, so the
-    # same placement applies to it, and 'bicep' checks for Microsoft.Bicep from the same winget set.
+    # same placement applies to it, and 'bicep' and 'azurecli' check for Microsoft.Bicep and
+    # Microsoft.AzureCLI from the same winget set.
     #
     # 'ai-agents' replaces individually listing 'claude', 'codex', 'pi': it is the composite
     # module that runs all three in sequence (see Install-AiAgents). Listing both here would run
     # each runtime twice, since $Module is only deduplicated by name, not by the runtimes a
     # composite entry fans out to.
-    $Module = @('neovim', 'vim', 'powershell', 'git', 'bash', 'tig', 'tmux', 'zellij', 'psmux', 'yazi', 'curl', 'ai-agents', 'serena', 'context7', 'fastmail', 'lazygit', 'windowsterminal', 'bat', 'vscode', 'winget', 'langservers', 'biceptools', 'bicep', 'azuremcp', 'herdr')
+    $Module = @('neovim', 'vim', 'powershell', 'git', 'bash', 'tig', 'tmux', 'zellij', 'psmux', 'yazi', 'curl', 'ai-agents', 'serena', 'context7', 'fastmail', 'lazygit', 'windowsterminal', 'bat', 'vscode', 'winget', 'langservers', 'biceptools', 'bicep', 'azurecli', 'azuremcp', 'herdr')
 }
 # @() wrapper: `Select-Object -Unique` over an empty array yields $null (and a
 # single value yields a scalar), so without it the `$Module.Count` guard below
@@ -2223,6 +2224,76 @@ function Install-Bicep
     Write-Ok "Bicep CLI: $reported ($($bicep.Source))"
 }
 
+function Install-AzureCli
+{
+    Write-Host ''
+    Write-Info '=== Azure CLI (az) ==='
+
+    # Post-install setup for az (issue #167). az itself comes from the curated winget list
+    # (Microsoft.AzureCLI in winget/packages.json), which stays the single install list. This
+    # module adds the azure-devops extension, which the Azure Boards skills use, and sets
+    # bicep.use_binary_from_path=true, so az deployments use the standalone bicep from the bicep
+    # module instead of az's own private copy. Both settings live in the active az profile
+    # ($env:AZURE_CONFIG_DIR, which `azs` switches, else ~/.azure); rerun after switching.
+    $extension = 'azure-devops'
+
+    if ($Backup)
+    {
+        Write-Info 'Backup mode — skipping Azure CLI setup.'
+        return
+    }
+
+    if ($DryRun)
+    {
+        Write-Info "[DRY RUN] would check that az (Microsoft.AzureCLI from winget/packages.json) is on PATH, add the $extension az extension and set bicep.use_binary_from_path=true"
+        return
+    }
+
+    if (-not (Get-Command -Name az -CommandType Application -ErrorAction Ignore))
+    {
+        Write-Warn "az not found — install Microsoft.AzureCLI with $(Join-Path $Dotfiles 'winget\packages.ps1'), then re-run this module."
+        return
+    }
+    $azProfile = if ($env:AZURE_CONFIG_DIR) { $env:AZURE_CONFIG_DIR } else { Join-Path $HOME '.azure' }
+    Write-Info "Applies to the active az profile: $azProfile"
+
+    & az extension show --name $extension --only-show-errors *> $null
+    if ($LASTEXITCODE -eq 0)
+    {
+        Write-Ok "az extension: $extension (already installed)"
+    }
+    else
+    {
+        & az extension add --name $extension --only-show-errors
+        if ($LASTEXITCODE -eq 0)
+        {
+            Write-Ok "az extension: added $extension"
+        }
+        else
+        {
+            Write-Fail "az extension add --name $extension failed (exit $LASTEXITCODE)."
+        }
+    }
+
+    $value = (& az config get bicep.use_binary_from_path --query value -o tsv --only-show-errors 2>$null | Out-String).Trim()
+    if ($value -eq 'true')
+    {
+        Write-Ok 'bicep.use_binary_from_path: true (already set)'
+    }
+    else
+    {
+        & az config set bicep.use_binary_from_path=true --only-show-errors
+        if ($LASTEXITCODE -eq 0)
+        {
+            Write-Ok 'bicep.use_binary_from_path: set to true'
+        }
+        else
+        {
+            Write-Fail "az config set bicep.use_binary_from_path=true failed (exit $LASTEXITCODE)."
+        }
+    }
+}
+
 function Install-AzureMcp
 {
     Write-Host ''
@@ -2418,6 +2489,7 @@ foreach ($m in $Module)
         'langservers' { Install-Langservers }
         'biceptools' { Install-BicepTools }
         'bicep' { Install-Bicep }
+        'azurecli' { Install-AzureCli }
         'azuremcp' { Install-AzureMcp }
         'lazygit' { Install-Lazygit }
         'windowsterminal' { Install-WindowsTerminal }
