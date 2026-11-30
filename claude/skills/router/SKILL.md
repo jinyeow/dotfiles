@@ -56,7 +56,7 @@ Five skills; the value is disambiguation. Match the task, not the keyword.
 | Boards work items — PBIs/Bugs/Tasks, sprint planning, standups | **`/azure-boards-organiser`** |
 | ARM/Bicep template & deployment-stack *knowledge* and patterns | **`/azure-resource-manager`** |
 | *Authoring* Bicep test-first — offline RED→GREEN, WAF policy, snapshot gate | **`/bicep-tdd`** |
-| What a Bicep template would cost per month — retail list prices, usage assumptions | **`/bicep-cost`** |
+| What a Bicep template would cost per month, or what a change does to the cost | **`/bicep-cost`** |
 | Raising a Request for Change (RFC) work item — BAU firewall/NSG changes and other subtypes | **`/rfc`** |
 
 For live, read-only questions about deployed resources (subscriptions, resource groups, RBAC, policy, Monitor, Advisor, pricing), use the `azure` MCP tools rather than a skill.

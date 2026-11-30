@@ -318,3 +318,77 @@ Describe 'Get-RetailPriceRow' {
         }
     }
 }
+
+Describe 'Compare-BicepCost.ps1' {
+    BeforeAll {
+        $script:CompareBicepCost = Join-Path $script:ScriptDir 'Compare-BicepCost.ps1'
+        $script:BaseSnapshot = Join-Path $TestDrive 'base.snapshot.json'
+        $script:HeadSnapshot = Join-Path $TestDrive 'head.snapshot.json'
+        # Base: a 1-instance P1v3 plan and a public IP. Head: the plan at 2 instances, the IP
+        # removed, and a Log Analytics workspace added.
+        '{ "predictedResources": [
+            { "type": "Microsoft.Web/serverfarms", "name": "plan", "location": "australiaeast", "sku": { "name": "P1v3", "capacity": 1 }, "properties": { "reserved": true } },
+            { "type": "Microsoft.Network/publicIPAddresses", "name": "pip", "location": "australiaeast", "sku": { "name": "Standard" } },
+            { "type": "Microsoft.Network/virtualNetworks", "name": "vnet", "location": "australiaeast" } ] }' | Set-Content -LiteralPath $script:BaseSnapshot
+        '{ "predictedResources": [
+            { "type": "Microsoft.Web/serverfarms", "name": "plan", "location": "australiaeast", "sku": { "name": "P1v3", "capacity": 2 }, "properties": { "reserved": true } },
+            { "type": "Microsoft.OperationalInsights/workspaces", "name": "law", "location": "australiaeast" },
+            { "type": "Microsoft.Network/virtualNetworks", "name": "vnet", "location": "australiaeast" } ] }' | Set-Content -LiteralPath $script:HeadSnapshot
+
+        $global:BicepCostTestPrices = @{
+            "productName eq 'Azure App Service Premium v3 Plan - Linux'" = @(New-PriceRow 0.184 '1 Hour' -SkuName 'P1 v3')
+            "meterName eq 'Standard IPv4 Static Public IP'" = @(New-PriceRow 0.005 '1 Hour')
+            "meterName eq 'Analytics Logs Data Ingestion'" = @((New-PriceRow 0 '1 GB' 0), (New-PriceRow 3.34 '1 GB' 5))
+        }
+    }
+
+    BeforeEach {
+        Mock Start-Sleep {}
+        Mock Invoke-RestMethod {
+            $filter = [uri]::UnescapeDataString(($Uri -split '\$filter=')[1])
+            $key = $global:BicepCostTestPrices.Keys | Where-Object { $filter.Contains($_) } | Select-Object -First 1
+            [pscustomobject]@{ Items = if ($key) { $global:BicepCostTestPrices[$key] } else { @() }; NextPageLink = $null }
+        }
+    }
+
+    AfterAll {
+        Remove-Variable -Name BicepCostTestPrices -Scope Global -ErrorAction SilentlyContinue
+    }
+
+    It 'reports each meter as added, removed, changed or unchanged, with the monthly change' {
+        $assumptions = Join-Path $TestDrive 'diff-assumptions.json'
+        '{ "law": { "ingestionGB": 10 } }' | Set-Content -LiteralPath $assumptions
+        $diff = & $script:CompareBicepCost -BaseSnapshotFile $script:BaseSnapshot -HeadSnapshotFile $script:HeadSnapshot -AssumptionsFile $assumptions
+
+        $plan = $diff.Changes | Where-Object Resource -EQ 'plan'
+        $plan.Status | Should -Be 'changed'
+        $plan.Before | Should -Be 134.32
+        $plan.After | Should -Be 268.64
+        $plan.Change | Should -Be 134.32
+
+        ($diff.Changes | Where-Object Resource -EQ 'pip').Status | Should -Be 'removed'
+        ($diff.Changes | Where-Object Resource -EQ 'pip').Change | Should -Be -3.65
+        ($diff.Changes | Where-Object Resource -EQ 'law').Status | Should -Be 'added'
+        ($diff.Changes | Where-Object Resource -EQ 'law').Change | Should -Be 16.7
+        ($diff.Changes | Where-Object Resource -EQ 'vnet').Status | Should -Be 'unchanged'
+
+        $diff.BaseTotal | Should -Be (134.32 + 3.65)
+        $diff.HeadTotal | Should -Be (268.64 + 16.7)
+        $diff.Change | Should -Be ([math]::Round(268.64 + 16.7 - 134.32 - 3.65, 2))
+        $diff.Complete | Should -BeTrue
+    }
+
+    It 'is incomplete, and lists the missing assumptions, when a usage line has no quantity' {
+        $diff = & $script:CompareBicepCost -BaseSnapshotFile $script:BaseSnapshot -HeadSnapshotFile $script:HeadSnapshot
+        $diff.Complete | Should -BeFalse
+        @($diff.MissingAssumptions | ForEach-Object { "$($_.Resource).$($_.Key)" }) | Should -Be @('law.ingestionGB')
+        ($diff.Changes | Where-Object Resource -EQ 'law').Change | Should -BeNullOrEmpty
+    }
+
+    It 'reports a meter on both sides with an unknown cost as unknown, not changed' {
+        $diff = & $script:CompareBicepCost -BaseSnapshotFile $script:HeadSnapshot -HeadSnapshotFile $script:HeadSnapshot
+        $law = $diff.Changes | Where-Object Resource -EQ 'law'
+        $law.Status | Should -Be 'unknown'
+        $law.Change | Should -BeNullOrEmpty
+    }
+}

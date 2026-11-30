@@ -177,7 +177,7 @@ The table is written by hand. `tests/agent-skills.Tests.ps1` fails when a skill 
 | `rfc` | local | Draft and create an Azure DevOps Request for Change (RFC) work item |
 | `azure-resource-manager` | MicrosoftDocs/Agent-Skills | Bicep/ARM troubleshooting, deployment stacks, template specs |
 | `bicep-tdd` | local | Offline RED→GREEN loop for authoring Azure Bicep |
-| `bicep-cost` | local | Monthly retail cost estimate for a Bicep template, from `bicep snapshot` and the Azure Retail Prices API |
+| `bicep-cost` | local | Monthly retail cost estimate for a Bicep template, or the change between two versions, from `bicep snapshot` and the Azure Retail Prices API |
 | `write` | tw93/Waza | De-AI and polish English prose (drafts, READMEs, release notes) |
 | `teach` | mattpocock/skills | Learn a concept over multiple sessions (stateful workspace) |
 | `grill-me` | mattpocock/skills | Grilling without a repo, saving nothing |
