@@ -715,6 +715,9 @@ install_claude() {
     make_symlink "$DOTFILES/claude/CLAUDE.md"              "$HOME/.claude/CLAUDE.md"
     # Shared conventions — CLAUDE.md imports this via `@../ai-agents/AGENTS.md` (resolves to ~/.claude/AGENTS.md).
     make_symlink "$DOTFILES/ai-agents/AGENTS.md" "$HOME/.claude/AGENTS.md"
+    # Satellite files AGENTS.md links out to on demand (git worktrees, project brain, commits),
+    # linked as one directory so the links resolve live — setup.ps1 junctions the same directory.
+    make_symlink "$DOTFILES/ai-agents/AGENTS.d" "$HOME/.claude/AGENTS.d"
     make_symlink "$DOTFILES/claude/statusline-command.sh"  "$HOME/.claude/statusline-command.sh"
     # PreToolUse hook wired in settings.json; blocks commits carrying the AI session-URL trailer.
     make_symlink "$DOTFILES/claude/no-claude-session-trailer.sh" "$HOME/.claude/no-claude-session-trailer.sh"
@@ -855,6 +858,13 @@ install_codex() {
 
     # 3. Shared conventions — same source the claude module installs to ~/.claude/AGENTS.md.
     copy_dotfile "$DOTFILES/ai-agents/AGENTS.md" "$HOME/.codex/AGENTS.md"
+    # The AGENTS.d satellite files the copied AGENTS.md links to, copied one by one like the
+    # rest of ~/.codex (setup.ps1 does the same).
+    local agents_d_file
+    for agents_d_file in "$DOTFILES"/ai-agents/AGENTS.d/*; do
+        [[ -f "$agents_d_file" ]] || continue
+        copy_dotfile "$agents_d_file" "$HOME/.codex/AGENTS.d/$(basename "$agents_d_file")"
+    done
 
     # 4. Register Codex as a user-scope, read-only MCP reviewer in Claude Code. The -c overrides
     #    pin the reviewer read-only and non-interactive regardless of ~/.codex/config.toml.
