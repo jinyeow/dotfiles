@@ -6,8 +6,8 @@ general utilities, plus a few daily-driver personal apps (communication, cloud
 sync). Excludes games, hardware software, system runtimes, and work-specific
 tools.
 
-`packages.ps1` and `packages.json` are kept **identical** — the same package set
-in both. The `.ps1` installs them; the `.json` is for `winget import`.
+`packages.json` is the only package list. `packages.ps1` reads it and installs
+each package from the source the file names; `winget import` takes the same file.
 
 ## Usage
 
@@ -21,7 +21,8 @@ in both. The `.ps1` installs them; the `.json` is for `winget import`.
 .\winget\packages.ps1
 ```
 
-Skips packages already installed. Grouped by category for easy editing.
+For a package that is already installed, winget upgrades it when a newer version
+exists, and otherwise reports that no upgrade is available.
 
 ### winget import (JSON)
 
@@ -34,10 +35,9 @@ source without failing the whole import.
 
 ## Keeping it up to date
 
-When you install a new tool you want on future machines, add it to both files:
-
-- `packages.ps1` — add an `Install-Package '<id>'` line in the right category
-- `packages.json` — add `{ "PackageIdentifier": "<id>" }` to the Packages array (alphabetical)
+When you install a new tool you want on future machines, add
+`{ "PackageIdentifier": "<id>" }` to the `Packages` array in `packages.json`, in
+alphabetical order. `packages.ps1` picks it up with no change.
 
 To find the correct winget ID for a tool:
 
