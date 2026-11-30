@@ -228,8 +228,6 @@ Claude-native skills:
   `az devops configure` default is not used. Its sub-workflows live in `commands/` and are read
   on request, not registered as slash commands. Prefers the Azure DevOps MCP
   server when connected and falls back to PowerShell-native `az boards` CLI.
-- **`fastmail`** — Pull a live Fastmail digest: unread emails, upcoming calendar events,
-  and other inbox signals.
 - **`router`** — Ask which of your own skills fits your situation. It defers the
   mattpocock flow to the portable `ask-matt` skill.
 

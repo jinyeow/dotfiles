@@ -96,11 +96,6 @@ When to hand off, clear or compact between phases is `/ask-matt`'s call (its Pha
 - **`/health`** — audit your **agent setup**: Claude/Codex config drift, hooks, MCP, skills, memory, skill supply-chain security, AI-maintainability drift. Not for application code.
 - **`/refactor-agents-md`** — split an overgrown AGENTS.md into a minimal root file plus linked category files.
 
-## Inbox & personal
-
-- **`/fastmail`** — a live inbox + calendar digest.
-- **`/linkedin-jobs`** — read LinkedIn job-alert emails and recruiter InMails into structured cards.
-
 ## Standalone
 
 Off the flows entirely.

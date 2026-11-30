@@ -89,11 +89,6 @@ migration ticket is even writable:
 - `router` — maps your own skills and defers the mattpocock flow to the portable `ask-matt`;
   it names Claude Code built-ins. Design ticket: #100.
 
-**Portable candidates — migration ticket filed, not yet moved:**
-
-- `fastmail` — only coupling is Claude Code's `mcp__fastmail__*` tool-name syntax in the
-  prose; the Fastmail MCP server itself is portable in concept. Migration ticket: #92.
-
 Claude-native skills are projected only to Claude Code, while portable skills are projected
 there alongside them. If names collide, the Claude-native variant wins.
 
