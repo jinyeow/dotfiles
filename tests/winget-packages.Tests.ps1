@@ -1,7 +1,7 @@
 #Requires -Version 7
-# Pester test: winget/README.md promises that packages.ps1 and packages.json carry the same package
-# set. Nothing else enforces that, so a package added to one file silently goes missing from a
-# machine bootstrapped with the other.
+# Pester test: winget/packages.json is the single package list. packages.ps1 reads it and installs
+# each package from the source the file names, so a dry run must name exactly the packages in the
+# file, no more and no fewer.
 
 BeforeAll {
     . (Join-Path $PSScriptRoot 'TestSafety.ps1')
@@ -10,32 +10,24 @@ BeforeAll {
     $script:JsonPath = Join-Path $script:Repo 'winget/packages.json'
 }
 
-Describe 'winget package lists' {
-    It 'packages.ps1 and packages.json list the same package IDs' {
-        $tokens = $null
-        $errors = $null
-        $ast = [System.Management.Automation.Language.Parser]::ParseFile($script:ScriptPath, [ref]$tokens, [ref]$errors)
-        $errors | Should -BeNullOrEmpty
-
-        $calls = $ast.FindAll({
-                param($node)
-                $node -is [System.Management.Automation.Language.CommandAst] -and
-                $node.GetCommandName() -eq 'Install-Package'
-            }, $true)
-        # Every call must pass the ID as one positional string constant, or the extraction below
-        # would drop it without notice.
-        $unreadable = $calls | Where-Object {
-            $_.CommandElements.Count -ne 2 -or
-            $_.CommandElements[1] -isnot [System.Management.Automation.Language.StringConstantExpressionAst]
-        }
-        $unreadable.Extent.Text | Should -BeNullOrEmpty
-        [string[]]$scriptIds = $calls | ForEach-Object { $_.CommandElements[1].Value } | Sort-Object -Unique
-
+Describe 'winget/packages.ps1' {
+    It 'installs every package in packages.json from the source the file names, and nothing else' {
         $json = Get-Content -Raw $script:JsonPath | ConvertFrom-Json
-        [string[]]$jsonIds = $json.Sources.Packages.PackageIdentifier | Sort-Object -Unique
+        [string[]]$expected = foreach ($source in $json.Sources)
+        {
+            foreach ($package in $source.Packages)
+            {
+                "$($package.PackageIdentifier) $($source.SourceDetails.Name)"
+            }
+        }
+        $expected | Should -Not -BeNullOrEmpty
 
-        $scriptIds | Should -Not -BeNullOrEmpty
-        $jsonIds | Should -Not -BeNullOrEmpty
-        Compare-Object -ReferenceObject $jsonIds -DifferenceObject $scriptIds | Should -BeNullOrEmpty
+        $output = & pwsh -NoProfile -File $script:ScriptPath -DryRun 6>&1 | Out-String
+        $LASTEXITCODE | Should -Be 0
+        [string[]]$planned = [regex]::Matches($output, '(?m)^\[DRY RUN\] winget install --id (\S+) --source (\S+)') |
+            ForEach-Object { "$($_.Groups[1].Value) $($_.Groups[2].Value)" }
+
+        Compare-Object -ReferenceObject ($expected | Sort-Object) -DifferenceObject ($planned | Sort-Object) | Should -BeNullOrEmpty
+        $planned.Count | Should -Be $expected.Count -Because 'each package is installed once'
     }
 }
