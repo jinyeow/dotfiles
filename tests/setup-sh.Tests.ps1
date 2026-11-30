@@ -1486,6 +1486,11 @@ Describe 'setup.sh Codex guardrail hooks (issue #240)' -Skip:$IsWindows {
         {
             $shim = Join-Path $TmpHome 'bin'
             New-Item -ItemType Directory -Path $shim -Force | Out-Null
+            # Every system command except codex and pwsh, so the fakes below decide whether they
+            # exist: GitHub's Ubuntu runners ship a real pwsh in /usr/bin. Linked with bash, since
+            # names such as '[' are wildcards to PowerShell's path cmdlets; -L also skips a name
+            # already linked from another directory, even when its target is missing.
+            & $script:Bash -c 'for d in /usr/local/bin /usr/bin /bin; do for f in "$d"/*; do n="${f##*/}"; case "$n" in codex|pwsh) continue ;; esac; [ -e "$1/$n" ] || [ -L "$1/$n" ] || ln -s "$f" "$1/$n"; done; done' _ $shim
             foreach ($tool in @('codex') + @(if ($WithPwsh) { 'pwsh' }))
             {
                 Set-Content -LiteralPath (Join-Path $shim $tool) -Value "#!/usr/bin/env bash`nexit 0`n"
@@ -1495,7 +1500,7 @@ Describe 'setup.sh Codex guardrail hooks (issue #240)' -Skip:$IsWindows {
             try
             {
                 $env:HOME = $TmpHome
-                $out = & $script:Bash -c 'PATH="$1" bash "$2" -m codex' _ "${shim}:/usr/bin:/bin" $script:SetupSh 2>&1 | Out-String
+                $out = & $script:Bash -c 'PATH="$1" bash "$2" -m codex' _ $shim $script:SetupSh 2>&1 | Out-String
             }
             finally
             {
