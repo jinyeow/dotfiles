@@ -105,6 +105,10 @@
         {
             "extensionId": "ms-dotnettools.csharp",
             "path": "C:\\Program Files\\dotnet\\dotnet.exe"
+        },
+        {
+            "extensionId": "ps-rule.vscode-ps-rule",
+            "path": "C:\\Program Files\\dotnet\\dotnet.exe"
         }
     ],
     "terminal.integrated.copyOnSelection": true,
