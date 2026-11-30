@@ -1506,9 +1506,9 @@ Describe 'setup.sh Codex guardrail hooks (issue #240)' -Skip:$IsWindows {
             return [PSCustomObject]@{ Output = $out; Hooks = $hooks }
         }
 
-        function script:Get-HookCommand ($Hooks, [string]$Event)
+        function script:Get-HookCommand ($Hooks, [string]$EventName)
         {
-            return @($Hooks.hooks.$Event | ForEach-Object { $_.hooks } | ForEach-Object command)
+            return @($Hooks.hooks.$EventName | ForEach-Object { $_.hooks } | ForEach-Object command)
         }
     }
 
@@ -1533,7 +1533,7 @@ Describe 'setup.sh Codex guardrail hooks (issue #240)' -Skip:$IsWindows {
     It 'merges both PreToolUse hooks with absolute script paths' {
         $script:CodexHome = Join-Path ([IO.Path]::GetTempPath()) ('setup-sh-codex-hooks-' + [guid]::NewGuid())
         $r = Invoke-CodexModule -TmpHome $script:CodexHome
-        $commands = Get-HookCommand -Hooks $r.Hooks -Event 'PreToolUse'
+        $commands = Get-HookCommand -Hooks $r.Hooks -EventName 'PreToolUse'
         $commands | Should -Contain "bash `"$script:CodexHome/.codex/block-dangerous-git.sh`""
         $commands | Should -Contain "bash `"$script:CodexHome/.codex/ai-reference-guard.sh`""
         @($r.Hooks.hooks.PreToolUse | ForEach-Object matcher) | Should -Be @('Bash', 'Bash')
@@ -1560,12 +1560,12 @@ Describe 'setup.sh Codex guardrail hooks (issue #240)' -Skip:$IsWindows {
 
         $null = Invoke-CodexModule -TmpHome $script:CodexHome
         $r = Invoke-CodexModule -TmpHome $script:CodexHome
-        $pre = Get-HookCommand -Hooks $r.Hooks -Event 'PreToolUse'
+        $pre = Get-HookCommand -Hooks $r.Hooks -EventName 'PreToolUse'
         $pre | Should -Contain 'my-own-guard'
         @($pre | Where-Object { $_ -match 'block-dangerous-git\.sh' }) | Should -Be @("bash `"$script:CodexHome/.codex/block-dangerous-git.sh`"")
         @($pre | Where-Object { $_ -match 'ai-reference-guard\.sh' }).Count | Should -Be 1
-        Get-HookCommand -Hooks $r.Hooks -Event 'SessionStart' | Should -Contain 'herdr session-start'
-        Get-HookCommand -Hooks $r.Hooks -Event 'Stop' | Should -Be @('notify-done')
+        Get-HookCommand -Hooks $r.Hooks -EventName 'SessionStart' | Should -Contain 'herdr session-start'
+        Get-HookCommand -Hooks $r.Hooks -EventName 'Stop' | Should -Be @('notify-done')
         $r.Hooks.model | Should -Be 'keep-me'
         $r.Output | Should -Match 'hooks\.json is up to date'
     }
@@ -1573,11 +1573,11 @@ Describe 'setup.sh Codex guardrail hooks (issue #240)' -Skip:$IsWindows {
     It 'adds the project-brain SessionStart hook only when pwsh is installed' {
         $script:CodexHome = Join-Path ([IO.Path]::GetTempPath()) ('setup-sh-codex-hooks-' + [guid]::NewGuid())
         $without = Invoke-CodexModule -TmpHome $script:CodexHome
-        @(Get-HookCommand -Hooks $without.Hooks -Event 'SessionStart' | Where-Object { $_ -match 'session-start\.ps1' }) | Should -BeNullOrEmpty
+        @(Get-HookCommand -Hooks $without.Hooks -EventName 'SessionStart' | Where-Object { $_ -match 'session-start\.ps1' }) | Should -BeNullOrEmpty
         $without.Output | Should -Match 'pwsh not found'
 
         $with = Invoke-CodexModule -TmpHome $script:CodexHome -WithPwsh
-        Get-HookCommand -Hooks $with.Hooks -Event 'SessionStart' |
+        Get-HookCommand -Hooks $with.Hooks -EventName 'SessionStart' |
             Should -Contain "pwsh -NoProfile -File `"$script:CodexHome/.codex/skills/project-brain/scripts/session-start.ps1`""
     }
 
