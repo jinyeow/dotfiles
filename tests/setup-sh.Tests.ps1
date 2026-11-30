@@ -540,7 +540,9 @@ Describe 'setup.sh -m ai-agents (composite)' -Skip:$IsWindows {
         try
         {
             $env:HOME = $tmpHome
-            $out = & $script:Bash -c 'PATH="$1" bash "$2" -m ai-agents,git' _ $shimPath $script:SetupSh 2>&1 | Out-String
+            # Merge stderr into stdout inside bash: fail() writes to stderr, and PowerShell reads
+            # the two streams on separate pipes, so a PowerShell-side 2>&1 can reorder them.
+            $out = & $script:Bash -c 'PATH="$1" bash "$2" -m ai-agents,git 2>&1' _ $shimPath $script:SetupSh | Out-String
             # (a) the composite does not abort: every module's output is present, and the whole
             # invocation still exits 0.
             $out | Should -Match '=== Claude Code ==='
@@ -1475,5 +1477,131 @@ Describe 'setup.sh AGENTS.d projection (issue #240)' -Skip:$IsWindows {
             $env:HOME = $origHome
             Remove-Item -Path $tmpHome -Recurse -Force -ErrorAction SilentlyContinue
         }
+    }
+}
+
+Describe 'setup.sh Codex guardrail hooks (issue #240)' -Skip:$IsWindows {
+    BeforeAll {
+        # Runs `setup.sh -m codex` with a fake codex (and optionally a fake pwsh) on PATH and a
+        # temporary HOME. Returns the output, the home and the parsed ~/.codex/hooks.json.
+        function script:Invoke-CodexModule ([string]$TmpHome, [switch]$WithPwsh)
+        {
+            $shim = Join-Path $TmpHome 'bin'
+            New-Item -ItemType Directory -Path $shim -Force | Out-Null
+            # Every system command except codex and pwsh, so the fakes below decide whether they
+            # exist: GitHub's Ubuntu runners ship a real pwsh in /usr/bin. Linked with bash, since
+            # names such as '[' are wildcards to PowerShell's path cmdlets; -L also skips a name
+            # already linked from another directory, even when its target is missing.
+            & $script:Bash -c 'for d in /usr/local/bin /usr/bin /bin; do for f in "$d"/*; do n="${f##*/}"; case "$n" in codex|pwsh) continue ;; esac; [ -e "$1/$n" ] || [ -L "$1/$n" ] || ln -s "$f" "$1/$n"; done; done' _ $shim
+            foreach ($tool in @('codex') + @(if ($WithPwsh) { 'pwsh' }))
+            {
+                Set-Content -LiteralPath (Join-Path $shim $tool) -Value "#!/usr/bin/env bash`nexit 0`n"
+                & $script:Bash -c 'chmod +x "$1"' _ (Join-Path $shim $tool)
+            }
+            $origHome = $env:HOME
+            try
+            {
+                $env:HOME = $TmpHome
+                $out = & $script:Bash -c 'PATH="$1" bash "$2" -m codex' _ $shim $script:SetupSh 2>&1 | Out-String
+            }
+            finally
+            {
+                $env:HOME = $origHome
+            }
+            $hooksPath = Join-Path $TmpHome '.codex/hooks.json'
+            $hooks = if (Test-Path -LiteralPath $hooksPath) { Get-Content -LiteralPath $hooksPath -Raw | ConvertFrom-Json } else { $null }
+            return [PSCustomObject]@{ Output = $out; Hooks = $hooks }
+        }
+
+        function script:Get-HookCommand ($Hooks, [string]$EventName)
+        {
+            return @($Hooks.hooks.$EventName | ForEach-Object { $_.hooks } | ForEach-Object command)
+        }
+    }
+
+    AfterEach {
+        if ($script:CodexHome) { Remove-Item -Path $script:CodexHome -Recurse -Force -ErrorAction SilentlyContinue }
+    }
+
+    It 'copies both guardrail scripts with their data files' {
+        $script:CodexHome = Join-Path ([IO.Path]::GetTempPath()) ('setup-sh-codex-hooks-' + [guid]::NewGuid())
+        $null = Invoke-CodexModule -TmpHome $script:CodexHome
+        foreach ($pair in @(
+                @('block-dangerous-git.sh', 'codex/block-dangerous-git.sh'),
+                @('destructive-git-rules.json', 'ai-agents/_shared/destructive-git-rules.json'),
+                @('ai-reference-guard.sh', 'codex/ai-reference-guard.sh'),
+                @('banned-ai-terms.txt', 'ai-agents/_shared/banned-ai-terms.txt')))
+        {
+            $copy = Join-Path $script:CodexHome ".codex/$($pair[0])"
+            (Get-FileHash -LiteralPath $copy).Hash | Should -Be (Get-FileHash -LiteralPath (Join-Path $script:Repo $pair[1])).Hash -Because "$($pair[0]) should be copied"
+        }
+    }
+
+    It 'merges both PreToolUse hooks with absolute script paths' {
+        $script:CodexHome = Join-Path ([IO.Path]::GetTempPath()) ('setup-sh-codex-hooks-' + [guid]::NewGuid())
+        $r = Invoke-CodexModule -TmpHome $script:CodexHome
+        $commands = Get-HookCommand -Hooks $r.Hooks -EventName 'PreToolUse'
+        $commands | Should -Contain "bash `"$script:CodexHome/.codex/block-dangerous-git.sh`""
+        $commands | Should -Contain "bash `"$script:CodexHome/.codex/ai-reference-guard.sh`""
+        @($r.Hooks.hooks.PreToolUse | ForEach-Object matcher) | Should -Be @('Bash', 'Bash')
+    }
+
+    It 'keeps foreign hooks, replaces stale copies of its own, and does not duplicate on a rerun' {
+        $script:CodexHome = Join-Path ([IO.Path]::GetTempPath()) ('setup-sh-codex-hooks-' + [guid]::NewGuid())
+        $codexDir = Join-Path $script:CodexHome '.codex'
+        New-Item -ItemType Directory -Path $codexDir -Force | Out-Null
+        @'
+{
+  "model": "keep-me",
+  "hooks": {
+    "SessionStart": [ { "hooks": [ { "type": "command", "command": "herdr session-start" } ] } ],
+    "PreToolUse": [
+      { "matcher": "Bash", "hooks": [
+        { "type": "command", "command": "my-own-guard" },
+        { "type": "command", "command": "bash ~/.codex/block-dangerous-git.sh" } ] }
+    ],
+    "Stop": [ { "hooks": [ { "type": "command", "command": "notify-done" } ] } ]
+  }
+}
+'@ | Set-Content -LiteralPath (Join-Path $codexDir 'hooks.json')
+
+        $null = Invoke-CodexModule -TmpHome $script:CodexHome
+        $r = Invoke-CodexModule -TmpHome $script:CodexHome
+        $pre = Get-HookCommand -Hooks $r.Hooks -EventName 'PreToolUse'
+        $pre | Should -Contain 'my-own-guard'
+        @($pre | Where-Object { $_ -match 'block-dangerous-git\.sh' }) | Should -Be @("bash `"$script:CodexHome/.codex/block-dangerous-git.sh`"")
+        @($pre | Where-Object { $_ -match 'ai-reference-guard\.sh' }).Count | Should -Be 1
+        Get-HookCommand -Hooks $r.Hooks -EventName 'SessionStart' | Should -Contain 'herdr session-start'
+        Get-HookCommand -Hooks $r.Hooks -EventName 'Stop' | Should -Be @('notify-done')
+        $r.Hooks.model | Should -Be 'keep-me'
+        $r.Output | Should -Match 'hooks\.json is up to date'
+    }
+
+    It 'adds the project-brain SessionStart hook only when pwsh is installed' {
+        $script:CodexHome = Join-Path ([IO.Path]::GetTempPath()) ('setup-sh-codex-hooks-' + [guid]::NewGuid())
+        $without = Invoke-CodexModule -TmpHome $script:CodexHome
+        @(Get-HookCommand -Hooks $without.Hooks -EventName 'SessionStart' | Where-Object { $_ -match 'session-start\.ps1' }) | Should -BeNullOrEmpty
+        $without.Output | Should -Match 'pwsh not found'
+
+        $with = Invoke-CodexModule -TmpHome $script:CodexHome -WithPwsh
+        Get-HookCommand -Hooks $with.Hooks -EventName 'SessionStart' |
+            Should -Contain "pwsh -NoProfile -File `"$script:CodexHome/.codex/skills/project-brain/scripts/session-start.ps1`""
+    }
+
+    It 'previews the merge without writing hooks.json in a dry run' {
+        $script:CodexHome = Join-Path ([IO.Path]::GetTempPath()) ('setup-sh-codex-hooks-' + [guid]::NewGuid())
+        $origHome = $env:HOME
+        try
+        {
+            New-Item -ItemType Directory -Path $script:CodexHome -Force | Out-Null
+            $env:HOME = $script:CodexHome
+            $out = & $script:Bash $script:SetupSh -m codex --dry-run 2>&1 | Out-String
+        }
+        finally
+        {
+            $env:HOME = $origHome
+        }
+        $out | Should -Match '\[DRY RUN\] would merge the Codex hooks into .*\.codex/hooks\.json'
+        Test-Path (Join-Path $script:CodexHome '.codex/hooks.json') | Should -BeFalse
     }
 }
