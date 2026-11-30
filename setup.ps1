@@ -9,7 +9,7 @@
     before being replaced.
 
 .PARAMETER Module
-    One or more modules to install: neovim, vim, powershell, git, bash, tig, tmux, zellij, psmux, herdr, yazi, curl, claude, codex, pi, ai-agents, serena, context7, fastmail, langservers, biceptools, azuremcp, lazygit, windowsterminal, bat, vscode, winget, all.
+    One or more modules to install: neovim, vim, powershell, git, bash, tig, tmux, zellij, psmux, herdr, yazi, curl, claude, codex, pi, ai-agents, serena, context7, fastmail, langservers, biceptools, bicep, azuremcp, lazygit, windowsterminal, bat, vscode, winget, all.
     'ai-agents' is a composite that runs claude, codex, and pi in sequence; 'all' uses it
     instead of listing the three individually. claude, codex, and pi remain independently
     invocable on their own.
@@ -86,13 +86,13 @@ if ($Module -contains 'all')
     # 'biceptools' carries the same two-run caveat as 'langservers', against the .NET SDK instead
     # of Volta (both are part of the curated winget set): it must come after 'winget' and before
     # 'herdr' (below), which must stay last. 'azuremcp' installs a .NET global tool too, so the
-    # same placement applies to it.
+    # same placement applies to it, and 'bicep' checks for Microsoft.Bicep from the same winget set.
     #
     # 'ai-agents' replaces individually listing 'claude', 'codex', 'pi': it is the composite
     # module that runs all three in sequence (see Install-AiAgents). Listing both here would run
     # each runtime twice, since $Module is only deduplicated by name, not by the runtimes a
     # composite entry fans out to.
-    $Module = @('neovim', 'vim', 'powershell', 'git', 'bash', 'tig', 'tmux', 'zellij', 'psmux', 'yazi', 'curl', 'ai-agents', 'serena', 'context7', 'fastmail', 'lazygit', 'windowsterminal', 'bat', 'vscode', 'winget', 'langservers', 'biceptools', 'azuremcp', 'herdr')
+    $Module = @('neovim', 'vim', 'powershell', 'git', 'bash', 'tig', 'tmux', 'zellij', 'psmux', 'yazi', 'curl', 'ai-agents', 'serena', 'context7', 'fastmail', 'lazygit', 'windowsterminal', 'bat', 'vscode', 'winget', 'langservers', 'biceptools', 'bicep', 'azuremcp', 'herdr')
 }
 # @() wrapper: `Select-Object -Unique` over an empty array yields $null (and a
 # single value yields a scalar), so without it the `$Module.Count` guard below
@@ -2191,6 +2191,38 @@ function Install-BicepTools
     }
 }
 
+function Install-Bicep
+{
+    Write-Host ''
+    Write-Info '=== Bicep CLI ==='
+
+    # The standalone Bicep CLI (issue #168). On Windows it comes from the curated winget list
+    # (Microsoft.Bicep in winget/packages.json, installed by winget/packages.ps1), which stays the
+    # single install list, so this module only checks that it is on PATH. setup.sh downloads a
+    # pinned copy on Linux. This is the compiler; biceptools installs the language server.
+    if ($Backup)
+    {
+        Write-Info 'Backup mode — skipping Bicep CLI check.'
+        return
+    }
+
+    if ($DryRun)
+    {
+        Write-Info '[DRY RUN] would check that bicep (Microsoft.Bicep from winget/packages.json) is on PATH'
+        return
+    }
+
+    $bicep = Get-Command -Name bicep -CommandType Application -ErrorAction Ignore | Select-Object -First 1
+    if (-not $bicep)
+    {
+        Write-Warn "bicep not found — install Microsoft.Bicep with $(Join-Path $Dotfiles 'winget\packages.ps1'), then re-run this module."
+        return
+    }
+
+    $reported = (& $bicep.Source --version 2>&1 | Out-String).Trim()
+    Write-Ok "Bicep CLI: $reported ($($bicep.Source))"
+}
+
 function Install-AzureMcp
 {
     Write-Host ''
@@ -2385,6 +2417,7 @@ foreach ($m in $Module)
         'fastmail' { Install-Fastmail }
         'langservers' { Install-Langservers }
         'biceptools' { Install-BicepTools }
+        'bicep' { Install-Bicep }
         'azuremcp' { Install-AzureMcp }
         'lazygit' { Install-Lazygit }
         'windowsterminal' { Install-WindowsTerminal }

@@ -1216,3 +1216,104 @@ Describe 'setup.sh make_symlink backup behavior' -Skip:$IsWindows {
         }
     }
 }
+
+Describe 'setup.sh bicep module' -Skip:$IsWindows {
+    BeforeAll {
+        # A fake curl that records its arguments and writes a fake bicep to the -o path. The
+        # fake bicep prints "Bicep CLI version $FAKE_BICEP_VERSION (test)", like the real one.
+        function script:New-BicepTestEnv
+        {
+            $root = Join-Path ([IO.Path]::GetTempPath()) ('setup-sh-bicep-' + [guid]::NewGuid())
+            $shims = Join-Path $root 'shims'
+            New-Item -ItemType Directory -Path (Join-Path $root 'home'), $shims -Force | Out-Null
+            $curl = Join-Path $shims 'curl'
+            Set-Content -Path $curl -Value @'
+#!/bin/bash
+echo "$@" >> "$CURL_LOG"
+out=""
+while [ $# -gt 0 ]; do case "$1" in -o) out="$2"; shift 2 ;; *) shift ;; esac; done
+printf '#!/bin/sh\necho "Bicep CLI version %s (test)"\n' "$FAKE_BICEP_VERSION" > "$out"
+'@
+            & chmod +x $curl
+            return [PSCustomObject]@{ Root = $root; Home = (Join-Path $root 'home'); Shims = $shims; CurlLog = (Join-Path $root 'curl.log') }
+        }
+
+        function script:Invoke-BicepModule ($TestEnv, [string]$FakeVersion, [switch]$DryRun, [switch]$WithLocalBin)
+        {
+            $saved = @{ HOME = $env:HOME; PATH = $env:PATH; CURL_LOG = $env:CURL_LOG; FAKE_BICEP_VERSION = $env:FAKE_BICEP_VERSION }
+            try
+            {
+                $env:HOME = $TestEnv.Home
+                $env:CURL_LOG = $TestEnv.CurlLog
+                $env:FAKE_BICEP_VERSION = $FakeVersion
+                $pathParts = @($TestEnv.Shims)
+                if ($WithLocalBin) { $pathParts += (Join-Path $TestEnv.Home '.local/bin') }
+                $env:PATH = (@($pathParts) + $saved.PATH) -join ':'
+                $moduleArgs = @('-m', 'bicep')
+                if ($DryRun) { $moduleArgs += '--dry-run' }
+                return (& $script:Bash $script:SetupSh @moduleArgs 2>&1 | Out-String)
+            }
+            finally
+            {
+                foreach ($name in $saved.Keys) { Set-Item -Path "env:$name" -Value $saved[$name] }
+            }
+        }
+
+        $script:PinnedBicep = [regex]::Match((Get-Content $script:SetupSh -Raw), "local version='([0-9.]+)'  # bicep pin").Groups[1].Value
+    }
+
+    AfterEach {
+        if ($script:BicepEnv) { Remove-Item -Path $script:BicepEnv.Root -Recurse -Force -ErrorAction SilentlyContinue }
+    }
+
+    It 'pins a version' {
+        $script:PinnedBicep | Should -Match '^\d+\.\d+\.\d+$'
+    }
+
+    It 'previews the pinned download into ~/.local/bin and changes nothing in a dry run' {
+        $script:BicepEnv = New-BicepTestEnv
+        $out = Invoke-BicepModule -TestEnv $script:BicepEnv -FakeVersion $script:PinnedBicep -DryRun
+        $out | Should -Match "\[DRY RUN\] would download https://github\.com/Azure/bicep/releases/download/v$([regex]::Escape($script:PinnedBicep))/bicep-linux-(x64|arm64)"
+        Test-Path (Join-Path $script:BicepEnv.Home '.local/bin/bicep') | Should -BeFalse
+        Test-Path $script:BicepEnv.CurlLog | Should -BeFalse
+    }
+
+    It 'downloads the pinned binary, makes it executable and reports the version' {
+        $script:BicepEnv = New-BicepTestEnv
+        $out = Invoke-BicepModule -TestEnv $script:BicepEnv -FakeVersion $script:PinnedBicep -WithLocalBin
+        $out | Should -Match "Bicep CLI: installed $([regex]::Escape($script:PinnedBicep))"
+        $bin = Join-Path $script:BicepEnv.Home '.local/bin/bicep'
+        (& $bin --version) | Should -Match "version $([regex]::Escape($script:PinnedBicep)) "
+        (Get-Content $script:BicepEnv.CurlLog) | Should -Match "releases/download/v$([regex]::Escape($script:PinnedBicep))/"
+        $out | Should -Not -Match 'not on PATH'
+    }
+
+    It 'skips the download when the pinned version is already installed' {
+        $script:BicepEnv = New-BicepTestEnv
+        $null = Invoke-BicepModule -TestEnv $script:BicepEnv -FakeVersion $script:PinnedBicep -WithLocalBin
+        Remove-Item $script:BicepEnv.CurlLog
+        $out = Invoke-BicepModule -TestEnv $script:BicepEnv -FakeVersion $script:PinnedBicep -WithLocalBin
+        $out | Should -Match '\(already installed\)'
+        Test-Path $script:BicepEnv.CurlLog | Should -BeFalse
+    }
+
+    It 'keeps the existing binary and reports an error when the download is not the pinned version' {
+        $script:BicepEnv = New-BicepTestEnv
+        $out = Invoke-BicepModule -TestEnv $script:BicepEnv -FakeVersion '0.0.1' -WithLocalBin
+        $LASTEXITCODE | Should -Be 0 -Because 'one failed module must not abort -m all'
+        $out | Should -Match 'Bicep CLI: the download reports'
+        Test-Path (Join-Path $script:BicepEnv.Home '.local/bin/bicep') | Should -BeFalse
+    }
+
+    It 'warns when ~/.local/bin is not on PATH' {
+        $script:BicepEnv = New-BicepTestEnv
+        $out = Invoke-BicepModule -TestEnv $script:BicepEnv -FakeVersion $script:PinnedBicep
+        $out | Should -Match '\.local/bin is not on PATH'
+    }
+
+    It 'is listed in the header, the usage text and -m all' {
+        (Get-Content $script:SetupSh -TotalCount 8)[-1] | Should -Match '\bbicep\b'
+        (& $script:Bash $script:SetupSh --help 2>&1 | Out-String) | Should -Match '\bbicep\b'
+        (Get-Content $script:SetupSh -Raw) | Should -Match 'MODULES=\([^)]*\bbicep\b[^)]*\)'
+    }
+}

@@ -5,7 +5,7 @@
 #   ./setup.sh -m neovim,vim
 #   ./setup.sh -m all --dry-run
 #
-# Modules: neovim, vim, powershell, git, bash, tig, tmux, zellij, herdr, curl, claude, codex, pi, ai-agents, langservers, lazygit, windowsterminal, all
+# Modules: neovim, vim, powershell, git, bash, tig, tmux, zellij, herdr, curl, claude, codex, pi, ai-agents, langservers, bicep, lazygit, windowsterminal, all
 #   'ai-agents' is a composite that runs claude, codex, and pi in sequence; 'all' uses it instead
 #   of listing the three individually. claude, codex, and pi remain independently invocable.
 
@@ -22,7 +22,7 @@ MAX_BACKUP_AGE_DAYS=0
 
 usage() {
     echo "Usage: $0 -m <module[,module,...]> [--dry-run] [--clean-backups [--keep-backups N] [--max-backup-age-days N]]"
-    echo "  Modules: neovim, vim, powershell, git, bash, tig, tmux, zellij, herdr, curl, claude, codex, pi, ai-agents, langservers, lazygit, windowsterminal, all"
+    echo "  Modules: neovim, vim, powershell, git, bash, tig, tmux, zellij, herdr, curl, claude, codex, pi, ai-agents, langservers, bicep, lazygit, windowsterminal, all"
     echo "  --clean-backups          remove old .bak.TIMESTAMP files from previous runs"
     echo "  --keep-backups N         keep N most recent backups per file (default: 5, 0 = no limit)"
     echo "  --max-backup-age-days N  delete backups older than N days (default: 0 = disabled)"
@@ -70,7 +70,7 @@ for m in "${MODULES[@]}"; do
         # module that runs all three in sequence (see install_ai_agents). Listing them here too
         # would run each runtime twice, since MODULES is not deduplicated by the runtimes a
         # composite entry fans out to.
-        MODULES=(neovim vim powershell git bash tig tmux zellij curl ai-agents langservers lazygit windowsterminal herdr)
+        MODULES=(neovim vim powershell git bash tig tmux zellij curl ai-agents langservers bicep lazygit windowsterminal herdr)
         break
     fi
 done
@@ -434,6 +434,64 @@ install_langservers() {
             fail "volta install $package failed (exit $status)."
         fi
     done
+}
+
+install_bicep() {
+    echo ''
+    info '=== Bicep CLI ==='
+
+    # The standalone Bicep CLI (issue #168), pinned and downloaded from the Azure/bicep GitHub
+    # release into ~/.local/bin, so no sudo is needed. On Windows it comes from the winget list
+    # instead (Microsoft.Bicep in winget/packages.json). This is the compiler; the language
+    # server is setup.ps1's biceptools module. To move the pin, change the version below.
+    local version='0.49.2'  # bicep pin
+    local arch
+    case "$(uname -m)" in
+        x86_64|amd64) arch=x64 ;;
+        aarch64|arm64) arch=arm64 ;;
+        *)
+            warn "Bicep CLI: no Linux release for $(uname -m) — skipping."
+            return 0
+            ;;
+    esac
+    local url="https://github.com/Azure/bicep/releases/download/v${version}/bicep-linux-${arch}"
+    local bin_dir="$HOME/.local/bin"
+    local dest="$bin_dir/bicep"
+
+    if [[ $DRY_RUN -eq 1 ]]; then
+        info "[DRY RUN] would download $url -> $dest"
+        return 0
+    fi
+
+    # Idempotency: compare the installed binary's own version with the pin, not just its presence.
+    if [[ -x "$dest" ]] && "$dest" --version 2>/dev/null | grep -q "version ${version} "; then
+        ok "Bicep CLI: $version (already installed)"
+    else
+        # Download to a temp file next to the target and replace the target only once the new
+        # binary runs and reports the pinned version, so a failed download keeps the old one.
+        mkdir -p "$bin_dir"
+        local tmp reported
+        tmp="$(mktemp "$dest.XXXXXX")"
+        if ! curl -fsSL -o "$tmp" "$url"; then
+            rm -f "$tmp"
+            fail "Bicep CLI: download failed: $url"
+            return 0
+        fi
+        chmod +x "$tmp"
+        reported="$("$tmp" --version 2>&1 || true)"
+        if ! grep -q "version ${version} " <<< "$reported"; then
+            rm -f "$tmp"
+            fail "Bicep CLI: the download reports '$reported', expected version $version — nothing changed."
+            return 0
+        fi
+        mv -f "$tmp" "$dest"
+        ok "Bicep CLI: installed $version -> $dest"
+    fi
+
+    case ":$PATH:" in
+        *":$bin_dir:"*) ;;
+        *) warn "$bin_dir is not on PATH — add it so 'bicep' resolves in new shells." ;;
+    esac
 }
 
 install_lazygit() {
@@ -973,6 +1031,7 @@ for module in "${MODULES[@]}"; do
         pi)         install_pi         ;;
         ai-agents)  install_ai_agents  ;;
         langservers) install_langservers ;;
+        bicep)      install_bicep      ;;
         lazygit)         install_lazygit    ;;
         windowsterminal) warn 'Windows Terminal is Windows-only — skipping.' ;;
         *)               warn "Unknown module '$module' — skipping." ;;

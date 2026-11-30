@@ -1516,6 +1516,63 @@ exit /b $ToolExitCode
     }
 }
 
+Describe 'setup.ps1 bicep module (issue #168)' {
+    BeforeAll {
+        $script:PwshExe = Join-Path $PSHOME ($IsWindows ? 'pwsh.exe' : 'pwsh')
+
+        # Runs the module with PATH replaced by one directory, optionally holding a fake bicep that
+        # prints "Bicep CLI version <version> (test)".
+        function script:Invoke-BicepModule ([string]$FakeVersion, [switch]$DryRun)
+        {
+            $dir = Join-Path ([IO.Path]::GetTempPath()) ('setup-bicep-' + [guid]::NewGuid())
+            New-Item -ItemType Directory -Path $dir -Force | Out-Null
+            if ($FakeVersion)
+            {
+                if ($IsWindows)
+                {
+                    Set-Content -Path (Join-Path $dir 'bicep.cmd') -Encoding ASCII -Value "@echo off`r`necho Bicep CLI version $FakeVersion (test)"
+                }
+                else
+                {
+                    $fake = Join-Path $dir 'bicep'
+                    Set-Content -Path $fake -Value "#!/bin/sh`necho 'Bicep CLI version $FakeVersion (test)'"
+                    & chmod +x $fake
+                }
+            }
+            $origPath = $env:PATH
+            try
+            {
+                $env:PATH = $dir
+                $moduleArgs = @('-NoProfile', '-File', $script:SetupScript, '-Module', 'bicep')
+                if ($DryRun) { $moduleArgs += '-DryRun' }
+                return (& $script:PwshExe @moduleArgs 2>&1 | Out-String)
+            }
+            finally
+            {
+                $env:PATH = $origPath
+                Remove-Item -Path $dir -Recurse -Force -ErrorAction SilentlyContinue
+            }
+        }
+    }
+
+    It 'only checks for the winget copy in a dry run' {
+        $out = Invoke-BicepModule -DryRun
+        $out | Should -Not -Match "Unknown module 'bicep'"
+        $out | Should -Match '\[DRY RUN\] would check that bicep .*winget/packages\.json'
+    }
+
+    It 'warns and points at the winget list when bicep is not on PATH' {
+        $out = Invoke-BicepModule
+        $LASTEXITCODE | Should -Be 0
+        $out | Should -Match 'bicep not found .*winget[\\/]packages\.ps1'
+    }
+
+    It 'reports the version of the bicep it finds' {
+        $out = Invoke-BicepModule -FakeVersion '9.8.7'
+        $out | Should -Match 'Bicep CLI: Bicep CLI version 9\.8\.7'
+    }
+}
+
 Describe 'setup.ps1 Codex skill migration' {
     It 'previews removal of obsolete managed Codex skill junctions but preserves unmanaged entries' -Skip:(-not $IsWindows) {
         # ai-agents\codex\skills is Codex's own former native-skills root (issue #71) — the root
@@ -1992,6 +2049,16 @@ Describe 'setup.ps1 -Module all' {
         $winget     | Should -BeGreaterThan -1
         $biceptools | Should -BeGreaterThan $winget
         $herdr      | Should -BeGreaterThan $biceptools
+    }
+
+    It 'runs bicep after winget (whose curated set carries Microsoft.Bicep) and before herdr' -Skip:(-not $IsWindows) {
+        $output = & pwsh -NoProfile -File $script:SetupScript -Module all -DryRun 2>&1 | Out-String
+        $winget = $output.IndexOf('=== winget packages')
+        $bicep = $output.IndexOf('=== Bicep CLI')
+        $herdr = $output.IndexOf('=== Herdr')
+        $winget | Should -BeGreaterThan -1
+        $bicep  | Should -BeGreaterThan $winget
+        $herdr  | Should -BeGreaterThan $bicep
     }
 
     It 'runs azuremcp after winget (whose curated set carries the .NET SDK) and before herdr' -Skip:(-not $IsWindows) {
