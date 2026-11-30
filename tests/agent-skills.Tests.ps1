@@ -464,3 +464,46 @@ Describe 'pr-review skill' {
         Test-Path (Join-Path $PSScriptRoot 'pr-review-scripts.Tests.ps1') | Should -BeTrue
     }
 }
+
+Describe 'session-start banner (claude/settings.json)' {
+    # -Skip is evaluated at discovery, before BeforeAll runs, so resolve bash here as well.
+    . (Join-Path $PSScriptRoot 'Resolve-TestBash.ps1')
+    $script:BannerHasBash = [bool](Resolve-TestBash)
+
+    BeforeAll {
+        . (Join-Path $PSScriptRoot 'Resolve-TestBash.ps1')
+        $script:BannerBash = Resolve-TestBash
+        $repo = Split-Path $PSScriptRoot -Parent
+        $script:BannerRepo = $repo
+        $settings = Get-Content (Join-Path $repo 'claude/settings.json') -Raw | ConvertFrom-Json
+        $script:BannerGroups = @($settings.hooks.SessionStart | Where-Object { $_.matcher -eq 'startup' })
+    }
+
+    It 'has one startup-only SessionStart entry' {
+        $script:BannerGroups.Count | Should -Be 1
+    }
+
+    It 'prints only a systemMessage, so the banner reaches the user and not the model context' -Skip:(-not $script:BannerHasBash) {
+        $command = $script:BannerGroups[0].hooks[0].command
+        $out = & $script:BannerBash -c $command | Out-String
+        $json = $out | ConvertFrom-Json
+        @($json.PSObject.Properties.Name) | Should -Be @('systemMessage')
+        $json.systemMessage | Should -Match '/i-have-adhd'
+    }
+
+    It 'lists the skill chain from ai-agents/AGENTS.md, in order, using skills that exist' {
+        $command = $script:BannerGroups[0].hooks[0].command
+        $bannerSkills = [regex]::Matches($command, '/([a-z][a-z-]+)') | ForEach-Object { $_.Groups[1].Value } |
+            Where-Object { $_ -ne 'i-have-adhd' }
+        foreach ($name in $bannerSkills + 'i-have-adhd')
+        {
+            (Test-Path (Join-Path $script:BannerRepo "ai-agents/skills/$name/SKILL.md")) -or
+            (Test-Path (Join-Path $script:BannerRepo "claude/skills/$name/SKILL.md")) | Should -BeTrue -Because "/$name must be a real skill"
+        }
+        $agents = Get-Content (Join-Path $script:BannerRepo 'ai-agents/AGENTS.md') -Raw
+        $chain = [regex]::Match($agents, 'actual working chain \((.*?)\)\. Before proposing').Groups[1].Value
+        $chain | Should -Not -BeNullOrEmpty
+        $chainSkills = [regex]::Matches($chain, '(?:^|→ \[?)([a-z][a-z-]+)') | ForEach-Object { $_.Groups[1].Value } | Select-Object -Unique
+        $bannerSkills | Should -Be $chainSkills
+    }
+}
