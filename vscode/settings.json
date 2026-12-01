@@ -121,7 +121,6 @@
         "editor.autoIndent": "full",
         "editor.defaultFormatter": "ms-azure-devops.azure-pipelines"
     },
-    "vscode-neovim.neovimExecutablePaths.win32": "C:\\Program Files\\Neovim\\bin\\nvim.exe",
     "extensions.experimental.affinity": {
         "asvetliakov.vscode-neovim": 1
     },
