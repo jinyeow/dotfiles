@@ -891,7 +891,6 @@ function Install-VSCode
     Write-Info 'Settings are managed by VSCode Settings Sync — no files to copy.'
     Write-Info "Reference snapshot: $(Join-Path $Dotfiles 'vscode\settings.json')"
     Write-Info 'Machine-specific settings (not synced) must be configured locally:'
-    Write-Info '  vscode-neovim.neovimExecutablePaths.win32'
     Write-Info '  dotnetAcquisitionExtension.existingDotnetPath'
     Write-Info '  dev.containers.dockerPath'
     Write-Info '  mssql.connections / mssql.connectionGroups'
