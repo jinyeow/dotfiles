@@ -543,8 +543,8 @@ function Install-PowerShell
     }
 
     # Stub into the PS7 + VSCode profile locations — BOTH under Documents\PowerShell\.
-    # VSCode's PowerShell extension is configured for pwsh 7 (powershell.powerShellDefaultVersion
-    # = "pwsh"), so its profile is Microsoft.VSCode_profile.ps1 there, not under WindowsPowerShell.
+    # VSCode's PowerShell extension finds and starts the installed pwsh 7 on its own, so its
+    # profile is Microsoft.VSCode_profile.ps1 there, not under WindowsPowerShell.
     # The shared profile is pwsh-7-only (#Requires -Version 7), so Windows PowerShell 5.1 is
     # intentionally NOT targeted — see the orphaned-stub warning below and powershell/README.md.
     # Resolves the repo path via $env:DOTFILES at load time — no hardcoded path.
@@ -892,7 +892,6 @@ function Install-VSCode
     Write-Info "Reference snapshot: $(Join-Path $Dotfiles 'vscode\settings.json')"
     Write-Info 'Machine-specific settings (not synced) must be configured locally:'
     Write-Info '  vscode-neovim.neovimExecutablePaths.win32'
-    Write-Info '  powershell.powerShellAdditionalExePaths'
     Write-Info '  dotnetAcquisitionExtension.existingDotnetPath'
     Write-Info '  dev.containers.dockerPath'
     Write-Info '  mssql.connections / mssql.connectionGroups'

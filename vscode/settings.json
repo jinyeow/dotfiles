@@ -18,14 +18,10 @@
     "workbench.preferredDarkColorTheme": "Catppuccin Macchiato",
     "workbench.preferredLightColorTheme": "Catppuccin Latte",
     "window.commandCenter": true,
-    "powershell.powerShellDefaultVersion": "pwsh",
     "editor.formatOnPaste": false,
     "editor.formatOnSave": false,
     "powershell.codeFormatting.pipelineIndentationStyle": "IncreaseIndentationForFirstPipeline",
     "powershell.codeFormatting.whitespaceBetweenParameters": true,
-    "powershell.powerShellAdditionalExePaths": {
-        "pwsh": "C:\\Program Files\\PowerShell\\7\\pwsh.exe"
-    },
     "powershell.codeFormatting.preset": "Allman",
     "vim.hlsearch": true,
     "vim.useSystemClipboard": true,
@@ -105,6 +101,10 @@
         {
             "extensionId": "ms-dotnettools.csharp",
             "path": "C:\\Program Files\\dotnet\\dotnet.exe"
+        },
+        {
+            "extensionId": "ps-rule.vscode-ps-rule",
+            "path": "C:\\Program Files\\dotnet\\dotnet.exe"
         }
     ],
     "terminal.integrated.copyOnSelection": true,
@@ -139,7 +139,7 @@
     "workbench.colorCustomizations": {
         "tree.indentGuidesStroke": "#ef1505"
     },
-    "workbench.iconTheme": "catppuccin-macchiato",
+    "workbench.iconTheme": "catppuccin-latte",
     "[github-actions-workflow]": {
         "editor.tabSize": 2,
         "editor.defaultFormatter": "redhat.vscode-yaml"
@@ -159,7 +159,7 @@
     "powershell.buttons.showPanelMovementButtons": true,
     "powershell.codeFormatting.avoidSemicolonsAsLineTerminators": true,
     "powershell.integratedConsole.startInBackground": true,
-    "extensions.autoUpdate": "onlyEnabledExtensions",
+    "extensions.autoUpdate": "on",
     "vim.camelCaseMotion.enable": true,
     "vim.gdefault": true,
     "chat.commandCenter.enabled": false,
@@ -227,10 +227,32 @@
     "errorLens.messageMaxChars": 120,
     "errorLens.problemRangeDecorationEnabled": true,
     "errorLens.statusBarColorsEnabled": true,
+    "@azure.argTenant": "",
     "gitTreeCompare.showCheckboxes": true,
     "gitTreeCompare.resetCheckboxOnFileChange": true,
-    "gitlens.ai.model": "vscode",
-    "gitlens.ai.vscode.model": "copilot:gpt-4.1",
     "gitlens.hovers.currentLine.over": "line",
-    "gitlens.launchpad.indicator.enabled": false
+    "gitlens.launchpad.indicator.enabled": false,
+    "azureTerraform.survey": {
+        "surveyPromptDate": "2026-06-08T13:43:45.993Z",
+        "surveyPromptIgnoredCount": 0
+    },
+    "yaml.disableSchemaDetection": [
+        "**/.github/workflows/*.yml",
+        "**/.github/workflows/*.yaml",
+        "**/.gitea/workflows/*.yml",
+        "**/.gitea/workflows/*.yaml",
+        "**/.forgejo/workflows/*.yml",
+        "**/.forgejo/workflows/*.yaml",
+        "azure-pipelines.yml",
+        "azure-pipelines.yaml"
+    ],
+    "claudeCode.preferredLocation": "panel",
+    "claudeCode.hideOnboarding": true,
+    "window.density.layout": "compact",
+    "mssql.connectionGroups": [
+        {
+            "name": "ROOT",
+            "id": "ROOT"
+        }
+    ]
 }
