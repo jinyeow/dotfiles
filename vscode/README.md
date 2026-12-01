@@ -13,7 +13,7 @@ Some settings are excluded from Settings Sync via `settingsSync.ignoredSettings`
 | Setting | Why machine-specific |
 |---|---|
 | `vscode-neovim.neovimExecutablePaths.win32` | Neovim install path varies |
-| `powershell.powerShellAdditionalExePaths` | PS install path varies |
+| `powershell.powerShellAdditionalExePaths` | Leave unset: the PowerShell extension finds pwsh 7 on its own. Excluded so an old local value does not sync to other machines |
 | `dotnetAcquisitionExtension.existingDotnetPath` | .NET install path varies |
 | `dev.containers.dockerPath` | Docker vs Podman varies per machine |
 | `mssql.connections` | Work-specific DB connections, sensitive |
