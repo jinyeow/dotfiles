@@ -141,7 +141,6 @@
   },
   "outputStyle": "concise-plus",
   "effortLevel": "medium",
-  "advisorModel": "opus",
   "teammateMode": "in-process",
   "tui": "fullscreen",
   "theme": "auto",
