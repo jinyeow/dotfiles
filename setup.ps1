@@ -2318,13 +2318,17 @@ function Remove-OldBackups
     $docs = [Environment]::GetFolderPath('MyDocuments')
     $configBase = if ($env:XDG_CONFIG_HOME) { $env:XDG_CONFIG_HOME } else { $env:LOCALAPPDATA }
 
-    $searchDirs = @(
-        $env:USERPROFILE,
-        (Join-Path $docs 'PowerShell'),
-        (Join-Path $docs 'WindowsPowerShell'),
+    # GetFolderPath returns '' when the Documents known folder cannot be resolved (seen on CI
+    # runners with a redirected USERPROFILE), and Join-Path throws on ''.
+    $docsDirs = if ($docs) { (Join-Path $docs 'PowerShell'), (Join-Path $docs 'WindowsPowerShell') } else { @() }
+
+    $searchDirs = @($env:USERPROFILE) + $docsDirs + @(
         (Join-Path $configBase 'nvim'),
         (Join-Path $env:USERPROFILE '.claude'),
         (Join-Path $env:USERPROFILE '.codex'),
+        (Join-Path $env:USERPROFILE '.codex\AGENTS.d'),
+        (Join-Path $env:USERPROFILE '.pi\agent'),
+        (Join-Path $env:USERPROFILE '.config\herdr'),
         (Join-Path $env:LOCALAPPDATA 'Packages\Microsoft.WindowsTerminal_8wekyb3d8bbwe\LocalState')
     ) | Where-Object { Test-Path $_ -PathType Container }
 
