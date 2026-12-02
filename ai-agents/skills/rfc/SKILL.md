@@ -385,9 +385,7 @@ the only form that works.
 link after the fact — `az devops invoke --route-parameters id=<id>` is **broken** for the
 `workitems` resource: the extension resolves the resource/area pair to a single location
 and always picks the create-by-type template, which then throws `KeyError: 'type'`
-regardless of what route parameters you pass (confirmed across `--api-version`
-1.0/3.0/7.1 — genuinely only one location is registered for this resource+area in this az
-CLI version). Use `az rest` instead, which isn't affected:
+regardless of what route parameters you pass. Use `az rest` instead, which isn't affected:
 
 ```powershell
 az rest --method patch `

@@ -1,6 +1,6 @@
 ---
 name: refine-until-ready
-description: Review a change and fix what blocks it, in small in-scope fixes, until nothing blocking is left. Each cycle runs code-review, then fix-findings, re-runs prove-it's case when there is one, and stops when the change is ready or a rail trips (cap, scope, size budget, reappearance, oscillation, no progress). Use when asked to "review and fix", "fix all issues", "clean up the branch", "review until green", "refine until ready", "iterative review loop", or "keep fixing until clean".
+description: Review a change and fix what blocks it, in small in-scope fixes, until nothing blocking is left. Each cycle runs code-review, then fix-findings, re-runs prove-it's case when there is one, and stops when the change is ready or a rail trips (cap, scope, size budget, reappearance, oscillation, no progress). Use when the user wants a change reviewed and fixed, repeatedly, until nothing blocking is left.
 ---
 
 # Refine Until Ready

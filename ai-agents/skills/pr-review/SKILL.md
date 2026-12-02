@@ -8,8 +8,7 @@ metadata:
 
 # Review a pull request
 
-A local skill by this repo's owner, with no external author or upstream copy. It replaces the
-earlier Azure DevOps-only review skill.
+A local skill by this repo's owner, with no external author or upstream copy.
 
 Review a pull request that someone else wrote, on GitHub or Azure DevOps, and report what blocks
 it. The review itself is `code-review` in others' PR mode. This skill gets the PR onto disk,

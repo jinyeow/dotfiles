@@ -133,7 +133,7 @@ See `fzf/`, `ripgrep/`, `lazygit/`, `tig/`, and `nvim/` for tool-specific `READM
 
 Portable skills live in `ai-agents/skills/`; Claude-native skills live in `claude/skills/`, Codex-native variants in `codex/skills/`, and Pi-native variants in `pi/skills/`. Claude projects portable plus Claude-native skills, Codex (Windows and Linux) projects portable plus Codex-native skills, and Pi projects portable plus Pi-native skills. The portable review-support contract at `ai-agents/skills/_shared/` (`code-review`, `refine-until-ready`, `fix-findings`, `pr-review`) is projected with every runtime; `ai-agents/_shared/` holds the hooks' `banned-ai-terms.txt` wordlist and `destructive-git-rules.json`. User-scope agent definitions live under `ai-agents/agents/` and are projected to Claude Code. Installers safely migrate existing whole-directory links from the historical `ai-agents/shared/agents/` path without replacing user-owned entries.
 
-Not sure which one fits? Run `/router` — a manual index that maps these as flows and decision tables. Built-in Claude Code skills (`compact`, `deep-research`, `security-review`, `verify`) are provided by the harness and aren't listed here. The `code-review` skill below replaces the built-in `/code-review`. The `mattpocock/skills` rows are unedited copies of upstream at commit `6f7f783` (2026-11-25), including each skill's `agents/openai.yaml` Codex metadata; re-sync by copying the folders again. `code-review` is a local skill adapted from upstream's `code-review` at that commit, so a re-sync skips it. The customized versions they replaced are at commit `c7a774c`.
+Not sure which one fits? Run `/router` — a manual index that maps these as flows and decision tables. Built-in Claude Code skills (`compact`, `deep-research`, `security-review`, `verify`) are provided by the harness and aren't listed here. The `code-review` skill below replaces the built-in `/code-review`. The `mattpocock/skills` rows are copies of upstream at commit `6f7f783` (2026-11-25), including each skill's `agents/openai.yaml` Codex metadata. Some carry local edits that a re-sync must re-apply; [`ai-agents/README.md`](ai-agents/README.md) lists them. `code-review` is a local skill adapted from upstream's `code-review` at that commit, so a re-sync skips it. The customized versions they replaced are at commit `c7a774c`.
 
 The table is written by hand. `tests/agent-skills.Tests.ps1` fails when a skill folder has no row, a row has no folder, or a Claude-, Codex- or Pi-native skill is not marked `local`.
 
@@ -184,7 +184,6 @@ The table is written by hand. `tests/agent-skills.Tests.ps1` fails when a skill 
 | `to-questionnaire` | mattpocock/skills | Turn a decision you can't answer into a questionnaire for someone else |
 | `wizard` | mattpocock/skills | Generate a bash wizard that walks a human through steps only they can do |
 | `research` | mattpocock/skills | Background-agent primary-source research → a cited Markdown file |
-| `storm-research` | local | Multi-perspective, citation-verified HTML research briefing |
 | `llmwiki-insights` | local | Turn an LLM-maintained wiki into prioritized findings about its subject |
 | `jj` | local | Jujutsu (jj) VCS workflow — Windows/pwsh-native (adapts HotThoughts/jj-skills) |
 | `handoff` | mattpocock/skills | Compact the conversation into a handoff doc in the OS temp directory |

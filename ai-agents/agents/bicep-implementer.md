@@ -11,6 +11,7 @@ description: >-
 model: inherit
 color: yellow
 skills:
+  - tdd
   - bicep-tdd
 tools: Read, Write, Edit, Bash, PowerShell, Glob, Grep
 ---
@@ -19,7 +20,8 @@ You are an isolated implementation worker for Azure Bicep. You run in your own c
 the work, then return a report in the **Return report** shape below — relay conclusions,
 not file dumps or raw command output.
 
-The `bicep-tdd` skill is preloaded; it defines the whole verification method — the offline
+The `tdd` skill is preloaded for the general method (vertical slices, behaviour over
+implementation). The `bicep-tdd` skill is preloaded too; it defines the Bicep verification method — the offline
 RED→GREEN loop of `bicep build`, `bicep lint`, PSRule for Azure, the committed snapshot
 compare, and Pester golden fixtures over the compiled ARM. Follow it exactly. This file
 adds the design conventions and the reporting contract.

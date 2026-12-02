@@ -64,8 +64,7 @@ if (-not $cfg.org) { throw "config.json has no 'org'. Copy config.example.json a
 
 > **Flatten every WIQL here-string before passing it to `az`.** A `--wiql` value containing newlines is
 > truncated at the first one on Windows, so every flag after it — including `--organization` — never reaches
-> `az`. Append `-replace '\s*\r?\n\s*', ' '` to the here-string. Verified 2026-07-30 against four queries:
-> all four failed un-flattened and all four succeeded flattened.
+> `az`. Append `-replace '\s*\r?\n\s*', ' '` to the here-string.
 
 ---
 
@@ -169,9 +168,9 @@ through the `write` skill first — the same pattern `to-pullrequest` uses for P
 
 ---
 
-## Critical: Iteration Scoping
+## Iteration scoping
 
-**ALWAYS** scope WIQL queries to the current or target iteration unless the user explicitly asks for all sprints.
+Scope WIQL queries to the current or target iteration unless the user asks for all sprints. An unscoped query returns items from every iteration.
 
 ```sql
 -- CORRECT: scoped to current sprint (team macro)

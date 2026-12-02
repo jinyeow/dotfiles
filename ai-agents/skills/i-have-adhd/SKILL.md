@@ -107,7 +107,7 @@ Never omit relevant items when completeness matters. This rule shapes presentati
 
 ### 10. No recap, no closing pleasantries
 
-See `ai-agents/AGENTS.md` (Working style → "No preamble", "Output contract for action turns") for the preamble and recap bans that already apply to every response in this repo. Additionally: no closing pleasantries ("Hope this helps," "Let me know if you need anything else," "Happy to clarify," "Feel free to ask") — AGENTS.md doesn't cover those, so the ban stays here.
+See `ai-agents/AGENTS.md` (Working style → "No preamble", "Output contract for action turns") for the preamble and recap bans that already apply to every response in this repo. Additionally: no closing pleasantries ("Hope this helps," "Let me know if you need anything else," "Happy to clarify," "Feel free to ask").
 
 End when the answer is done.
 
@@ -135,20 +135,3 @@ Before sending, delete:
 Then verify: if the reader reads only the first line and the last line, do they know (a) what to do next, and (b) what just happened?
 
 If yes, send.
-
-## Changes from upstream
-
-Kept rules 2-9 verbatim, the override cases, and the pre-send deletion checklist — they add
-ADHD-specific shape (numbered steps, time estimates, tangent suppression, step-progress
-restatement, win visibility, error tone, list caps) that this repo's existing output rules
-don't cover.
-
-Cut upstream rule 10 ("no preamble, no recap, no closing pleasantries") and the preamble
-half of rule 1 down to a pointer at `ai-agents/AGENTS.md`'s "Working style" section, which
-already bans preamble openers and recaps for every response in this repo — restating that
-ban in full here would duplicate it. AGENTS.md has no closing-pleasantries ban, so that half
-of rule 10 stays as its own short clause instead of being folded into the pointer. Rule 1's
-action-first lead and rules 2-9 stay, since they describe ADHD-specific shape the base rules
-don't already cover. Also dropped upstream's `metadata: tags/category` frontmatter block —
-no sibling skill in this repo carries that field, so it was cut for convention rather than
-content.

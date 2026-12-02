@@ -39,9 +39,12 @@ own `SKILL.md` frontmatter, trimmed to one line. Claude-native skills live in `.
 (see `../claude/README.md`); Codex-native and Pi-native skills would live in `../codex/skills/` and
 `../pi/skills/` respectively, both currently empty.
 
-The skills taken from [mattpocock/skills](https://github.com/mattpocock/skills) are unedited copies of
-upstream commit `6f7f783` (2026-11-25), each with its `agents/openai.yaml` Codex metadata. Re-sync
-them by copying the upstream folders again; do not edit them in place. `code-review` started
+The skills taken from [mattpocock/skills](https://github.com/mattpocock/skills) are copies of
+upstream commit `6f7f783` (2026-11-25), each with its `agents/openai.yaml` Codex metadata. Nine of
+them carry local edits: `ask-matt`, `diagnosing-bugs`, `improve-codebase-architecture`,
+`setup-matt-pocock-skills`, `teach`, `to-spec`, `triage`, `wayfinder` and `writing-for-agents`.
+Re-sync by copying the upstream folders again, then re-apply those edits;
+`git log -- ai-agents/skills/<name>` shows them. `code-review` started
 from upstream's `code-review` at that commit but is now a local skill, so a re-sync skips it.
 
 - **`agent-staging`** — Per-workspace drop and exchange zone where the developer and their agents leave files for each other across sessions, with an `agent-inputs\` lane and an `agent-outputs\` lane.
@@ -82,7 +85,6 @@ from upstream's `code-review` at that commit but is now a local skill, so a re-s
 - **`rfc`** — Draft and create an Azure DevOps "Request for Change RFC" work item in the configured work project.
 - **`setup-home-repo`** — Set up or adopt a Home Repo (`gateroom`) for a workspace on any machine, in four steps with an approval gate before any change.
 - **`setup-matt-pocock-skills`** — Configure this repo for the engineering skills: set up its issue tracker, triage label vocabulary, and domain doc layout.
-- **`storm-research`** — Runs a 4-phase pipeline over a topic: five expert lenses (Practitioner, Academic, Skeptic, Economist, Historian), a contradiction map, a synthesized HTML report, and adversarial peer review plus primary-source verification.
 - **`tdd`** — Test-driven development.
 - **`teach`** — Teach the user a new skill or concept, within this workspace.
 - **`techdebt`** — Inventory non-architectural tech debt and hand approved findings to to-tickets.

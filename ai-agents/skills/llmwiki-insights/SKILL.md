@@ -6,7 +6,7 @@ description: Read an LLM-maintained wiki (Karpathy's LLM Wiki pattern — raw so
 # LLM Wiki Insights
 
 Turns an accumulated llmwiki into a **prioritized, actionable** report — not a summary, not a
-structural health check. No published tool does this end-to-end as of 2026-08 — this skill combines two
+structural health check. This skill combines two
 separately-established patterns: the wiki's own lint (structural integrity) and a scoring/synthesis
 layer borrowed from tech-debt-audit tooling, applied here to wiki *content* instead of source code.
 
