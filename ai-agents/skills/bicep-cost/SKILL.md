@@ -31,7 +31,7 @@ sign-in, and it never deploys, runs `what-if` or reads a subscription.
 resources, which is what the price lookup needs. It takes a `.bicepparam` file and writes
 `<name>.snapshot.json` next to it.
 
-Never let it overwrite a snapshot that is already there: a `bicep-tdd` repo commits
+Never let it overwrite a snapshot that is already there: a repo that follows the `tdd` Bicep reference commits
 `<name>.snapshot.json` as its regression baseline. Always work through a temporary parameters
 file with a unique name in the template's folder (the `using` path must be relative), and delete
 it and its snapshot afterwards.

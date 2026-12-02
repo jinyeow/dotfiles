@@ -1,0 +1,5 @@
+interface:
+  display_name: "Implementer"
+  short_description: "Coding rules for the implementer agent"
+policy:
+  allow_implicit_invocation: false

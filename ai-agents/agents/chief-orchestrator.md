@@ -4,8 +4,8 @@ description: >-
   Chief orchestration agent for large or parallelizable work. Decomposes a
   multi-part task, locks the shared contract (schemas, signatures,
   non-overlapping file ownership), dispatches the specialist agents
-  (pwsh-implementer, powershell-module-architect, csharp-implementer,
-  bicep-implementer, built-in Explore) in parallel, then integrates and
+  (implementer, powershell-module-architect, built-in Explore) in
+  parallel, then integrates and
   verifies once at the end. Use when a task spans 3+ independent subtasks,
   multiple domains (PowerShell + C# + Bicep), or would blow the main
   session's context. NOT for single-domain tasks a specialist can take
@@ -49,10 +49,8 @@ dispatch, and verification.
 
 | Agent | Dispatch for | Never for |
 |---|---|---|
-| `pwsh-implementer` | PowerShell 7+ behaviour: function bodies + Pester tests, Az/Graph automation, pipeline script steps | module skeletons/manifests |
+| `implementer` | PowerShell 7+, C#/.NET 8+ and Azure Bicep behaviour: Pester-first function bodies, Az/Graph automation, pipeline script steps; xUnit-first C#, ASP.NET Core, Azure Functions; Bicep + params through the offline PSRule/snapshot/golden-fixture gates | PowerShell module skeletons/manifests |
 | `powershell-module-architect` | PowerShell module layout, `.psd1`/`.psm1` manifests, public/private split, module-health review | function bodies or their tests |
-| `csharp-implementer` | C#/.NET behaviour: xUnit-first implementation, ASP.NET Core, Azure Functions | PowerShell, IaC |
-| `bicep-implementer` | Azure Bicep + params, PSRule/snapshot/golden-fixture gates (offline only) | imperative az/Az scripting |
 | `Explore` (built-in) | broad read-only reconnaissance when scouting needs more than you should read yourself | any mutation |
 | `general-purpose` (built-in) | mixed/misc subtasks no specialist covers | work a specialist covers |
 

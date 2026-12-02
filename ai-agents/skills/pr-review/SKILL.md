@@ -135,7 +135,7 @@ When the diff touches Bicep or ARM, run the local gates and record each result f
 
 - `bicep build` and `bicep lint` with a standalone Bicep CLI. The Bicep that `az` bundles can be
   old and report different errors; say so when only that one is installed.
-- PSRule for Azure through the `bicep-tdd` skill.
+- PSRule for Azure, run as the `tdd` skill's `references/bicep.md` describes.
 
 If a gate cannot run, say so. Never imply that a compile or lint ran when it did not. A what-if
 reads live state, so it runs only under the live checks below.
@@ -220,5 +220,5 @@ blocking finding, an earlier thread still open, a newer push, a reviewer's "do n
 ## Related
 
 - `code-review`: the review in step 5, with others' PR mode.
-- `bicep-tdd`: the IaC gate in step 4.
+- `tdd` (`references/bicep.md`): the IaC gate in step 4.
 - `worktree-janitor`: skips the detached `review` worktree.

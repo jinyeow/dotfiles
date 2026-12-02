@@ -278,7 +278,7 @@ each is a single `.md` with YAML frontmatter (`name`, `description`, `tools`, `m
 
 ```
 ai-agents/agents/
-  pwsh-implementer.md   ← one agent = one self-contained file
+  implementer.md   ← one agent = one self-contained file
 ```
 
 `ai-agents/agents/` is the canonical source. During migration, installers replace only an
@@ -301,22 +301,17 @@ them alongside `AGENTS.md`.
 
 Seeded agents:
 
-- **`pwsh-implementer`** — TDD specialist/implementer for PowerShell 7+ (Pester first,
-  PSScriptAnalyzer, strict typing, enterprise error handling; covers Azure/Graph/CI-CD when
-  the work is primarily PowerShell). Preloads the `tdd` skill via `skills: tdd`;
-  `model: inherit`.
-- **`powershell-module-architect`** — module *design/review* companion to `pwsh-implementer`.
+- **`implementer`**: TDD implementer for PowerShell 7+, C# / .NET 8+ and Azure Bicep
+  (Pester or xUnit first, or the offline Bicep gates: build, lint, PSRule, snapshot compare,
+  Pester golden fixtures). Preloads the `tdd` and `implementer` skills. Before the first edit
+  it reads `~/.claude/skills/tdd/references/<language>.md` and
+  `~/.claude/skills/implementer/references/<language>.md`, because a preloaded skill body
+  arrives without its folder. `model: inherit`.
+- **`powershell-module-architect`** — module *design/review* companion to `implementer`.
   Owns the skeleton (layout, `.psd1`/`.psm1` manifest, public/private split, `src`/`tests`
   structure) and module-health reviews; reports unwritten behaviour (function bodies +
-  Pester tests) for the caller to dispatch to `pwsh-implementer`. No `skills:` preload;
+  Pester tests) for the caller to dispatch to `implementer`. No `skills:` preload;
   `model: inherit`.
-- **`csharp-implementer`** — TDD specialist/implementer for C# / .NET 8+ (xUnit first,
-  dotnet CLI, nullable reference types, structured `ILogger` logging; Microsoft/xUnit
-  `src`/`tests/<Proj>.Tests` layout so `<leader>A` resolves counterparts). Preloads the
-  `tdd` skill; `model: inherit`.
-- **`bicep-implementer`** — Azure Bicep IaC specialist. Preloads the `tdd` and `bicep-tdd` skills and
-  runs its full offline gate (build/lint/PSRule/snapshot compare/Pester golden fixtures);
-  hard boundary: never authenticates to a tenant, no `what-if`, no deploy. `model: inherit`.
 - **`chief-orchestrator`** — coordination-only agent for large/multi-domain tasks: scouts,
   locks the shared contract (schemas, signatures, non-overlapping file ownership),
   dispatches the specialists above in parallel via the `Agent` tool (nesting depth 1 → 2),

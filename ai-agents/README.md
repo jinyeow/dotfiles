@@ -40,9 +40,10 @@ own `SKILL.md` frontmatter, trimmed to one line. Claude-native skills live in `.
 `../pi/skills/` respectively, both currently empty.
 
 The skills taken from [mattpocock/skills](https://github.com/mattpocock/skills) are copies of
-upstream commit `6f7f783` (2026-11-25), each with its `agents/openai.yaml` Codex metadata. Nine of
+upstream commit `6f7f783` (2026-11-25), each with its `agents/openai.yaml` Codex metadata. Ten of
 them carry local edits: `ask-matt`, `diagnosing-bugs`, `improve-codebase-architecture`,
-`setup-matt-pocock-skills`, `teach`, `to-spec`, `triage`, `wayfinder` and `writing-for-agents`.
+`setup-matt-pocock-skills`, `tdd`, `teach`, `to-spec`, `triage`, `wayfinder` and
+`writing-for-agents`.
 Re-sync by copying the upstream folders again, then re-apply those edits;
 `git log -- ai-agents/skills/<name>` shows them. `code-review` started
 from upstream's `code-review` at that commit but is now a local skill, so a re-sync skips it.
@@ -50,7 +51,6 @@ from upstream's `code-review` at that commit but is now a local skill, so a re-s
 - **`agent-staging`** — Per-workspace drop and exchange zone where the developer and their agents leave files for each other across sessions, with an `agent-inputs\` lane and an `agent-outputs\` lane.
 - **`ask-matt`** — Ask which skill or flow fits your situation.
 - **`bicep-cost`** — Estimate the monthly Azure cost of a Bicep template from retail list prices, or the change between two versions, with usage assumptions asked once.
-- **`bicep-tdd`** — Use when authoring or changing Azure Bicep and you want it validated test-first, a local RED→GREEN loop of `bicep build`/`lint`, PSRule for Azure (WAF policy-as-code), and a committed snapshot-compare regression gate, plus Pester golden-fixture tests over the compiled ARM. Needs the **Bicep CLI** on PATH and the **PSRule.Rules.Azure** module (`Install-Module PSRule.Rules.Azure -Scope CurrentUser`); stops at compiled ARM, never authenticates to a tenant.
 - **`codebase-design`** — Shared vocabulary for designing deep modules.
 - **`code-review`** — Review the diff since a fixed point on Standards, Spec and Bugs, plus Security, Performance, Tests, Architecture, Pipelines and Docs lenses picked by what the diff touches.
 - **`council`** — Cost-bounded adversarial review of a non-diff artifact.
@@ -67,6 +67,7 @@ from upstream's `code-review` at that commit but is now a local skill, so a re-s
 - **`i-have-adhd`** — Shape output for a reader with ADHD: lead with the next action, number multi-step work, restate state across turns, suppress tangents, give specific time estimates, make wins visible. `disable-model-invocation: true` — invoke explicitly with `/i-have-adhd`; stays on until "stop adhd mode". Adapted from [ayghri/i-have-adhd](https://github.com/ayghri/i-have-adhd) (MIT).
 - **`implement`** — Implement a piece of work based on a spec or set of tickets.
 - **`implement-spec`** — Implement the result of /to-spec and /to-tickets in code.
+- **`implementer`**: Coding rules for the `implementer` agent across PowerShell 7+, C# / .NET 8+ and Azure Bicep, with per-language references. Preloaded by the agent; not invoked by the model.
 - **`improve-codebase-architecture`** — Scan a codebase for deepening opportunities, present them as a visual HTML report, then grill through whichever one you pick.
 - **`jj`** — Use when working in a Jujutsu (jj) repository: making/describing changes, syncing with a remote, rewriting history, managing bookmarks or workspaces, or recovering via the op log.
 - **`llmwiki-insights`** — Read an LLM-maintained wiki (Karpathy's LLM Wiki pattern) and synthesize prioritized, actionable findings about the subject matter it documents.
@@ -85,7 +86,7 @@ from upstream's `code-review` at that commit but is now a local skill, so a re-s
 - **`rfc`** — Draft and create an Azure DevOps "Request for Change RFC" work item in the configured work project.
 - **`setup-home-repo`** — Set up or adopt a Home Repo (`gateroom`) for a workspace on any machine, in four steps with an approval gate before any change.
 - **`setup-matt-pocock-skills`** — Configure this repo for the engineering skills: set up its issue tracker, triage label vocabulary, and domain doc layout.
-- **`tdd`** — Test-driven development.
+- **`tdd`**: Test-driven development. `references/` holds the PowerShell, C# and Azure Bicep mechanics; the Bicep gates need the **Bicep CLI** on PATH and the **PSRule.Rules.Azure** module (`Install-Module PSRule.Rules.Azure -Scope CurrentUser`) and run offline.
 - **`teach`** — Teach the user a new skill or concept, within this workspace.
 - **`techdebt`** — Inventory non-architectural tech debt and hand approved findings to to-tickets.
 - **`to-hld`** — Turn the current conversation and codebase understanding into a high-level design document: decisions plus logical mermaid diagrams, no interview.

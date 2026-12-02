@@ -54,7 +54,7 @@ Four skills; the value is disambiguation. Match the task, not the keyword.
 | You're doing… | Skill |
 |---|---|
 | Boards work items — PBIs/Bugs/Tasks, sprint planning, standups | **`/azure-boards-organiser`** |
-| *Authoring* Bicep test-first — offline RED→GREEN, WAF policy, snapshot gate | **`/bicep-tdd`** |
+| *Authoring* Bicep test-first — offline RED→GREEN, WAF policy, snapshot gate | **`/tdd`** (its `references/bicep.md`) |
 | What a Bicep template would cost per month, or what a change does to the cost | **`/bicep-cost`** |
 | Raising a Request for Change (RFC) work item — BAU firewall/NSG changes and other subtypes | **`/rfc`** |
 
