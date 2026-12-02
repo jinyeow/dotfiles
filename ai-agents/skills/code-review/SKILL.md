@@ -94,7 +94,7 @@ Start each lens as a fresh-context, read-only subagent, all in one message. On C
 - the standards files from step 3;
 - its charter from `lenses.md`, and the rubric.
 
-Each lens returns its findings, at most 400 words. Each finding has `file:line`, quoted evidence, likelihood and impact (HIGH, MED or LOW, as the rubric defines them), a blocking criterion from the rubric, a suggested minimal fix, and origin (`introduced` or `pre-existing`). A lens that errors or returns nothing is recorded as "not covered". It never counts as clean.
+Each lens returns its findings, one short entry per finding. Each finding has `file:line`, quoted evidence, likelihood and impact (HIGH, MED or LOW, as the rubric defines them), a blocking criterion from the rubric, a suggested minimal fix, and origin (`introduced` or `pre-existing`). A lens that errors or returns nothing is recorded as "not covered". It never counts as clean.
 
 ### 6. Second opinion
 

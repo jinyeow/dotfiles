@@ -41,6 +41,6 @@ resource whose plan implies a cost increase (new resource, size/tier bump, count
 resources being destroyed or unchanged. For each flagged resource: name, the specific change, and
 a rough monthly cost delta if it can be derived from the plan (say 'unknown' if it can't). Don't
 flag tagging-only or metadata-only changes. Output: a markdown table (resource | change | est.
-cost delta), capped at 20 rows, plus one line verdict (`ok to merge` / `needs cost review`)."
+cost delta), largest delta first, plus one line verdict (`ok to merge` / `needs cost review`)."
 
 (Scorecard omitted here for brevity — a real run lists all 12 levers with addressed/n/a.)

@@ -76,7 +76,7 @@ downstream models"; keep in sync):
 2. **Scope both ways** — the deliverable AND the files/areas it must not touch (its
    ownership set from step 3 above).
 3. **The locked contract** — verbatim schemas/signatures/paths it must conform to.
-4. **Output format + length cap** — for implementers, their built-in Return report shape
+4. **Output format + length in reader terms** — for implementers, their built-in Return report shape
    already covers this; say "use your Return report shape".
 5. **Acceptance criteria** — what "good" looks like and the command that proves it.
 6. **Evidence requirement** — cite file:line or command output before claiming done.

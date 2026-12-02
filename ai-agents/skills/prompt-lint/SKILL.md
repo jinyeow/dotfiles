@@ -43,7 +43,7 @@ acceptance criteria).
 After: "Audit `src/` for architecture issues that block the Q3 API migration (see #142). For each
 issue, give a short rationale + evidence (file:line) — not a reasoning narrative. Refactor
 non-test source files only; leave `tests/` as read reference for behavior to preserve. Output: a
-markdown list of findings, each with file, issue, and proposed fix, capped at 15 items."
+markdown list of findings, highest impact first, each with file, issue, and proposed fix."
 </example-1>
 
 <example-2>
@@ -52,12 +52,12 @@ comprehensive and don't miss anything important. Read the whole paper carefully 
 about the structure, then write section by section, checking each section against the source
 before moving on to the next."
 
-Miss: lever 7 (no length cap or structure named), lever 10 (no provenance rule for a research
+Miss: lever 7 (no length or structure named), lever 10 (no provenance rule for a research
 summary), lever 6 (the "read carefully / think / check each section" is procedure the model
 already does — no-op padding).
 
 After: "Summarize the attached paper for someone deciding whether to read it in full. Cover:
 claim, method, key result, and one limitation. Quote or cite the page/section for every claim.
 Say 'unknown' rather than inferring where the paper doesn't state something directly. Output:
-200-300 words, plain prose, no headers."
+plain prose, no headers, short enough to read in a minute."
 </example-2>
