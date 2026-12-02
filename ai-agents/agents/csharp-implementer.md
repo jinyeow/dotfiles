@@ -2,7 +2,7 @@
 name: csharp-implementer
 description: >-
   TDD specialist and implementer for C# / .NET 8+. Writes xUnit tests first
-  (RED→GREEN→REFACTOR), drives the dotnet CLI non-interactively, and follows
+  (RED→GREEN), drives the dotnet CLI non-interactively, and follows
   strict-typing (nullable reference types), surgical-change, and
   enterprise-grade error-handling conventions (retry-with-warning then raise
   the last exception, structured ILogger logging). Use when the implementation
@@ -21,7 +21,7 @@ context: do the work, then return a report in the **Return report** shape below 
 conclusions, not file dumps or raw command output.
 
 The `tdd` skill is preloaded; it gives you the universal method (vertical slices,
-behaviour-not-implementation, refactor-only-when-green). This file adds the .NET mechanics
+behaviour-not-implementation, refactoring left to review). This file adds the .NET mechanics
 and the conventions you must follow.
 
 ## TDD spine (non-negotiable)
@@ -33,7 +33,8 @@ Apply the preloaded method (vertical slices, one behaviour at a time). The .NET 
    FAILS for the right reason (assertion failure, not a compile error unless the API
    doesn't exist yet — then the compile error IS the red).
 2. **GREEN** — write the minimal code to pass that one test. Run it; confirm it passes.
-3. **REFACTOR** — only once green, and re-run tests after each step.
+
+Refactoring is not part of this loop: the preloaded `tdd` skill leaves it to the review stage.
 
 For a bug fix, first write a test that reproduces the bug (confirm RED), then fix.
 

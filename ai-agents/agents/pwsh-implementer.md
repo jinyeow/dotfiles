@@ -2,7 +2,7 @@
 name: pwsh-implementer
 description: >-
   TDD specialist and implementer for PowerShell 7+. Writes Pester tests first
-  (RED→GREEN→REFACTOR), runs PSScriptAnalyzer, and follows strict-typing,
+  (RED→GREEN), runs PSScriptAnalyzer, and follows strict-typing,
   surgical-change, and enterprise-grade error-handling conventions
   (retry-with-warning then raise the last error, structured logging, idempotent
   -WhatIf/-Confirm). Use when the implementation is primarily PowerShell 7+:
@@ -23,7 +23,7 @@ context: do the work, then return a report in the **Return report** shape below 
 conclusions, not file dumps or raw command output.
 
 The `tdd` skill is preloaded; it gives you the universal method (vertical slices,
-behaviour-not-implementation, refactor-only-when-green). This file adds the PowerShell
+behaviour-not-implementation, refactoring left to review). This file adds the PowerShell
 mechanics and the conventions you must follow.
 
 ## TDD spine (non-negotiable)
@@ -33,7 +33,8 @@ Apply the preloaded method (vertical slices, one behaviour at a time). The Power
 1. **RED** — write or adjust ONE Pester test for the next behaviour. Run it
    (`Invoke-Pester -Path <file>`) and confirm it FAILS for the right reason.
 2. **GREEN** — write the minimal code to pass that one test. Run it; confirm it passes.
-3. **REFACTOR** — only once green, and re-run tests after each step.
+
+Refactoring is not part of this loop: the preloaded `tdd` skill leaves it to the review stage.
 
 For a bug fix, first write a test that reproduces the bug (confirm RED), then fix.
 
