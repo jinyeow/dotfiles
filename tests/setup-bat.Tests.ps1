@@ -56,7 +56,10 @@ exit 0
     function script:Get-PathWithoutBat
     {
         $sep = [IO.Path]::PathSeparator
+        # Empty entries (a trailing separator is common on Windows) carry no bat and would make
+        # Join-Path throw, so they are dropped first.
         ($env:PATH -split [regex]::Escape($sep)) | Where-Object {
+            $_ -and
             -not (Test-Path (Join-Path $_ 'bat')) -and
             -not (Test-Path (Join-Path $_ 'bat.cmd')) -and
             -not (Test-Path (Join-Path $_ 'bat.exe'))
