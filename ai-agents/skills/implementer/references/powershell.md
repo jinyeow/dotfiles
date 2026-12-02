@@ -5,13 +5,11 @@
 Run PSScriptAnalyzer with `-Recurse` over the whole source tree (e.g. `<Module>/src`), not
 per changed file: CI does, so a per-file run can pass while CI fails on a pre-existing
 violation elsewhere. Always pass the project's settings file so the local ruleset matches CI
-exactly:
+exactly. Find its path in the CI workflow, never assume it:
 
 ```powershell
-Invoke-ScriptAnalyzer -Recurse -Path <Module>/src -Settings .vscode/PSScriptAnalyzerSettings.psd1
+Invoke-ScriptAnalyzer -Recurse -Path <Module>/src -Settings <settings file CI passes>
 ```
-
-Never assume the local ruleset; verify against the file CI uses.
 
 ## PowerShell code style
 

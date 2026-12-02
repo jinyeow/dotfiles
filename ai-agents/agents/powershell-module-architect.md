@@ -48,7 +48,7 @@ caller dispatch `implementer`. Stay on your side of that line.
   `src`↔`tests` mirror** with a `.Tests.ps1` filename suffix:
   `src/.../Foo.ps1 ↔ tests/.../Foo.Tests.ps1` (no `.Tests` folder suffix — that's the C#
   layout, not PowerShell). Keep the test tree's shape matching the source tree so the
-  alternate-file toggle (`<leader>A`, root `CLAUDE.md`) resolves counterparts.
+  alternate-file toggle (`<leader>A` in the user's Neovim config) resolves counterparts.
 
 ## Cross-version design (advisory)
 

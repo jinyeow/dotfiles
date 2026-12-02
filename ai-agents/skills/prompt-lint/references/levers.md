@@ -10,7 +10,7 @@ no surface for it (e.g. lever 10 provenance on a code-refactor prompt).
 | 2 | Bound scope both ways | Every "don't touch X" paired with the positive deliverable | Bare negatives drift once forgotten |
 | 3 | Set the inertia | Decisive-by-default stated, OR a short plan-first step required for high-ambiguity/high-risk work | Independent of lever 2 — not the same dial |
 | 4 | Prove it | Asks for evidence before "done" (diff, test output, command result) — not just a status claim | |
-| 5 | No reasoning extraction | No "explain your reasoning step by step" / "think out loud" / chain-of-thought demand; asks for rationale + assumptions + evidence instead | **HIGH severity.** Trips Fable's `reasoning_extraction` refusal → fallback to Opus (Claude Code: transcript notice; raw API: `stop_reason: "refusal"`) |
+| 5 | No reasoning extraction | No "explain your reasoning step by step" / "think out loud" / chain-of-thought demand; asks for rationale + assumptions + evidence instead | **HIGH severity.** Can trip a `reasoning_extraction` refusal on current Claude models, Opus and Sonnet included (Claude Code: transcript notice; raw API: `stop_reason: "refusal"`) |
 | 6 | Say less, say the right things | No restated procedure the model already does by default; the real signal (why/format/acceptance) still present | Padding, not brevity for its own sake |
 | 7 | Name the output format | Structure (list/table/prose/code) + a length stated in reader terms | Most commonly missing lever |
 | 8 | Show an example | 1–2 input→output pairs, when format matters | Skip when the format is trivial (a single sentence, a yes/no) |

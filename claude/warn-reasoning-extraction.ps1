@@ -1,7 +1,7 @@
 #Requires -Version 7
 # UserPromptSubmit + PreToolUse(Edit|Write) hook: detect reasoning-extraction phrasing
 # ("explain your reasoning step by step", "show your chain of thought", ...) that can trip
-# Claude Fable 5's `reasoning_extraction` refusal and cause a fallback to Opus (see
+# a `reasoning_extraction` refusal on current Claude models, Opus and Sonnet included (see
 # ai-agents/AGENTS.md -> "Prompting downstream models", lever 5). Dispatches on hook_event_name:
 #   - UserPromptSubmit: advisory only - emits `additionalContext` asking Claude to interpret the
 #     phrasing as a request for short rationale + assumptions + evidence, and to mention it to the
@@ -68,7 +68,7 @@ if ($call.hook_event_name -eq 'UserPromptSubmit')
     @{
         hookSpecificOutput = @{
             hookEventName = 'UserPromptSubmit'
-            additionalContext = "This prompt asks for step-by-step reasoning / chain-of-thought / thinking out loud. That phrasing can trip Claude Fable 5's reasoning_extraction refusal and cause a fallback to Opus. Interpret it as a request for a short rationale plus assumptions and evidence, and mention this to the user."
+            additionalContext = "This prompt asks for step-by-step reasoning / chain-of-thought / thinking out loud. That phrasing can trip a reasoning_extraction refusal on current Claude models, Opus and Sonnet included. Interpret it as a request for a short rationale plus assumptions and evidence, and mention this to the user."
         }
     } | ConvertTo-Json -Depth 5 -Compress
     exit 0
@@ -98,7 +98,7 @@ if ($call.hook_event_name -eq 'PreToolUse' -and $call.tool_name -in @('Edit', 'W
         hookSpecificOutput = @{
             hookEventName = 'PreToolUse'
             permissionDecision = 'ask'
-            permissionDecisionReason = "Reasoning-extraction phrasing (e.g. 'explain your reasoning step by step') is being written into a config/prompt-bearing file. That can trip Claude Fable 5's reasoning_extraction refusal for every subagent/session that reads it. Confirm you intend to write this."
+            permissionDecisionReason = "Reasoning-extraction phrasing (e.g. 'explain your reasoning step by step') is being written into a config/prompt-bearing file. That can trip a reasoning_extraction refusal on current Claude models for every subagent/session that reads it. Confirm you intend to write this."
         }
     } | ConvertTo-Json -Depth 5 -Compress
     exit 0
