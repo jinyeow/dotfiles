@@ -66,7 +66,7 @@ Applies to every prompt you author for a downstream model — subagent prompts, 
 - **Lead with the *why***. One line of purpose, audience, and what the output enables, before any instructions.
 - **Bound scope both ways**. Pair every "don't touch X" with the positive deliverable, or it drifts.
 - **Set the inertia**. Tell it to act decisively once it has enough, but to return a short plan *first* on high-ambiguity or high-risk work.
-- **Name the output format** and a length cap — not just "be concise."
+- **Name the output format** and its length in reader terms ("one screen", "one line per finding"). Avoid numeric word caps: they starve reasoning on hard work.
 - **Show an example when format is load-bearing**. Give 1–2 input→output pairs (few-shot) when the exact shape matters; skip it for simple prompts.
 - **State acceptance criteria** — what "good" looks like and how it will be judged.
 - **The brief is the whole bar**. A subagent meets the criteria in its brief and adds no gates, reviews or extra scope of its own; it reports a gap it notices instead of acting on it.

@@ -143,8 +143,8 @@ Prefer `.agents/council/reports/<artifact-slug>-<yyyymmdd>-<run-id>.md`, using a
 collision-resistant run ID. If appropriate and needed, add `/.agents/council/` to the
 local exclude returned by `git rev-parse --git-path info/exclude`. Outside Git, without
 write capability, after a write failure, or for sensitive material, emit the complete
-report in chat and set persistence to `chat-only`. The approximately 80-line human body
-excludes metadata.
+report in chat and set persistence to `chat-only`. Keep the human body short enough for the
+decision-maker to scan; metadata sits outside it.
 
 ```yaml
 council:

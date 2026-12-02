@@ -12,7 +12,7 @@ no surface for it (e.g. lever 10 provenance on a code-refactor prompt).
 | 4 | Prove it | Asks for evidence before "done" (diff, test output, command result) — not just a status claim | |
 | 5 | No reasoning extraction | No "explain your reasoning step by step" / "think out loud" / chain-of-thought demand; asks for rationale + assumptions + evidence instead | **HIGH severity.** Trips Fable's `reasoning_extraction` refusal → fallback to Opus (Claude Code: transcript notice; raw API: `stop_reason: "refusal"`) |
 | 6 | Say less, say the right things | No restated procedure the model already does by default; the real signal (why/format/acceptance) still present | Padding, not brevity for its own sake |
-| 7 | Name the output format | Structure (list/table/prose/code) + a length cap | Most commonly missing lever |
+| 7 | Name the output format | Structure (list/table/prose/code) + a length stated in reader terms | Most commonly missing lever |
 | 8 | Show an example | 1–2 input→output pairs, when format matters | Skip when the format is trivial (a single sentence, a yes/no) |
 | 9 | State acceptance criteria | What "good" looks like and how it's judged | |
 | 10 | Set provenance rules | Cite sources / quote evidence / say "unknown" when unsupported | Only applies to research or claim-bearing prompts |
