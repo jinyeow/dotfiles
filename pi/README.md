@@ -120,32 +120,6 @@ configured. The shared skill intentionally does not name package-specific tools.
 skill invocation and package result semantics still require a smoke test against the
 installed versions rather than a guessed command example.
 
-`storm-research` (`ai-agents/skills/storm-research/`) is portable too, as of #172 resolving its
-prior blocker (#95): its five expert-lens prompts (Practitioner, Academic, Skeptic, Economist,
-Historian) and its citation-verifier fan-out both dispatch as parallel children with distinct
-prompts and no per-child tool scoping — a lighter bar than `code-review`'s read-only lens
-allowlist. At the pinned `pi-subagents@0.60.0`, the top-level `tasks: [...]` call shape no
-longer exists: it was removed at 0.41.0 in favor of `workflowScript` as the sole public
-multi-agent orchestration surface (confirmed in the package's own `CHANGELOG.md` and in
-`src/extension/schemas.ts`, whose public call schema carries no `tasks` field). Dispatch is now
-`subagent({ workflowScript: "return runs.all([{ key: 'lens-1', agent: 'researcher', task: '<lens
-prompt>', output: false }, ...]);" })`, reusing the builtin `researcher` agent (already carrying
-`pi-web-access`'s tools) five times with distinct `task` strings rather than a new custom
-agent, since this repo has no `pi/agents/` projection to discover one; `output: false`
-overrides `researcher`'s default `output: research.md` so results return inline instead of
-colliding on one shared file. `output` is a recognized per-item `runs.all` param at this
-version (`src/workflows/scripted-workflow.ts`'s `AUTO_RESUME_PARAM_KEYS` lists it alongside
-`outputMode`), so the override still applies. See `ai-agents/skills/storm-research/DISPATCH.md`
-for the full per-runtime contract. This `workflowScript`/`runs.all` call shape is
-source-verified against the installed `pi-subagents@0.60.0` package's own shipped source and
-`docs/workflows.md`, not executed as a live smoke test: a direct `pi -p` probe against the only
-authenticated provider here (`openai-codex`, OAuth) returned `Codex error: The usage limit has
-been reached` for every model and every prompt tried, including a bare `--no-tools` call, while
-`pi auth check --provider openai-codex` reported `{"status": "ready"}` — an account-wide
-usage-limit block, not a credentials problem. Retry the smoke test (call `subagent` with a
-`workflowScript` containing 2+ distinct-prompt `runs.all` entries) once the limit clears before
-relying on this skill for a real run.
-
 `code-review`, `refine-until-ready`, and `fix-findings` (the review and fix skills) are portable
 too, projected here from `ai-agents/skills/` alongside `council`. `code-review`'s lens and
 validation subagents need something `council`'s critics don't: a read-only tool allowlist. On Pi
@@ -156,7 +130,7 @@ this is each spawned child's `tools:` frontmatter, set to `read, grep, glob` for
 `src/runs/shared/parallel-utils.ts`). `tools` is an agent-definition frontmatter field, not a
 per-call parameter, at this version too (there is no `tools` field on the public `subagent`
 tool-call schema), so the dispatch mechanism is unaffected by 0.41.0 removing the top-level
-`tasks[]` call shape (see the `storm-research` paragraph above). Dispatch uses ad-hoc
+`tasks[]` call shape in favor of `workflowScript`. Dispatch uses ad-hoc
 multi-call (repeated single-child `subagent({ agent, task })` calls in one turn), matching
 `council`'s unscripted isolated-worker contract. This is reasoned from pinned-source evidence,
 not from a live Pi run. The

@@ -71,7 +71,6 @@ Lightest first (the lightest, `/research`, is under `/ask-matt`):
 
 - **`/deep-research`** (built-in) — fan-out web searches, adversarially verify, synthesize a cited **Markdown** report. The general research harness.
 - **`/llmwiki-insights`** — read an LLM-maintained wiki you already keep and turn it into prioritized findings about its subject.
-- **`/storm-research`** — a multi-perspective, citation-verified **HTML briefing** (five expert lenses → contradiction map → synthesis → adversarial verification). For topics where viewpoints and fact-checking matter.
 
 Research feeds the main flow — take its output *into* `/grill-with-docs`; it doesn't replace the thinking.
 

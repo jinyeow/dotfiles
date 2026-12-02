@@ -184,7 +184,6 @@ The table is written by hand. `tests/agent-skills.Tests.ps1` fails when a skill 
 | `to-questionnaire` | mattpocock/skills | Turn a decision you can't answer into a questionnaire for someone else |
 | `wizard` | mattpocock/skills | Generate a bash wizard that walks a human through steps only they can do |
 | `research` | mattpocock/skills | Background-agent primary-source research → a cited Markdown file |
-| `storm-research` | local | Multi-perspective, citation-verified HTML research briefing |
 | `llmwiki-insights` | local | Turn an LLM-maintained wiki into prioritized findings about its subject |
 | `jj` | local | Jujutsu (jj) VCS workflow — Windows/pwsh-native (adapts HotThoughts/jj-skills) |
 | `handoff` | mattpocock/skills | Compact the conversation into a handoff doc in the OS temp directory |

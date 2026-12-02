@@ -20,13 +20,7 @@ Claude's named-tool allowlist); see `ai-agents/skills/_shared/lenses.md`. On Cod
 Per-role `sandbox_mode`, `developer_instructions` and `mcp_servers` are unsupported at
 codex-cli 0.147.0, so enforcement is the orchestrating session's own top-level `sandbox_mode`,
 which may itself be `workspace-write`. See `codex/README.md` ("Skills") for the schema
-evidence. The orchestrator's findings-store write path on Codex hosts remains an open gap. `storm-research` is portable
-too, as of #172 resolving the #95 spike below: its five expert-lens prompts and
-citation-verifier fan-out need only parallel dispatch with distinct per-child prompts, no
-per-child tool scoping. At the pinned `pi-subagents@0.60.0` this is `subagent({ workflowScript:
-"return runs.all([...])" })` reusing the builtin `researcher` agent — the top-level
-`tasks: [...]` call shape this note previously named was removed upstream at 0.41.0; see
-`ai-agents/skills/storm-research/DISPATCH.md`. `walk-me-through-it`
+evidence. The orchestrator's findings-store write path on Codex hosts remains an open gap. `walk-me-through-it`
 is portable too, as of #91: its `~/.claude/learner-profile.md` path now resolves to the
 runtime's own config home (`~/.claude/`, `~/.codex/`, `~/.pi/agent/`); its spec
 lookup follows `docs/agents/issue-tracker.md`, and its project-brain resolution was already
