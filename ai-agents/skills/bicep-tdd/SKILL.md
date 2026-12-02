@@ -71,7 +71,8 @@ green. Where the expectation lives depends on what you're constraining:
    or required tag, the Pester fixture or PSRule rule should fail *before* you touch the
    `.bicep`. Run the gate and confirm it is red for the reason you expect.
 2. **GREEN** — Write the minimal Bicep to pass. Re-run the gate.
-3. **REFACTOR** — Extract modules/params, tidy naming; the gate stays green throughout.
+
+Refactoring (module extraction, naming) is not part of this loop: per the `tdd` skill it belongs to the review stage.
 
 Completion criterion: **every** changed `.bicep` (and any module it calls) passes every gate,
 and the fixtures you added are green for the right reason — not skipped, not green by
