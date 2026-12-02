@@ -20,8 +20,7 @@ This repo's PowerShell prompt already renders jj (`Set-Prompt.ps1` → `Get-JjPr
 so the user works in jj day to day. Match its terminology: **change-id**, **bookmark**,
 `--ignore-working-copy`.
 
-> Written against **jj 0.42** and updated for jj 0.47. The CLI still moves fast — if a flag
-> below is rejected, check `jj <cmd> --help` rather than guessing.
+> Checked against jj 0.47. If a flag below is rejected, check `jj <cmd> --help` rather than guessing.
 
 ## Mental model
 

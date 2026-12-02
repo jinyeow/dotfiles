@@ -39,9 +39,12 @@ own `SKILL.md` frontmatter, trimmed to one line. Claude-native skills live in `.
 (see `../claude/README.md`); Codex-native and Pi-native skills would live in `../codex/skills/` and
 `../pi/skills/` respectively, both currently empty.
 
-The skills taken from [mattpocock/skills](https://github.com/mattpocock/skills) are unedited copies of
-upstream commit `6f7f783` (2026-11-25), each with its `agents/openai.yaml` Codex metadata. Re-sync
-them by copying the upstream folders again; do not edit them in place. `code-review` started
+The skills taken from [mattpocock/skills](https://github.com/mattpocock/skills) are copies of
+upstream commit `6f7f783` (2026-11-25), each with its `agents/openai.yaml` Codex metadata. Nine of
+them carry local edits: `ask-matt`, `diagnosing-bugs`, `improve-codebase-architecture`,
+`setup-matt-pocock-skills`, `teach`, `to-spec`, `triage`, `wayfinder` and `writing-for-agents`.
+Re-sync by copying the upstream folders again, then re-apply those edits;
+`git log -- ai-agents/skills/<name>` shows them. `code-review` started
 from upstream's `code-review` at that commit but is now a local skill, so a re-sync skips it.
 
 - **`agent-staging`** — Per-workspace drop and exchange zone where the developer and their agents leave files for each other across sessions, with an `agent-inputs\` lane and an `agent-outputs\` lane.

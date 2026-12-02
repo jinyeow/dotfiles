@@ -118,9 +118,8 @@ this skill — they belong to a separate skill if one is wanted later.
      silently drops or mis-sets all three of the non-title/branch flags at once — the created
      PR came back with `isDraft: false` despite `--draft true`, `workItemRefs: null` despite
      `--work-items <id>`, and `description` truncated to only its first line despite passing
-     the full temp-file content with `-Raw`. This reproduced with the previously-documented
-     `(Get-Content <tmpfile> -Raw)` form specifically — the single-string form is what
-     truncates; do not use `-Raw` for this call. The verified-working sequence is three calls:
+     the full temp-file content with `-Raw`. The single-string form
+     (`Get-Content <tmpfile> -Raw`) is what truncates; do not use `-Raw` for this call. The verified-working sequence is three calls:
      1. `az repos pr create --title "<title>" --source-branch <branch> --target-branch
         <default-branch> --org <org-url> --project "<project>" --repository <repo>`
         (title/branches only — no `--description`, `--draft`, or `--work-items` on this call).
@@ -143,9 +142,9 @@ this skill — they belong to a separate skill if one is wanted later.
 |---|---|
 | PR opened from `main` because the guard was skipped | Branch guard is step 1, non-negotiable; refuse and point at the `AGENTS.md` worktree convention |
 | Body described uncommitted local changes | Dirty-tree guard: stage+commit explicitly first, or stop — never describe an uncommitted diff |
-| Body written inline as a `gh pr create --body "..."` heredoc | Always temp-file + `--body-file`/`-d "$(cat file)"`; inline multi-line strings break on shell-escaping |
+| Body written inline as a `gh pr create --body "..."` heredoc | Always write the body to a temp file: `--body-file` on GitHub; on Azure DevOps, the line-array `az repos pr update --description (Get-Content <tmpfile>)` from step 9. Inline multi-line strings break on shell-escaping |
 | GitHub issue linked with a flag that doesn't exist | GitHub linking is body-text keywords only (`Fixes #N`/`Closes #N`), same-repo |
-| ADO work item only mentioned as `AB#123` in the text | That's supplementary only; the real link is the `--work-items` flag |
+| ADO work item only mentioned as `AB#123` in the text | That's supplementary only; the real link is `az repos pr work-item add` after creation (step 7) |
 | PR opened straight to ready-for-review without asking | Draft-vs-ready is an explicit step; default to `--draft` when unspecified |
 | Body drafted and sent to `gh`/`az` without going through `write` | Step 6 is the point of this skill; never skip it |
 | `az repos pr create --description ... --draft true --work-items <id>` in one call came back `isDraft: false`, `workItemRefs: null`, description truncated to one line | Confirmed broken on `create` (azure-cli 2.89.1 / azure-devops ext 1.0.2). Create with title/branches only, then `az repos pr update --id <id> --description (Get-Content <tmpfile>) --draft true` (line array, no `-Raw`), then `az repos pr work-item add --id <id> --work-items <id>` — see step 9's ADO subsection. Always re-fetch and verify, don't trust the command's own response. |

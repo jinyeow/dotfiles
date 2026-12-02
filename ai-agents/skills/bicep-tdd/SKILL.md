@@ -29,8 +29,7 @@ The loop goes **red** when any gate fails; green only when all pass:
 > `New-AzResourceGroupDeployment`, deployment stacks. Those leave audit-log traces.
 > This skill stops at compiled ARM.
 
-> Written against **Bicep CLI 0.44** and **PSRule.Rules.Azure 1.x**. If a flag below is
-> rejected, check `bicep <cmd> --help` / `Get-Help Assert-PSRule` rather than guessing.
+> If a flag below is rejected by the installed Bicep CLI or PSRule.Rules.Azure, check `bicep <cmd> --help` / `Get-Help Assert-PSRule` rather than guessing.
 
 ## Prerequisites (one-time)
 

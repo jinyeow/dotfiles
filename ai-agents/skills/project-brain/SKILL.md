@@ -119,7 +119,7 @@ never backfilled with real entries either: every
 migrated file gets `verified: []` regardless of what its prose claims; it is populated only going
 forward, by a session that actually re-performs the confirmation.
 
-**Link syntax:** Obsidian-style `[[wikilink]]` is retired in favor of OKF's standard markdown links —
+**Link syntax:** use OKF's standard markdown links, never `[[wikilink]]`:
 `[text](/path)` (absolute, bundle-root-relative) or `[text](./path)` (relative). Applies to
 `core.md`'s Map section, the brain-root `index.md`, and ADR cross-references.
 
@@ -288,8 +288,7 @@ offer the close and wait for the user's go-ahead.
 4. Fix relative paths inside the moved files that broke because the folder is now one level
    deeper: from `_archive/<id>/`, the brain root is `../../../`. In a workspace with a Home Repo,
    the wiki is `../../../../wiki/`. This is separate from the index-row link in step 3, which is
-   root-absolute. A 2026-09-17 review found four archived files with paths broken by exactly
-   this move — the path fix is not optional.
+   root-absolute. Skipping this step leaves broken links in every archived file.
 5. Add a closing `log.md` line.
 6. Commit.
 

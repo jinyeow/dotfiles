@@ -21,7 +21,7 @@ Resolve any tracker target from `docs/agents/issue-tracker.md`; run `/setup-matt
 4. **Output.**
    - Default → write `docs/design/<slug>.md`.
    - If config names the **Azure DevOps Wiki** (or any wiki repo) → **HITL**: present the rendered doc and the intended wiki location, and get explicit approval before committing or pushing. Never write to the wiki repo unattended.
-   - Apply the `design-ready` label if publishing to a tracker.
+   - If publishing to a tracker, use only labels defined in `docs/agents/triage-labels.md`.
 
 <hld-template>
 # HLD: <title>

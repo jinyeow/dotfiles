@@ -10,7 +10,7 @@ You don't remember every skill, so ask.
 
 **How to use this map.** Invoked bare (`/router`), orient: read the flows below and point yourself at the right entry skill. Invoked with a situation (`/router something in the pipeline keeps failing`), dispatch: jump to the matching section, name the single best-fit skill, say in one line why it over its neighbours, and give the exact `/command` to run next. Either way the router only ever **recommends** — you invoke the skill it points to; it never does the work itself. Before stating what a skill does or recommending a step be skipped, read that skill's SKILL.md. The one-line summaries here are for orientation only.
 
-Two routers split the work. **`/ask-matt`** owns the mattpocock skills, vendored unedited from upstream: the main flow (grill, spec, tickets, implement, review), its on-ramps (`/triage`, `/diagnosing-bugs`, `/wayfinder`), codebase health (`/improve-codebase-architecture`, `/codebase-design`, `/domain-modeling`), phase boundaries (`/handoff`, compact, clear), and its standalone skills (`/prototype`, `/grill-me`, `/teach`, `/research`, `/retro`, `/wait-what`, `/to-questionnaire`, `/wizard`, `/writing-for-agents`, `/setup-matt-pocock-skills`). For any of those, run `/ask-matt <situation>`. This router covers the skills of your own and where they plug into that flow. Skills tagged **(built-in)** ship with Claude Code, not this repo.
+Two routers split the work. **`/ask-matt`** owns the mattpocock skills, vendored from upstream (some with local edits): the main flow (grill, spec, tickets, implement, review), its on-ramps (`/triage`, `/diagnosing-bugs`, `/wayfinder`), codebase health (`/improve-codebase-architecture`, `/codebase-design`, `/domain-modeling`), phase boundaries (`/handoff`, compact, clear), and its standalone skills (`/prototype`, `/grill-me`, `/teach`, `/research`, `/retro`, `/wait-what`, `/to-questionnaire`, `/wizard`, `/writing-for-agents`, `/setup-matt-pocock-skills`). For any of those, run `/ask-matt <situation>`. This router covers the skills of your own and where they plug into that flow. Skills tagged **(built-in)** ship with Claude Code, not this repo.
 
 ## Your additions to the main flow
 
@@ -62,7 +62,7 @@ For live, read-only questions about deployed resources (subscriptions, resource 
 
 ## Writing & docs
 
-- **`/write`** — de-AI and polish English prose: drafts, READMEs, release notes, long-form. Not code comments or commit messages.
+- **`/write`** — de-AI and polish any prose another human reads: commit messages, code and config comments, PR and ticket text, READMEs, release notes, long-form. Not log or error messages.
 - **`/walk-me-through-it`** — have a **diff** explained to you like a senior pairing with a junior: checkpoint tour, overview, or socratic mode, framed against the driving spec/ticket. The post-`/implement` stage of the main flow. Tracks what you know in a learner profile — general skills in `~/.claude/learner-profile.md`, domain knowledge in the project-brain's `learner.md`.
 
 ## Research

@@ -16,7 +16,7 @@ Strip AI patterns from prose and rewrite it to sound human. Do not improve vocab
 
 ## Core Stance
 
-This skill is a catalog of smells, not a checklist to run top to bottom. Use it to recognize AI taste, then make judgment calls. The reference file `references/write-en.md` is long because it accumulated examples over many sessions; do not try to apply every rule to every text. Applying more rules is not doing a better job.
+This skill is a catalog of smells, not a checklist to run top to bottom. Use it to recognize AI taste, then make judgment calls. The reference file `references/write-en.md` is a catalog of examples; do not try to apply every rule to every text. Applying more rules is not doing a better job.
 
 - **Over-editing is failure, equal to under-editing.** If a sentence is already natural, clear, and stable, leave it. Most polish is subtraction (cut repetition, summary-tone, restated conclusions), not phrase-by-phrase replacement.
 - **The author's voice wins.** Keep the author's existing colloquial words, cadence, and stance. When a rule conflicts with a deliberate authorial or genre choice (a question title in a narrative piece, a list the author wants kept), the author wins. Rules are defaults, not laws (Orwell's sixth rule: break any of these sooner than write something outright barbarous). The author's affection, frustration, pride, gratitude and personal convictions are content, even when abstract or phrased as a conclusion. Preserve their intensity; do not require external evidence for a feeling or replace it with a neutral observation. Protect authentic colloquialisms, emotional markers and deliberate series titles; remove synthetic PR buzzwords. Read nearby paragraphs and author revisions to separate a real stance from stock rhetoric. If that distinction is uncertain, keep the sentence. Do not invent emotion or turn "what I did" into "what you must do".
@@ -39,7 +39,6 @@ Two layers, two triggers:
 3. **Load `references/write-en.md`** for the AI-taste pattern catalog before editing.
 4. **Instructions to clarify?** For installation steps, operating instructions, troubleshooting text, tool descriptions, or wording-only edits to agent instructions, also load `references/write-technical.md` for those passages.
 
-No summary, no commentary, no explanation of changes unless explicitly asked.
 
 ## Hard Rules
 
@@ -76,7 +75,7 @@ Generate from commit messages:
 - **Fixes & Improvements**
 - **Deprecations**
 
-Format: target-project style by default. If no project style is available, use numbered items with bold labels, one sentence on user effect.
+Format: target-project style by default. If no project style is available, use numbered items, one sentence each on the user effect.
 
 ### Release Notes Pre-flight
 
