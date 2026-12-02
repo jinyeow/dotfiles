@@ -18,6 +18,43 @@ Describe 'setup.ps1 argument validation' {
     }
 }
 
+Describe 'setup.ps1 -CleanBackups' -Skip:(-not $IsWindows) {
+    # -DryRun keeps the run read-only: the real Documents folder is still scanned, and only
+    # the temp home's backups are asserted.
+    It 'prunes backups in <SubDir> beyond -KeepBackups' -ForEach @(
+        @{ SubDir = '.codex\AGENTS.d'; FileName = 'commits.md' }
+        @{ SubDir = '.pi\agent'; FileName = 'settings.json' }
+        @{ SubDir = '.config\herdr'; FileName = 'config.toml' }
+    ) {
+        $tmpHome = Join-Path ([IO.Path]::GetTempPath()) ('setup-clean-backups-' + [guid]::NewGuid())
+        $dir = Join-Path $tmpHome $SubDir
+        New-Item -ItemType Directory -Path $dir -Force | Out-Null
+        $stamps = 1..4 | ForEach-Object { '2026010{0}_120000' -f $_ }
+        foreach ($stamp in $stamps)
+        {
+            Set-Content -Path (Join-Path $dir "$FileName.bak.$stamp") -Value 'old'
+        }
+        $saved = @{ USERPROFILE = $env:USERPROFILE; LOCALAPPDATA = $env:LOCALAPPDATA; XDG_CONFIG_HOME = $env:XDG_CONFIG_HOME }
+        try
+        {
+            $env:USERPROFILE = $tmpHome
+            $env:LOCALAPPDATA = $tmpHome
+            $env:XDG_CONFIG_HOME = $tmpHome
+            $output = & pwsh -NoProfile -File $script:SetupScript -CleanBackups -KeepBackups 2 -DryRun 2>&1 | Out-String
+            $LASTEXITCODE | Should -Be 0
+            $oldest = [regex]::Escape((Join-Path $dir "$FileName.bak.$($stamps[0])"))
+            $newest = [regex]::Escape((Join-Path $dir "$FileName.bak.$($stamps[3])"))
+            $output | Should -Match "would remove \(count\): $oldest"
+            $output | Should -Not -Match "would remove \(count\): $newest"
+        }
+        finally
+        {
+            foreach ($name in $saved.Keys) { Set-Item -Path "Env:$name" -Value $saved[$name] }
+            Remove-Item -Path $tmpHome -Recurse -Force -ErrorAction SilentlyContinue
+        }
+    }
+}
+
 Describe 'setup.ps1 Claude bootstrap boundary' {
     It 'uses the native installer and gates all Claude projection on the executable' {
         $source = Get-Content -LiteralPath $script:SetupScript -Raw
