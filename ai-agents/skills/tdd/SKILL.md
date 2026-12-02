@@ -1,6 +1,6 @@
 ---
 name: tdd
-description: Test-driven development. Use when the user wants to build features or fix bugs test-first, mentions "red-green-refactor", or wants integration tests.
+description: Test-driven development. Use when the user wants to build features or fix bugs test-first, mentions "red-green-refactor", or wants integration tests. Also covers authoring or changing Azure Bicep test-first.
 ---
 
 # Test-Driven Development
@@ -14,6 +14,8 @@ When exploring the codebase, read `GLOSSARY.md` (if it exists) so test names and
 Tests verify behavior through public interfaces, not implementation details. Code can change entirely; tests shouldn't. A good test reads like a specification: "user can checkout with valid cart" tells you exactly what capability exists, and it survives refactors because it doesn't care about internal structure.
 
 See [tests.md](tests.md) for examples and [mocking.md](mocking.md) for mocking guidelines.
+
+For the test runner, assertion rules and red signal in PowerShell, C# or Azure Bicep, read `references/<language>.md` (`powershell.md`, `csharp.md`, `bicep.md`).
 
 ## Seams: where tests go
 

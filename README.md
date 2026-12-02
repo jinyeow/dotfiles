@@ -150,7 +150,8 @@ The table is written by hand. `tests/agent-skills.Tests.ps1` fails when a skill 
 | `implement` | mattpocock/skills | Build from a spec/ticket — TDD at seams, review, commit |
 | `implement-spec` | mattpocock/skills | Implement a whole spec with implementer subagents on one integration branch |
 | `redraft` | local | Scrap a hacky fix and redo it properly with what the first attempt taught |
-| `tdd` | mattpocock/skills | Red-green-refactor TDD loop |
+| `tdd` | mattpocock/skills | Red-green-refactor TDD loop, with PowerShell, C# and Azure Bicep references (Bicep: offline build, lint, PSRule, snapshot gates) |
+| `implementer` | local | Coding rules the `implementer` agent preloads, with PowerShell, C# and Bicep references |
 | `code-review` | local (adapted from mattpocock/skills) | Review a diff on Standards, Spec and Bugs plus lenses picked by what it touches; validates findings, rates likelihood × impact, gives a merge verdict; replaces the built-in `/code-review` |
 | `review` | local | Route a review: code to `code-review`, someone else's PR to `pr-review`, documents and plans to `council`, spec-and-tickets fit to `critique-plan` |
 | `walk-me-through-it` | local | Walk me through a diff like a senior mentoring a junior — pair-programming style, chunk by chunk, concise, open to questions |
@@ -175,7 +176,6 @@ The table is written by hand. `tests/agent-skills.Tests.ps1` fails when a skill 
 | `prompt-lint` | local | Score, critique, and rewrite an existing prompt |
 | `azure-boards-organiser` | local | Azure Boards work items — PBIs/Bugs/Tasks, sprint planning |
 | `rfc` | local | Draft and create an Azure DevOps Request for Change (RFC) work item |
-| `bicep-tdd` | local | Offline RED→GREEN loop for authoring Azure Bicep |
 | `bicep-cost` | local | Monthly retail cost estimate for a Bicep template, or the change between two versions, from `bicep snapshot` and the Azure Retail Prices API |
 | `write` | tw93/Waza | De-AI and polish English prose (drafts, READMEs, release notes) |
 | `teach` | mattpocock/skills | Learn a concept over multiple sessions (stateful workspace) |
