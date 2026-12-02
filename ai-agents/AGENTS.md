@@ -73,7 +73,7 @@ Applies to every prompt you author for a downstream model — subagent prompts, 
 - **Make it prove it**. Require evidence before "done" — cite file:line or command output rather than asserting completion. Cuts fabricated status on long runs (hygiene, not a guarantee).
 - **Set provenance rules for research prompts**. Cite sources, quote evidence, say "unknown" when unsupported.
 - **Iterate, don't one-shot**. For artifact-producing prompts (drafts, docs, designs), ask for draft → self-critique → revise, not a single pass.
-- **Never demand the model's private step-by-step reasoning or chain-of-thought**. A prompt like `'explain your reasoning step by step'` can trip Fable's (5 and 5.1) `reasoning_extraction` refusal and fall back to Opus (Claude Code shows a transcript notice; the raw API returns `stop_reason: refusal`). Ask for a short rationale + assumptions + evidence instead.
+- **Never demand the model's private step-by-step reasoning or chain-of-thought**. A prompt like `'explain your reasoning step by step'` can trip a `reasoning_extraction` refusal on current Claude models, Opus and Sonnet included (Claude Code shows a transcript notice; the raw API returns `stop_reason: refusal`). Ask for a short rationale + assumptions + evidence instead.
 
 ## Authoring agent tooling
 

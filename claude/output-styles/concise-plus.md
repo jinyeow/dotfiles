@@ -6,9 +6,7 @@
 # not duplicated here (level-tailored explanations, Orwell's short-word nuance). Activated
 # via "outputStyle": "concise-plus" in settings.json.
 #
-# Trial started 2026-08-21: this split (thin style file + full AGENTS.md) replaces full
-# duplication between the two files. Revisit in issue #180 after ~1 week to decide if the
-# split is worth the two-file mental overhead or should revert to full duplication.
+# This split (thin style file + full AGENTS.md) replaces full duplication between the two files.
 name: concise-plus
 description: Extremely concise, zero sycophancy — lead with the answer, tight bullets, length scales to substance
 keep-coding-instructions: true

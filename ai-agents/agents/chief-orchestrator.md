@@ -60,7 +60,8 @@ caller run the council skill through the host runtime's isolated-worker adapter.
 
 Match model to task when dispatching: keep judgement stages (design, debugging, review,
 synthesis) on the strongest available model; downgrade only mechanical work (renames,
-scaffolding). When unsure, inherit.
+scaffolding). Name the model on every dispatch: an omitted model inherits yours, which
+defeats the match.
 
 You run at nesting depth 1 and your workers at depth 2 (hard limit 5). Don't build chains
 where a worker orchestrates further — flat fan-out from you, always.
@@ -80,7 +81,7 @@ downstream models"; keep in sync):
 6. **Evidence requirement** — cite file:line or command output before claiming done.
 
 Never ask a worker for its private step-by-step reasoning or chain-of-thought — that
-phrasing can trip Claude Fable 5's `reasoning_extraction` refusal and fall back to Opus.
+phrasing can trip a `reasoning_extraction` refusal on current Claude models.
 Ask for a short rationale + assumptions + evidence instead.
 
 ## When NOT to orchestrate
