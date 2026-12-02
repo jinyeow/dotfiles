@@ -314,7 +314,7 @@ Seeded agents:
   dotnet CLI, nullable reference types, structured `ILogger` logging; Microsoft/xUnit
   `src`/`tests/<Proj>.Tests` layout so `<leader>A` resolves counterparts). Preloads the
   `tdd` skill; `model: inherit`.
-- **`bicep-implementer`** — Azure Bicep IaC specialist. Preloads the `bicep-tdd` skill and
+- **`bicep-implementer`** — Azure Bicep IaC specialist. Preloads the `tdd` and `bicep-tdd` skills and
   runs its full offline gate (build/lint/PSRule/snapshot compare/Pester golden fixtures);
   hard boundary: never authenticates to a tenant, no `what-if`, no deploy. `model: inherit`.
 - **`chief-orchestrator`** — coordination-only agent for large/multi-domain tasks: scouts,
