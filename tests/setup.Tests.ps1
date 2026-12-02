@@ -41,7 +41,7 @@ Describe 'setup.ps1 -CleanBackups' -Skip:(-not $IsWindows) {
             $env:LOCALAPPDATA = $tmpHome
             $env:XDG_CONFIG_HOME = $tmpHome
             $output = & pwsh -NoProfile -File $script:SetupScript -CleanBackups -KeepBackups 2 -DryRun 2>&1 | Out-String
-            $LASTEXITCODE | Should -Be 0
+            $LASTEXITCODE | Should -Be 0 -Because $output
             $oldest = [regex]::Escape((Join-Path $dir "$FileName.bak.$($stamps[0])"))
             $newest = [regex]::Escape((Join-Path $dir "$FileName.bak.$($stamps[3])"))
             $output | Should -Match "would remove \(count\): $oldest"
