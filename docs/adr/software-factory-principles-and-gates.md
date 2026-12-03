@@ -18,50 +18,68 @@ model does reliably.
 
 ## Decision
 
-1. **Verifiable objective.** Every spec states its objective as an outcome. It carries a
+1. Verifiable objective. Every spec states its objective as an outcome. It carries a
    verification surface for each acceptance criterion (command or scenario, plus a pass
    condition) and a baseline captured before the change. Done means every check passes, with
    evidence attached.
-2. **Code-health gate.** A change that meets its objective and leaves health at or above the
+2. Code-health gate. A change that meets its objective and leaves health at or above the
    baseline is approvable. Net improvement in the touched code is the aspiration and never
    blocks. Following Google's standard of code review, nothing that definitely worsens health
    merges. Complexity the change introduces is cleaned before merge. Problems it only exposes
    become follow-up issues.
-3. **Scope.** Every changed line traces to the objective. Cleanups are limited to lines already
+3. Scope. Every changed line traces to the objective. Cleanups are limited to lines already
    being changed. A preparatory refactor is its own stacked change, and only when it shrinks
    or simplifies the behaviour change.
-4. **Small, self-contained changes** (Google "Small CLs"): one thing per change, with its tests,
-   build green. Slices are cut for review and rollback, not for context-window size. One
-   builder runs the whole stack for a spec.
-5. **Findings go back to the same builder.** Review and verify findings return to the builder
+4. Small, self-contained changes (Google "Small CLs"): one thing per change, with its tests,
+   build green. Slices are cut for review and rollback. One builder runs the whole stack for a
+   spec.
+5. Findings go back to the same builder. Review and verify findings return to the builder
    that wrote the change, which keeps its context. A fresh fixer is the fallback only when that
    context is lost or the builder returns "needs redesign". Review is capped at 3 rounds and
    verify at 2.
-6. **Human gates.** Spec approval and merge are the scheduled gates. Event-driven gates: a stop
+6. Human gates. Spec approval and merge are the scheduled gates. Event-driven gates: a stop
    rail firing, an irreversible action during a run, and optionally a change plan of more than
    about 3 PRs.
-7. **Budget.** Per spec, as a multiple of a single-agent run on the same task: T0 at most 2x,
+7. Budget. Per spec, as a multiple of a single-agent run on the same task: T0 at most 2x,
    T1 at most 5x, T2 at most 15x plus human review. Both runtimes are on subscription plans, so
    usage is read from the plan allowance. The Phase 0 eval is capped at 25% of either plan's
    weekly allowance.
-8. **Scope of use.** The factory serves every repo the owner writes code in, across Claude Code,
+8. Scope of use. The factory serves every repo the owner writes code in, across Claude Code,
    Codex CLI and Pi, on GitHub and Azure DevOps. Its core is instructions only. Hooks and
    scripts are few, self-contained and fail open, so they can be recreated on locked-down
    machines. The first pilot is this repo only.
-9. **pstack.** Borrow five ideas into the existing skills; don't install the plugin. The ideas:
-   findings carry a repro command; a failing repro lands before its fix; a verdict is bound to
-   the code by patch-id; a per-repo verification map; autonomy set by reversibility.
+9. pstack. Borrow seven ideas into the existing skills; don't install the plugin. The
+   ideas: findings carry a repro command; a failing repro lands before its fix; a verdict is
+   bound to the code by patch-id; a per-repo verification skill; autonomy set by
+   reversibility; corrections become checks (`/correct`); a comment-only reviewer
+   (`/no-comments`).
+10. Inverted pyramid of trust (Lauren Tan, 2026). Rules are enforced at the highest layer
+    that can hold them, in this order: codebase structure, static analysis, verification,
+    prose, human review. `ai-agents/AGENTS.md` keeps a rule-to-enforcer table. A mistake seen
+    twice becomes a check, one class per change, shown failing on the past mistake; its prose
+    rule is then deleted. An introduced workaround is a health regression and blocks. Every
+    new check is seen failing at least once. Each repo gets a verification skill (feature map
+    plus an agent-friendly CLI). One agent is made reliable against it before runs go
+    parallel or unattended.
+11. Comments only for what code can't say. Kept: license headers, behaviour forced by an
+    external tool or platform, public API contract docs, issue links for external
+    constraints, and lint suppressions for faulty rules with a reason. Narration,
+    commented-out code, workaround justifications and "do not remove" notes go; a constraint
+    note becomes a test, type or lint rule. The rule applies to lines a change touches;
+    clearing old comments elsewhere is a separate correction change.
 
 ## Rejected alternatives
 
-- **A/B-testing same-builder against fresh-fixer routing before switching.** Rejected in favour
+- A/B-testing same-builder against fresh-fixer routing before switching. Rejected in favour
   of adopting same-builder now. The Phase 0 baseline acts as the regression check, and the
   routing reverts if acceptance pass rate or cost regresses.
-- **Fresh implementer per ticket in parallel worktrees** (current `implement-spec`). Rejected:
+- Fresh implementer per ticket in parallel worktrees (current `implement-spec`). Rejected:
   it means parallel writers on one spec, and it decomposes for context rather than review.
-- **Google's literal bar, "definitely improves" health, as the blocking gate.** Rejected:
+- Google's literal bar, "definitely improves" health, as the blocking gate. Rejected:
   neutral-health changes that deliver their objective are approvable.
-- **Long-lived lead agents, build swarms and persona roles.** Deferred. Current models stall
+- Prose-first rules (adding a line to AGENTS.md for each correction). Rejected: prose
+  can be skipped and nothing fails, so it is the last resort.
+- Long-lived lead agents, build swarms and persona roles. Deferred. Current models stall
   on peer coordination. They are revisited on each model release.
-- **No human gate at merge** (StrongDM-style). Rejected: it depends on holdout scenarios and
+- No human gate at merge (StrongDM-style). Rejected: it depends on holdout scenarios and
   service twins this setup lacks.
