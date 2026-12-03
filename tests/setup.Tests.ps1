@@ -53,6 +53,40 @@ Describe 'setup.ps1 -CleanBackups' -Skip:(-not $IsWindows) {
             Remove-Item -Path $tmpHome -Recurse -Force -ErrorAction SilentlyContinue
         }
     }
+
+    It 'removes every backup that is a link and keeps the real ones' {
+        # A backup that is a symlink or junction holds no content of its own, so -KeepBackups
+        # does not protect it.
+        $tmpHome = Join-Path ([IO.Path]::GetTempPath()) ('setup-clean-link-backups-' + [guid]::NewGuid())
+        $claudeDir = Join-Path $tmpHome '.claude'
+        $repoFile = Join-Path $tmpHome 'repo-CLAUDE.md'
+        $repoDir = Join-Path $tmpHome 'repo-AGENTS.d'
+        New-Item -ItemType Directory -Path $claudeDir, $repoDir -Force | Out-Null
+        Set-Content -Path $repoFile -Value 'repo'
+        $realBackup = Join-Path $claudeDir 'CLAUDE.md.bak.20260101_120000'
+        $fileLinkBackup = Join-Path $claudeDir 'CLAUDE.md.bak.20260102_120000'
+        $dirLinkBackup = Join-Path $claudeDir 'AGENTS.d.bak.20260102_120000'
+        Set-Content -Path $realBackup -Value 'old content'
+        New-Item -ItemType SymbolicLink -Path $fileLinkBackup -Target $repoFile | Out-Null
+        New-Item -ItemType Junction -Path $dirLinkBackup -Target $repoDir | Out-Null
+        $saved = @{ USERPROFILE = $env:USERPROFILE; LOCALAPPDATA = $env:LOCALAPPDATA; XDG_CONFIG_HOME = $env:XDG_CONFIG_HOME }
+        try
+        {
+            $env:USERPROFILE = $tmpHome
+            $env:LOCALAPPDATA = $tmpHome
+            $env:XDG_CONFIG_HOME = $tmpHome
+            $output = & pwsh -NoProfile -File $script:SetupScript -CleanBackups -KeepBackups 2 -DryRun 2>&1 | Out-String
+            $LASTEXITCODE | Should -Be 0 -Because $output
+            $output | Should -Match "would remove \(link\): $([regex]::Escape($fileLinkBackup))"
+            $output | Should -Match "would remove \(link\): $([regex]::Escape($dirLinkBackup))"
+            $output | Should -Not -Match "would remove .*$([regex]::Escape($realBackup))"
+        }
+        finally
+        {
+            foreach ($name in $saved.Keys) { Set-Item -Path "Env:$name" -Value $saved[$name] }
+            Remove-Item -Path $tmpHome -Recurse -Force -ErrorAction SilentlyContinue
+        }
+    }
 }
 
 Describe 'setup.ps1 Claude bootstrap boundary' {
