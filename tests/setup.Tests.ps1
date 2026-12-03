@@ -87,6 +87,38 @@ Describe 'setup.ps1 -CleanBackups' -Skip:(-not $IsWindows) {
             Remove-Item -Path $tmpHome -Recurse -Force -ErrorAction SilentlyContinue
         }
     }
+
+    It 'keeps a OneDrive backup that carries the reparse-point flag but is not a link' {
+        # OneDrive marks synced files and folders as reparse points (LinkType is empty). They
+        # hold real content. The test cannot create one, so it feeds Remove-OldBackups a fake.
+        . $script:SetupScript -Module bogus *>$null
+        $tmpHome = Join-Path ([IO.Path]::GetTempPath()) ('setup-clean-onedrive-' + [guid]::NewGuid())
+        New-Item -ItemType Directory -Path $tmpHome -Force | Out-Null
+        $placeholder = [pscustomobject]@{
+            Name = 'Profile.bak.20260101_120000'
+            FullName = Join-Path $tmpHome 'Profile.bak.20260101_120000'
+            PSIsContainer = $true
+            Attributes = [IO.FileAttributes]::Directory -bor [IO.FileAttributes]::ReparsePoint
+            LinkType = $null
+        }
+        Mock Get-ChildItem { $placeholder }
+        Mock Remove-Item { }
+        $saved = @{ USERPROFILE = $env:USERPROFILE; LOCALAPPDATA = $env:LOCALAPPDATA; XDG_CONFIG_HOME = $env:XDG_CONFIG_HOME }
+        try
+        {
+            $env:USERPROFILE = $tmpHome
+            $env:LOCALAPPDATA = $tmpHome
+            $env:XDG_CONFIG_HOME = $tmpHome
+            Remove-OldBackups *>$null
+            Should -Invoke Remove-Item -Times 0 -Exactly
+        }
+        finally
+        {
+            foreach ($name in $saved.Keys) { Set-Item -Path "Env:$name" -Value $saved[$name] }
+            # Remove-Item is mocked in this test.
+            [IO.Directory]::Delete($tmpHome, $true)
+        }
+    }
 }
 
 Describe 'setup.ps1 Claude bootstrap boundary' {
