@@ -26,7 +26,8 @@
     overwritten silently — inspect with `git diff` and commit what you want to keep.
 
 .PARAMETER CleanBackups
-    Remove old backup files (.bak.TIMESTAMP) left by previous runs.
+    Remove old backup files (.bak.TIMESTAMP) left by previous runs. A backup that is a
+    symlink or junction holds no content, so it is always removed.
 
 .PARAMETER KeepBackups
     When -CleanBackups is set: keep this many of the most recent backups per file. Default: 5. 0 = no limit.
@@ -178,7 +179,7 @@ function New-Junction ([string]$Link, [string]$Target)
     # Idempotent: if the link already exists as a junction pointing at $Target, leave it.
     # Without this, re-running a module backs the link up to a .bak.TIMESTAMP junction and
     # recreates it on every run — churn that also pollutes ~/.claude/skills/ with stale
-    # backup junctions (which -CleanBackups can't prune, since it only scans files).
+    # backup junctions (-CleanBackups does not scan ~/.claude/skills/).
     # Get-Item is deliberate: Test-Path follows links and misses dangling managed entries.
     $existing = Get-Item -LiteralPath $Link -Force -ErrorAction SilentlyContinue
     if ($existing)
@@ -2369,17 +2370,36 @@ function Remove-OldBackups
         (Join-Path $env:LOCALAPPDATA 'Packages\Microsoft.WindowsTerminal_8wekyb3d8bbwe\LocalState')
     ) | Where-Object { Test-Path $_ -PathType Container }
 
+    # Directories count only as links: a backed-up junction is a directory reparse point.
     $allBackups = @(foreach ($dir in $searchDirs)
         {
-            Get-ChildItem -Path $dir -File -ErrorAction SilentlyContinue |
-                Where-Object { $_.Name -match '\.bak\.(\d{8}_\d{6})$' }
+            Get-ChildItem -Path $dir -ErrorAction SilentlyContinue |
+                Where-Object { $_.Name -match '\.bak\.(\d{8}_\d{6})$' } |
+                Where-Object { -not $_.PSIsContainer -or ($_.Attributes -band [IO.FileAttributes]::ReparsePoint) }
         })
 
     if ($allBackups.Count -eq 0) { Write-Info 'No backup files found.'; return }
 
-    $cutoff = if ($MaxBackupAgeDays -gt 0) { (Get-Date).AddDays(-$MaxBackupAgeDays) } else { $null }
     $removed = 0
-    $groups = $allBackups | Group-Object { $_.FullName -replace '\.bak\.\d{8}_\d{6}$', '' }
+    # A backup that is a symlink or junction holds no content of its own, so it is always removed.
+    $linkBackups = @($allBackups | Where-Object { $_.Attributes -band [IO.FileAttributes]::ReparsePoint })
+    foreach ($link in $linkBackups)
+    {
+        if ($DryRun)
+        {
+            Write-Info "[DRY RUN] would remove (link): $($link.FullName)"
+        }
+        else
+        {
+            Remove-Item -LiteralPath $link.FullName -Force
+            Write-Ok "Removed (link): $($link.FullName)"
+        }
+        $removed++
+    }
+
+    $cutoff = if ($MaxBackupAgeDays -gt 0) { (Get-Date).AddDays(-$MaxBackupAgeDays) } else { $null }
+    $realBackups = @($allBackups | Where-Object { -not ($_.Attributes -band [IO.FileAttributes]::ReparsePoint) })
+    $groups = $realBackups | Group-Object { $_.FullName -replace '\.bak\.\d{8}_\d{6}$', '' }
 
     foreach ($group in $groups)
     {
