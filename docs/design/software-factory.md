@@ -1,0 +1,375 @@
+# Software Factory: design and plan
+
+Date: 2026-12-03 · Status: accepted design; implementation not started. Decisions: [ADR](../adr/software-factory-principles-and-gates.md).
+
+---
+
+## 0. TL;DR
+
+1. **The ladder is real, but only its lower rungs pay off today.** Adopt these rungs:
+   - one goal plus a verification surface
+   - read-only fan-out
+   - effort scaling
+   - builder, reviewer and verifier working as a pair
+   - one manager thread
+
+   Defer long-lived leads and build swarms. Use a swarm only for read-only bug-bash and security sweeps.
+2. **Core rule: many readers, one writer.** Anthropic, Cognition and the Claude Code subagent guidance all reach this conclusion independently.
+   - Parallelise reading: research, review lenses, verification scenarios, bug hunting.
+   - Keep writing to one builder per spec.
+3. **Decompose for the reviewer, not for the context window.** Small CLs, stacked, are about reviewability and rollback. They are not about fitting under ~150k tokens. The current `to-tickets` and `implement-spec` decompose for context, with a fresh implementer per ticket. That is the pattern the recap and Anthropic's harness post say to retire.
+4. **The principles fit Google's standard almost exactly.** They are written down as four checkable gates:
+   - Verifiable objective
+   - Health floor
+   - Scope trace
+   - Small self-contained change
+
+   Every other source reviewed agrees. Section 4 lists five tensions and how each is resolved.
+5. **Borrow from pstack; don't install it.** It overlaps heavily with what this repo already has, and it is Cursor-first and heavy on tokens. Five ideas are worth taking; see section 3.
+6. **Measure before restructuring.** Build a small replay eval first, using past issues and PRs from this repo, so each harness change is judged on evidence. That applies the "verifiable" principle to the factory itself.
+
+---
+
+## 1. Synthesis of "What Comes After Loops", corrected against primary sources
+
+| Rung | Recap's claim | What the primary sources say | Use it? |
+|---|---|---|---|
+| 1. One agent + goal + self-check | Give outcomes, not steps. Models now keep going on their own, so `/go` and Ralph loops are obsolete. | Codex `/goal` exists: "keep working … toward a verifiable stopping condition", written as outcome, verification surface and constraints. Claude Code best practices say "looks done is all it has to go on" without something to run. No `/go` command could be verified. | **Yes. This is the foundation.** |
+| 2. Fan-out | Only for truly independent work, such as research or bug hunting. Spec→ticket→subagent decomposition is now harmful. | Anthropic: multi-agent fits poorly with "most coding tasks", and "two subagents editing the same file … recipe for conflict". Cognition (Apr 2026): "agents contribute intelligence while writes stay single-threaded." | **Yes, for reads only.** |
+| 3. Effort scaling | Send hard sub-problems to a stronger model and cheap work to a cheaper one. | Anthropic advisor tool (Apr 2026): the executor consults an Opus advisor at hard decisions, at +2.7 SWE-bench and −11.9% cost. Anthropic's research system already had effort-scaling rules. | **Yes.** The repo's routing already does this; the advisor pattern is missing. |
+| 4. Pairs (builder ↔ QA) | Builder → reviewer → verifier, with findings sent back to the *same* builder (claimed 38% cheaper). At most 3 review rounds and 2 verify rounds. | Anthropic harness post (Mar 2026): planner/generator/evaluator, GAN-inspired, 3 QA rounds, sprint construct removed. "Every component in a harness encodes an assumption about what the model can't do." Evaluator lift exists only at the edge of capability. | **Yes**, with verification depth set by risk. **Decided: adopted now** (2026-12-03). The claim rests on n≈10, so Phase 0 metrics act as the regression check. |
+| 5. Manager thread | One "chief of staff" thread delegates to the other threads. | Codex subagents and threads exist. "Manager thread" could not be verified as an official term. | **Yes**, as a thin orchestrator plus a shared worklog. |
+| 6. Long-lived leads | Not reliable yet. Agents build bureaucracy and stall. | Anthropic (Aug 2026): agents "stumble" as long-lived peers without hierarchy. Failure modes include conformity, queue flooding, turf wars and collusion. "Coordination doesn't naturally emerge from stronger intelligence." | **No.** Revisit with each model release. |
+| 7. Swarms | Work for independent tasks like vulnerability hunting (21→266 finds), and fail for tangled build work. | True, but **tokens per vulnerability were comparable within the core directories**; the swarm mostly found more by covering more ground. The Navier-Stokes run was a flat messaging swarm producing a disputed disproof. The Minecraft run was n=1. | **Only for read-only bug-bash and security sweeps**, and optional. |
+
+Factual corrections to the recap:
+- The talk premiered at DevDay **San Francisco on 2026-09-29** (Pathak & Provencher). The Tokyo edition was on **2026-10-20**.
+- The exact ladder could not be confirmed against a transcript.
+- In the Anthropic post, the sprint construct was removed in **V2** of the harness.
+
+**The lesson that survives every source:** a harness should get *simpler* as models improve. Each component should record which assumption it encodes, so it can be tested again and delete it when the assumption stops holding (see §6.8).
+
+---
+
+## 2. The current setup, mapped to the ladder
+
+The repo already has most of a factory. The chain is:
+
+`grill-with-docs → [council] → to-spec → [to-hld] → to-tickets → critique-plan → implement / implement-spec → code-review → prove-it → refine-until-ready → [cross-examine] → to-pullrequest → wrapup / retro`
+
+It already runs on three runtimes, and the pieces map to the ladder as follows:
+- **Fan-out:** the `code-review` lenses, each with an independent validator.
+- **Cross-model review:** the Codex MCP second opinion.
+- **Rails:** `refine-until-ready` caps on cycles, scope breach, size budget, oscillation and no-progress.
+- **Proof levels:** `prove-it`, from 1 (asserted) to 5 (reproduced).
+- **Worklog:** project-brain `STATUS.md`.
+- **Guardrails:** destructive-git and AI-reference guards.
+
+Here is where it diverges from the target:
+
+| # | Gap | Evidence | Why it matters |
+|---|---|---|---|
+| G1 | The spec template has no acceptance criteria or verification section | The `to-spec` template has only Problem, Solution, User Stories, Decisions, Testing, Out of Scope. Yet `AGENTS.md:127` *requires* "acceptance criteria with how each one is verified". | It breaks principle (a) at the source. |
+| G2 | Work is decomposed for the context window | `to-tickets:33` says "sized to fit in a single fresh context window". `implement-spec` uses a fresh implementer per ticket, in parallel worktrees, with a merger agent. | This is the pattern the recap and Anthropic retired, and it means parallel writers. |
+| G3 | Two inconsistent fix paths, both fresh-agent | `implement-spec` makes one fresh-implementer pass with no loop. `fix-findings` uses fresh fixers per unit. | It contradicts the adopted same-builder routing. `implement-spec` also skips prove-it. |
+| G4 | No explicit code-health floor or bar | The rubric blocks on severity, spec and convention, but has no "health ≥ baseline" gate and no "introduced vs exposed" rule. | Principles (b) and (c) aren't enforced. |
+| G5 | Verification depth isn't tied to risk | prove-it runs everywhere or nowhere. | Wasted effort inside the model's capability, and too little at its edge. |
+| G6 | Human gates block AFK runs | `tdd` says "No test … at an unconfirmed seam". `to-spec` and `to-tickets` also wait for approval. | The factory can't run unattended between the spec gate and the PR gate. |
+| G7 | No advisor or escalation pattern | Nothing in the repo implements one. | Missing effort-scaling rung. |
+| G8 | Drift | ADRs name skills that no longer exist. GLOSSARY has stale "fleet launcher" terms. `implement` lost its worktree step. `ask-matt`, `router` and `review` overlap. `implement-spec` names no model, against `AGENTS.md:38`. | Agents read stale instructions. |
+| G9 | Codex and Pi review loops unproven | The findings-store write path on Codex has gaps. The Pi path was never run live. | Cross-model review is the strongest lever and is the shakiest part. |
+
+---
+
+## 3. pstack: what it is and what to borrow
+
+**Most likely meaning:** Lauren Tan's ("poteto") **pstack**, at `cursor/plugins/pstack`. It is MIT-licensed, v0.15.50 as of 2026-12-02, and installs in Claude Code with `/plugin marketplace add cursor/plugins`. Its tagline is "go fast, go deep first… write less, but higher quality code."
+- **Size:** 59 skills, including 24 one-line principles. A `/poteto-mode` router copies a playbook's steps into a todo list.
+- **Planning:** "the best spec is code." Prototypes settle forks instead of plans.
+- **Review:** multi-model adversarial `/interrogate`. A finding survives only if a rerun command proves it.
+- **Merging:** stacked PRs land bottom-up. A verdict must come from an agent that did not write the code, and `git patch-id` checks that a verdict still covers the code after a rebase.
+- **Parallelism:** `/swarm` and `/arena`.
+- **Models:** per-role model file.
+
+(Not to be confused with `no-session/pstack`, a small gstack fork for solo founders.)
+
+**Borrow:**
+1. **Findings must carry a repro command.** A review finding without a command that demonstrates it is advisory only. This cuts the "reviewer always finds something" churn that Anthropic warns about, and it fits the verifiability principle.
+2. **Failing repro lands before the fix,** as a separate commit, for bug fixes.
+3. **The verdict is bound to the code by patch-id.** Evidence goes stale automatically when code changes after review or verification.
+4. **Project-local verification skill** (`/create-verification-skill`). Each repo gets a generated "how to verify things here" map: commands, surfaces and fixtures. The builder and verifier both read it instead of rediscovering it.
+5. **Reversibility-based autonomy.** "Just do it" for reversible actions, pause for irreversible ones. This is the same as Amazon's one-way and two-way doors.
+
+**Don't borrow:**
+- **"No planning."** It conflicts with gate V: the verification contract is written *before* code.
+- **Arena and swarm for writes.** It is the parallel-writer pattern again, and expensive.
+- **Cursor-only automation.**
+
+For comparison, gstack is role- and product-led with heavy upfront planning. Its useful idea is **deleting skills that lose to a plain prompt in evals**, which belongs in §6.8.
+
+---
+
+## 4. Principles: synthesis and tensions
+
+### 4.1 The principles as gates
+
+| Gate | Rule | Source alignment | How an agent checks it |
+|---|---|---|---|
+| **V: Verifiable objective** | The spec states the objective as an outcome, plus a *verification surface*: commands, scenarios and pass conditions, with a baseline captured *before* the change. "Done" means every check passes, with evidence attached. | Codex `/goal`; Claude Code best practices; Meta and Phabricator test plans; Anthropic evaluator; pstack prove-it-works | Spec lint (critique-plan); prove-it evidence bound to the commit |
+| **H: Health floor** | No change introduces a degradation in health. Complexity the change *introduces* is cleaned now. Problems it merely *exposes* get a follow-up issue. | Google "Standard" and "Pushback"; Microsoft CSE | A reviewer lens with a baseline-vs-branch comparison: lint, analyzer and test counts, complexity deltas |
+| **S: Scope trace** | Every changed line traces to the objective. No drive-by refactors, no speculative generality. | Google "over-engineering"; GitLab MVC; `ai-agents/AGENTS.md` "surgical changes" | A scope lens. `refine-until-ready` already has scope-breach and size-budget rails. |
+| **C: Small, self-contained change** | Each change does one thing, includes its tests, leaves the build green, and ships any new API together with its usage. Size is about concept and spread; ~100 lines is the default and above ~400 needs a reason. Structural tidying goes in its own commit or CL, stacked ahead of the behaviour change. | Google "Small CLs"; Beck *Tidy First?*; Shopify; DORA small batches, which matter *more* with AI | Diff-size and spread check; "structure vs behaviour" commit check |
+
+### 4.2 Tensions and conflicts with these principles
+
+| # | Tension | Recommended resolution |
+|---|---|---|
+| T1 | **Google's bar is "definitely improves" health; ours is "keeps it the same or improves."** Google's is stricter on paper, so a neutral-health change passes ours and not Google's literal wording. | Use **two levels**. The *gate* (blocking) is health ≥ baseline and the objective met. The *aspiration* (non-blocking) is net improvement in the touched code. In Google's usage, "improves" already counts the delivered functionality, so in practice the two readings agree. **Decided: yes** (Q1). |
+| T2 | **Boy Scout Rule** says leave the campground cleaner, which pulls against "never expand scope." | Clean only **inside the lines already being changed**; Google allows "small cleanups such as fixing a local variable name". Everything adjacent becomes a follow-up issue (Microsoft: "don't block the current PR due to issues that are out of scope"). |
+| T3 | **Preparatory refactoring** ("make the change easy, then make the easy change"; Beck, Fowler, Google) can look like scope expansion. | Minimality is measured **per change, not per objective**. A behaviour-preserving prep change is in scope only if it **shrinks or simplifies** the behaviour change. It must be stacked separately, pinned by tests, and must name the change it enables, so Beck's "pointless tidying" criticism doesn't apply. |
+| T4 | **"Clean it up later"** is how health erodes. | Follow Google's rule: complexity *introduced* by this change must be cleaned before merge, and "later" isn't allowed. Pre-existing problems get a ticket, with no TODO-and-forget. |
+| T5 | **Verification overhead vs small changes, and design-doc culture vs iteration** | Use Amazon's door test. For **one-way doors** (schemas, public interfaces, data formats, deletion, production config), write a heavier spec, have a human approve it, and verify more deeply. For **two-way doors**, use a light spec plus its verification surface, and iterate. The overhead per change stays fixed because the test plan is part of the change, as in Meta's model. |
+
+One more conflict, with the **AI-review literature**. Anthropic warns: "A reviewer that's asked to find problems will always find something. If you fix every finding, you end up with extra abstraction layers." So **review findings themselves are a scope-creep vector.** The rule should be: only *introduced, blocking, reproducible* findings must be fixed; nits are labelled and never block, as in Google's "Nit:" convention.
+
+The research found **no source that contradicts** these core principles. Meta's "move fast" was softened years ago ("move fast with stable infrastructure"), and Google SRE's error budget shows how speed and the health gate coexist.
+
+---
+
+## 5. Target design
+
+### 5.1 Shape
+
+```
+                ┌──────────────────────────────────────────────┐
+  human ⇄ Orchestrator (manager thread, no write tools)          │
+                │ reads/writes: GitHub issue (spec of record), │
+                │ project-brain STATUS.md (worklog)            │
+                └───────┬──────────────────────────────────────┘
+                        │ one spec = one run
+   ┌────────────────────▼─────────────────────────────┐
+   │ S1 SPEC  (human gate: approve spec + verification)│
+   └────────────────────┬─────────────────────────────┘
+                        ▼
+   ┌───────────────────────────────────────────────────┐
+   │ S2 CHANGE PLAN: ordered stack of small changes    │  ← decomposed for
+   │   (tidy → behaviour → cleanup), not context-sized │    review, not context
+   └────────────────────┬──────────────────────────────┘
+                        ▼
+   ┌───────────────── per change in the stack ─────────────────┐
+   │ S3 BUILDER (one, long-lived for the whole spec; compacts) │
+   │      ⇅ findings (≤3 rounds)                                │
+   │ S4 REVIEWER pair: fresh, cross-model, parallel lenses      │  many readers
+   │      ⇅ failures (≤2 rounds)                                │
+   │ S5 VERIFIER: acceptance scenarios, fan-out per scenario,   │  one writer
+   │    depth set by risk tier                                  │
+   └────────────────────┬───────────────────────────────────────┘
+                        ▼
+   ┌───────────────────────────────────────────────────┐
+   │ S6 DELIVER: stacked draft PRs + evidence          │
+   │   (human gate: merge)                             │
+   └────────────────────┬──────────────────────────────┘
+                        ▼
+   S7 LEARN: retro → harness assumption register → eval replay
+```
+
+### 5.2 Roles (keep it to four)
+
+| Role | Writes? | Default model (to be evaluated) | Notes |
+|---|---|---|---|
+| Orchestrator | No | Session model | Holds the goal, the worklog and the stop rails. Dispatches and never edits. This is `chief-orchestrator`, slimmed. |
+| Builder | **Yes, and the only writer** | Opus 5.5, high | One per spec. It keeps its context across review and verify rounds; review and verify findings come back to it (decided). A fresh fixer is used only when the builder's context is lost or it returns "needs redesign". Can call an **advisor** (Fable) when stuck, with a `max_uses` cap. |
+| Reviewer | No | Codex (gpt-5.6-sol) plus Claude lenses on Sonnet or Opus | Fresh context and a different model from the builder (correlated blind spots are pstack's main critique). Applies the §4.1 rubric. Findings carry a repro command. |
+| Verifier | Writes only test and evidence artifacts | Sonnet, or a cheap browser/CLI-capable model | Runs the spec's verification surface on base and branch (prove-it) and fans out per scenario. |
+
+Explicitly **no** extra personas such as designer, ops, security lead or PM. The Minecraft run, the recap author's own persona trial and Anthropic's research all show persona proliferation turning into bureaucracy. Security and performance stay as **reviewer lenses** that switch on by trigger, as they do today.
+
+### 5.3 Spec contract (S1)
+
+Add this to the `to-spec` template. It fixes G1:
+
+```
+## Objective           outcome, not steps ("p95 < 200 ms", not "add caching")
+## Non-goals           explicit out-of-scope list
+## Door type           one-way | two-way  (+ why)
+## Risk tier           T0 routine | T1 edge-of-capability | T2 one-way/irreversible
+## Baseline            commands run on main + captured results (before the change)
+## Acceptance criteria each AC: id · scenario · command/surface · pass condition
+## Health floor        checks that must not regress (lint, analyzer, tests, perf budget)
+## Change plan         ordered stack: [tidy] → [behaviour] → … ; each with its ACs
+```
+
+**Spec lint** (critique-plan) rejects a spec where any of the following hold:
+- an acceptance criterion has no command or pass condition
+- a one-way door has no human sign-off
+- the baseline is missing
+
+### 5.4 Change plan (S2), replacing to-tickets and implement-spec decomposition
+
+- A slice is a **reviewable, revertible, self-contained change**, not a context-window-sized ticket.
+- The **builder executes the stack sequentially** and lets compaction handle context.
+- Parallel worktrees only for **genuinely disjoint** specs, never for slices of the same spec.
+- Each slice:
+  - **One thing.** A tidy slice changes structure only; a behaviour slice changes behaviour only.
+  - **Ships its tests and its AC checks.**
+  - **Leaves the build green.**
+  - **Size:** about 100 changed lines by default; over about 400, or over about 10 files, it needs a stated reason.
+
+### 5.5 Review (S4): rubric changes
+
+- **Blocking:** only *introduced* findings that are HIGH or MED severity, a spec miss, a health-floor regression, or a scope breach, **and** carry a repro command or exact evidence.
+- **Nits:** labelled `Nit:` and never block. The builder may decline them.
+- **Exposed pre-existing problems:** filed as follow-up issues (`needs-triage`), never fixed in this change.
+- **Verdict:** follows the Google standard. "LGTM with comments" is allowed.
+- **Rounds:** at most 3. Then escalate to the human with the open findings.
+
+### 5.6 Verification (S5): depth by risk tier
+
+| Tier | When | Verification |
+|---|---|---|
+| T0 | Routine, well inside model capability | Unit tests and lint from the spec. The builder self-verifies and the reviewer spot-checks the evidence. No separate verifier. |
+| T1 | At the edge of capability: concurrency, sync, migrations, cross-runtime behaviour | A separate verifier runs prove-it base-vs-branch on every acceptance criterion. Proof level ≥ 4. |
+| T2 | One-way doors, production config, security-sensitive | T1 plus a human review of the evidence before merge. |
+
+This follows Anthropic's finding that an evaluator adds lift only at the edge of capability, and keeps cost proportional.
+
+### 5.7 State and evidence
+
+- **Spec of record:** the GitHub issue, labelled `ready-for-agent`.
+- **Worklog:** project-brain `STATUS.md`, already auto-loaded. It records goal, stack position, round counts and blockers.
+- **Findings:** the existing JSONL store.
+- **Evidence:** one file per acceptance criterion, keyed by commit and patch-id (borrowed from pstack). Evidence is stale if the patch-id changes.
+- **PRs:** stacked drafts. The PR body contains what and why, the test plan, an evidence table, and the follow-up issues that were filed.
+
+### 5.8 Stop rails
+
+- Keep the `refine-until-ready` rails.
+- Add a **token and time budget per spec**, declared in the spec.
+- Add a **stall detector**: no AC moved from fail to pass in N rounds.
+- On any rail, stop, write `STATUS.md` and ping the human. Never widen scope to get unstuck.
+
+### 5.9 Portability: every repo the owner writes code in
+
+- **Runtimes:** Claude Code, Codex CLI and Pi. The contract lives in portable skills and `ai-agents/AGENTS.md`. Runtime-specific parts stay thin adapters.
+- **Trackers and hosts:** GitHub and Azure DevOps. `to-pullrequest` already handles both; the spec of record and evidence must too.
+- **Locked-down machines:** no `git clone`; hooks and scripts run only when the script file is created on the machine itself.
+  - The factory's **core is instructions**: skills and markdown.
+  - Enforcement hooks and scripts stay **few, small and self-contained**, with no dependencies between script files, so recreating them on such a machine is cheap. They are listed in one manifest.
+  - Hooks fail open, so a hook that hasn't been recreated yet leaves the rule standing as written guidance.
+  - Out of scope for the pilot.
+- **Stacked PRs:** they degrade to sequential PRs where the host or tooling can't stack.
+
+
+### 5.10 Human gates
+
+There are two scheduled gates, **spec approval** and **merge**, plus three that are event-driven. The research supports this split (see Q3).
+- **Rail escalation:** when a stop rail fires, or review or verify runs out of rounds, the factory stops and asks.
+- **Irreversible action:** pause before any one-way-door action during a run, such as a live data migration, deploy, production config change, deletion, or a push to a shared branch. T2 also adds a human review of the evidence before merge.
+- **Large multi-PR plans (optional):** a quick look at the change plan before building, when the stack has more than about 3 PRs or crosses a one-way door. pstack waits for the operator's go at this point.
+
+### 5.11 Budget
+
+Both runtimes are on subscription plans, so the binding limit is the plans' usage allowance, read from each tool's plan-usage readout before and after a run. Budgets are multiples of a **single-agent run on the same task**, because that is what the research reports ratios against:
+
+| Tier | Budget per spec | Basis |
+|---|---|---|
+| T0 routine | <= 2x single-agent | evaluator lift is small inside model capability |
+| T1 edge of capability | <= 5x | multi-agent vs single-agent token ratio (~15x vs ~4x chat) |
+| T2 irreversible | <= 15x, plus human | Anthropic harness V2 vs solo ($124.70 vs $9) |
+
+- At 70%, the run writes a STATUS.md note and continues. At 100%, it stops and escalates, like any other rail.
+- Budgets are backstops, not targets: token spend explained ~80% of performance variance in Anthropic's research system, so tight caps cost quality. The stall rails catch loops.
+- **Phase 0 budget:** one uncapped calibration issue, run as a single agent and through the current pipeline. Then 6 to 8 issues x 2 arms, each run capped at 3x its arm's calibration figure. The whole eval is capped at about 20x the calibration pipeline run and at 25% of either plan's weekly allowance, whichever comes first.
+
+---
+
+## 6. Implementation plan
+
+Each phase is itself a small change with a verification step. The order puts measurement first so that later phases are judged on data.
+
+| Phase | Change | Verify by | Closes |
+|---|---|---|---|
+| **0. Baseline eval** | Pick 6 to 10 closed issues/PRs in this repo with known-good outcomes. Write a `factory-eval` replay script: run the pipeline from the issue on the parent commit, then score with a blind judge. | Metrics recorded for the *current* pipeline: AC pass rate, changed lines vs. the reference, out-of-scope lines, review rounds, tokens/cost, wall time. | (measurement) |
+| **1. House-keeping** | Fix the drift in G8: stale ADR references, GLOSSARY, the `implement` worktree step, router overlap, and model naming in `implement-spec`. | `git diff --check`; grep shows no references to missing skills; existing Pester suites green. | G8 |
+| **2. Principles + rubric** | Add the §4.1 gates to `ai-agents/AGENTS.md` (short). Update `_shared/review-rubric.md` and `lenses.md` with the health floor, introduced-vs-exposed, nits, scope lens, and the repro-command requirement. | Run code-review on 3 seeded fixture diffs (scope creep, introduced complexity, exposed debt). Each gets the expected verdict. | G4 |
+| **3. Spec contract** | Apply the §5.3 template to `to-spec`. Add the spec-lint checks to `critique-plan`. | Lint rejects 3 fixture specs (missing AC command, missing baseline, unsigned one-way door) and accepts 1 good one. | G1 |
+| **4. Change plan + single builder** | Rework `to-tickets` and `implement-spec` around slices that are reviewable stacks executed by one builder. Route review and verify findings back to the **same builder**; `fix-findings` becomes the fallback. | The Phase-0 eval shows AC pass rate ≥ baseline and cost ≤ baseline. If it regresses, revert the routing. | G2, G3 |
+| **5. Risk-tiered verification** | Add the tier to the spec. `refine-until-ready` and `prove-it` scale depth by tier. Add a per-repo `verify` map, adapted from pstack's verification-skill idea. | The eval shows T0 runs skip the verifier with no drop in AC pass rate. T1 fixtures are caught. | G5 |
+| **6. AFK mode** | Pre-agreed seams in the spec unblock `tdd`. Two human gates only, spec and merge. Add the stop rails and budget from §5.8. Wire the advisor escalation. | An end-to-end unattended run on one eval issue completes, or stops cleanly at a rail with an accurate STATUS.md. | G6, G7 |
+| **7. Cross-model hardening** | Fix the Codex findings-store write path. Run the Pi review path live once. | The reviewer on Codex writes findings that the builder consumes in an eval run. | G9 |
+| **8. Harness assumption register** | Add `docs/agents/harness-assumptions.md`, with one row per component: the assumption, the evidence, and "delete when…". Re-run the eval on each new model and delete components that no longer help, as gstack does with skills that lose to a plain prompt. | The register exists and the eval script reports per-component ablation. | Keeps the harness getting simpler over time |
+
+**Deferred, revisited per model release:** long-lived leads, build swarms, persona roles.
+
+**Optional:** a read-only `bug-bash` swarm skill, made of fan-out hunters plus dedupe and validator. It is the one place swarms pay off today.
+
+---
+
+## 7. Decisions
+
+Recorded in the [ADR](../adr/software-factory-principles-and-gates.md):
+
+- A change that meets its objective with neutral health is approvable. Health >= baseline is the gate; improvement is the aspiration.
+- The factory serves every repo the owner writes code in (see §5.9). The first pilot is this repo only.
+- Human gates: spec approval and merge, plus the event-driven gates in §5.10.
+- Review and verify findings go back to the same builder.
+- pstack: borrow the five ideas in §3; don't install the plugin.
+- Budget: §5.11.
+
+---
+
+## Sources (primary where reachable)
+
+**Anthropic**
+- Harness design for long-running apps (2026-03-24): https://www.anthropic.com/engineering/harness-design-long-running-apps
+- Patterns and problems in emerging multiagent systems (2026-08-13): https://anthropic.com/research/multiagent-systems
+- The advisor strategy (2026-04-09): https://claude.com/blog/the-advisor-strategy
+- Subagents in Claude Code (2026-04-07): https://claude.com/blog/subagents-in-claude-code
+- Building effective agents: https://www.anthropic.com/engineering/building-effective-agents
+- How we built our multi-agent research system: https://www.anthropic.com/engineering/multi-agent-research-system
+- Effective harnesses for long-running agents: https://www.anthropic.com/engineering/effective-harnesses-for-long-running-agents
+- Claude Code best practices: https://code.claude.com/docs/en/best-practices
+
+**OpenAI** (search results only; these pages were blocked in this session)
+- DevDay 2026: https://openai.com/devday/2026/
+- Follow goals in Codex: https://developers.openai.com/codex/use-cases/follow-goals
+- Codex subagents: https://developers.openai.com/codex/subagents
+- Navier-Stokes solution: https://openai.com/index/navier-stokes-solution/
+
+**Others on multi-agent and factories**
+- Cognition, Don't build multi-agents: https://cognition.ai/blog/dont-build-multi-agents
+- Cognition, Multi-agents: what's actually working: https://cognition.ai/blog/multi-agents-working
+- StrongDM software factory: https://discover.strongdm.com/blog/the-strongdm-software-factory-building-software-with-ai
+- Minecraft agents (Tom's Hardware): https://www.tomshardware.com/tech-industry/artificial-intelligence/ai-agent-swarms-unleashed-in-minecraft-to-build-a-thriving-civilization-50-agent-teams-fail-after-falling-into-paralyzing-bureaucracy
+
+**Skill packs**
+- pstack: https://github.com/cursor/plugins/tree/main/pstack
+- gstack: https://github.com/garrytan/gstack
+- superpowers: https://github.com/obra/superpowers
+- Matt Pocock's skills: https://github.com/mattpocock/skills
+
+**Google eng-practices**
+- The standard of code review: https://google.github.io/eng-practices/review/reviewer/standard.html
+- Small CLs: https://google.github.io/eng-practices/review/developer/small-cls.html
+- Also the looking-for, pushback and speed pages, and CL descriptions.
+
+**Engineering practices**
+- Microsoft CSE Playbook, pull requests: https://microsoft.github.io/code-with-engineering-playbook/code-reviews/pull-requests/
+- Microsoft CSE Playbook, reviewer guidance: https://microsoft.github.io/code-with-engineering-playbook/code-reviews/process-guidance/reviewer-guidance/
+- GitLab product principles: https://handbook.gitlab.com/handbook/product/product-principles/
+- GitLab iteration: https://handbook.gitlab.com/handbook/engineering/workflow/iteration
+- Shopify, great code reviews: https://shopify.engineering/great-code-reviews
+- Stripe, online migrations: https://stripe.com/blog/online-migrations
+- Stripe Minions: https://stripe.dev/blog/minions-stripes-one-shot-end-to-end-coding-agents
+- Meta developer workflow: https://developers.facebook.com/blog/post/2022/11/15/meta-developers-workflow-exploring-tools-used-to-code/
+- Meta Diff Risk Score: https://engineering.fb.com/2025/08/06/developer-tools/diff-risk-score-drs-ai-risk-aware-software-development-meta/
+- Kent Beck, separate tidying: https://tidyfirst.substack.com/p/management-separate-tidying
+- Fowler, preparatory refactoring: https://martinfowler.com/articles/preparatory-refactoring-example.html
+- DORA, working in small batches: https://dora.dev/capabilities/working-in-small-batches/
+- DORA 2024 report: https://dora.dev/report/2024
+- Google SRE error budget policy: https://sre.google/workbook/error-budget-policy/
+- Thoughtworks Radar, complacency with AI-generated code: https://www.thoughtworks.com/radar/techniques/complacency-with-ai-generated-code
+- Uber uReview: https://www.uber.com/blog/ureview/
+- Amazon 2016 shareholder letter (one-way and two-way doors): https://www.aboutamazon.com/news/company-news/2016-letter-to-shareholders
+
+Caveat: the OpenAI pages, the Minecraft report, cognition.ai and the GitHub blog were read from search snippets only.
