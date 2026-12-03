@@ -66,7 +66,7 @@ Describe 'setup.ps1 Claude bootstrap boundary' {
         $installEnd = $source.IndexOf('function Install-Pi', $installStart)
         $installBody = $source.Substring($installStart, $installEnd - $installStart)
         $installBody.IndexOf('if (-not (Confirm-ClaudeCli))') | Should -BeGreaterOrEqual 0
-        $installBody.IndexOf('if (-not (Confirm-ClaudeCli))') | Should -BeLessThan $installBody.IndexOf('New-FileSymlink -Link (Join-Path $claudeDir ''settings.json'')')
+        $installBody.IndexOf('if (-not (Confirm-ClaudeCli))') | Should -BeLessThan $installBody.IndexOf('$fileLinks = [ordered]@{')
     }
 
     It 'previews the native bootstrap without mutating Claude state in dry-run' {
@@ -1810,6 +1810,82 @@ Describe 'setup.ps1 claude module AGENTS.d' {
             $env:USERPROFILE = $origUP
             Remove-Item -Path $tmpHome -Recurse -Force -ErrorAction SilentlyContinue
         }
+    }
+}
+
+Describe 'setup.ps1 claude module obsolete file links (issue #292)' {
+    # Symlink creation needs Developer Mode or elevation. Probe in the Describe body so the
+    # result exists when Pester evaluates each It's -Skip during discovery.
+    $script:CanCreateSymlink = $false
+    $probeDir = Join-Path ([IO.Path]::GetTempPath()) ('setup-symlink-probe-' + [guid]::NewGuid())
+    New-Item -ItemType Directory -Path $probeDir -Force | Out-Null
+    try
+    {
+        New-Item -ItemType SymbolicLink -Path (Join-Path $probeDir 'link') -Target $probeDir -ErrorAction Stop | Out-Null
+        $script:CanCreateSymlink = $true
+    }
+    catch
+    {
+        $script:CanCreateSymlink = $false
+    }
+    finally
+    {
+        Remove-Item -Path $probeDir -Recurse -Force -ErrorAction SilentlyContinue
+    }
+
+    BeforeAll {
+        $script:RepoRoot = Split-Path $script:SetupScript -Parent
+    }
+
+    BeforeEach {
+        $script:TmpHome = Join-Path ([IO.Path]::GetTempPath()) ('setup-claude-obsolete-links-' + [guid]::NewGuid())
+        $script:ClaudeDir = Join-Path $script:TmpHome '.claude'
+        $script:Foreign = Join-Path $script:TmpHome 'foreign-hook.ps1'
+        New-Item -ItemType Directory -Path $script:ClaudeDir -Force | Out-Null
+        Set-Content -Path $script:Foreign -Value 'foreign' -Encoding UTF8
+        # A hook the repo no longer has: the link dangles, as ~/.claude/inject-handoff.ps1 did.
+        $script:RetiredLink = Join-Path $script:ClaudeDir 'retired-hook.ps1'
+        $script:ForeignLink = Join-Path $script:ClaudeDir 'foreign-hook.ps1'
+        $script:DirLink = Join-Path $script:ClaudeDir 'retired-dir'
+        # Runs only for the Its below, which are skipped when symlinks cannot be created.
+        New-Item -ItemType SymbolicLink -Path $script:RetiredLink -Target (Join-Path $script:RepoRoot 'claude\retired-hook.ps1') | Out-Null
+        New-Item -ItemType SymbolicLink -Path $script:ForeignLink -Target $script:Foreign | Out-Null
+        # Directory links into the repo (AGENTS.d, agents, output-styles) have their own handling.
+        # A directory symlink, since junctions exist only on Windows.
+        New-Item -ItemType SymbolicLink -Path $script:DirLink -Target (Join-Path $script:RepoRoot 'ai-agents' 'AGENTS.d') | Out-Null
+    }
+    AfterEach {
+        Remove-Item -Path $script:TmpHome -Recurse -Force -ErrorAction SilentlyContinue
+    }
+
+    It 'reports the obsolete repo link under -DryRun and leaves the rest' -Skip:(-not ($IsWindows -and $script:CanCreateSymlink)) {
+        $origUP = $env:USERPROFILE
+        try
+        {
+            $env:USERPROFILE = $script:TmpHome
+            $output = & pwsh -NoProfile -File $script:SetupScript -Module claude -DryRun 2>&1 | Out-String
+            $LASTEXITCODE | Should -Be 0 -Because $output
+            $output | Should -Match '\[DRY RUN\] remove obsolete Claude file link: .*\.claude\\retired-hook\.ps1'
+            $output | Should -Not -Match 'obsolete Claude file link: .*foreign-hook\.ps1'
+            $output | Should -Not -Match 'obsolete Claude file link: .*retired-dir'
+            $output | Should -Not -Match 'obsolete Claude file link: .*settings\.json'
+            (Get-Item -LiteralPath $script:RetiredLink -Force) | Should -Not -BeNullOrEmpty
+        }
+        finally
+        {
+            $env:USERPROFILE = $origUP
+        }
+    }
+
+    It 'removes only the obsolete repo file link' -Skip:(-not $script:CanCreateSymlink) {
+        . $script:SetupScript -Module bogus *>$null
+        $managedRoots = @((Join-Path $script:RepoRoot 'claude'), (Join-Path $script:RepoRoot 'ai-agents'))
+
+        Remove-ObsoleteManagedFileLinks -Dir $script:ClaudeDir -DesiredNames @('settings.json') -ManagedRoots $managedRoots -Runtime 'Claude' *>$null
+
+        (Get-Item -LiteralPath $script:RetiredLink -Force -ErrorAction SilentlyContinue) | Should -BeNullOrEmpty
+        (Get-Item -LiteralPath $script:ForeignLink -Force) | Should -Not -BeNullOrEmpty
+        (Get-Item -LiteralPath $script:DirLink -Force) | Should -Not -BeNullOrEmpty
     }
 }
 

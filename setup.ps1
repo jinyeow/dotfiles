@@ -1073,35 +1073,45 @@ function Install-Claude
     if (-not (Confirm-ClaudeCli)) { return }
     $claudeDir = Join-Path $env:USERPROFILE '.claude'
     # Symlink the tracked files into the repo so live == repo (no drift, no sync needed).
-    # settings.json and CLAUDE.md self-mutate (Claude writes settings; /memory appends), so the
-    # link lets those edits land straight in the repo. Needs Developer Mode (see New-FileSymlink).
-    New-FileSymlink -Link (Join-Path $claudeDir 'settings.json') -Target (Join-Path $Dotfiles 'claude\settings.json')
-    New-FileSymlink -Link (Join-Path $claudeDir 'CLAUDE.md') -Target (Join-Path $Dotfiles 'claude\CLAUDE.md')
-    # Shared coding conventions. CLAUDE.md imports this via `@../ai-agents/AGENTS.md` (resolves
-    # to ~/.claude/AGENTS.md). The codex module installs the same source to ~/.codex/AGENTS.md.
-    New-FileSymlink -Link (Join-Path $claudeDir 'AGENTS.md') -Target (Join-Path $Dotfiles 'ai-agents\AGENTS.md')
+    # Needs Developer Mode (see New-FileSymlink). This table is also the keep list for the
+    # cleanup after it, so a file removed from the repo loses its link on the next run.
+    $fileLinks = [ordered]@{
+        # settings.json and CLAUDE.md self-mutate (Claude writes settings; /memory appends), so
+        # the link lets those edits land straight in the repo.
+        'settings.json' = 'claude\settings.json'
+        'CLAUDE.md' = 'claude\CLAUDE.md'
+        # Shared coding conventions. CLAUDE.md imports this via `@../ai-agents/AGENTS.md` (resolves
+        # to ~/.claude/AGENTS.md). The codex module installs the same source to ~/.codex/AGENTS.md.
+        'AGENTS.md' = 'ai-agents\AGENTS.md'
+        'statusline-command.sh' = 'claude\statusline-command.sh'
+        # PreToolUse hook wired in settings.json; hard-blocks AI/Claude/Codex/Copilot/co-authored-by
+        # references from landing in a commit, PR, or Azure Boards item (issue #219).
+        'no-claude-session-trailer.sh' = 'claude\no-claude-session-trailer.sh'
+        # Shared wordlist the hook above reads as a sibling file at its own runtime path. Also
+        # projected to Codex (copied) and Pi (symlinked) — see those modules below.
+        'banned-ai-terms.txt' = 'ai-agents\_shared\banned-ai-terms.txt'
+        # pwsh-native hooks wired in settings.json: PreToolUse guardrails (destructive git, PowerShell
+        # mis-sent to the Bash tool, a git commit -F - here-string argument) and a PostToolUse
+        # PSScriptAnalyzer lint-on-edit pass.
+        'block-destructive-vcs.ps1' = 'claude\block-destructive-vcs.ps1'
+        'block-pwsh-in-bash.ps1' = 'claude\block-pwsh-in-bash.ps1'
+        'block-git-commit-heredoc.ps1' = 'claude\block-git-commit-heredoc.ps1'
+        'lint-powershell.ps1' = 'claude\lint-powershell.ps1'
+        # PreToolUse ask-to-confirm on edits to legacy/do-not-touch dotfiles; PostToolUse hardcoded-secret warn.
+        'warn-legacy-files.ps1' = 'claude\warn-legacy-files.ps1'
+        'warn-hardcoded-secrets.ps1' = 'claude\warn-hardcoded-secrets.ps1'
+        # UserPromptSubmit advisory + PreToolUse ask on reasoning-extraction phrasing (Fable fallback risk).
+        'warn-reasoning-extraction.ps1' = 'claude\warn-reasoning-extraction.ps1'
+    }
+    foreach ($name in $fileLinks.Keys)
+    {
+        New-FileSymlink -Link (Join-Path $claudeDir $name) -Target (Join-Path $Dotfiles $fileLinks[$name])
+    }
+    $managedFileRoots = @((Join-Path $Dotfiles 'claude'), (Join-Path $Dotfiles 'ai-agents'))
+    Remove-ObsoleteManagedFileLinks -Dir $claudeDir -DesiredNames @($fileLinks.Keys) -ManagedRoots $managedFileRoots -Runtime 'Claude'
     # Progressive-disclosure satellite files AGENTS.md links out to on demand (e.g. git worktrees,
     # project brain) — junctioned whole-dir like output-styles/agents so the links resolve live.
     New-Junction -Link (Join-Path $claudeDir 'AGENTS.d') -Target (Join-Path $Dotfiles 'ai-agents\AGENTS.d')
-    New-FileSymlink -Link (Join-Path $claudeDir 'statusline-command.sh') -Target (Join-Path $Dotfiles 'claude\statusline-command.sh')
-    # PreToolUse hook wired in settings.json; hard-blocks AI/Claude/Codex/Copilot/co-authored-by
-    # references from landing in a commit, PR, or Azure Boards item (issue #219).
-    New-FileSymlink -Link (Join-Path $claudeDir 'no-claude-session-trailer.sh') -Target (Join-Path $Dotfiles 'claude\no-claude-session-trailer.sh')
-    # Shared wordlist the hook above reads as a sibling file at its own runtime path. Also
-    # projected to Codex (copied) and Pi (symlinked) — see those modules below.
-    New-FileSymlink -Link (Join-Path $claudeDir 'banned-ai-terms.txt') -Target (Join-Path $Dotfiles 'ai-agents\_shared\banned-ai-terms.txt')
-    # pwsh-native hooks wired in settings.json: PreToolUse guardrails (destructive git, PowerShell
-    # mis-sent to the Bash tool, a git commit -F - here-string argument) and a PostToolUse
-    # PSScriptAnalyzer lint-on-edit pass.
-    New-FileSymlink -Link (Join-Path $claudeDir 'block-destructive-vcs.ps1') -Target (Join-Path $Dotfiles 'claude\block-destructive-vcs.ps1')
-    New-FileSymlink -Link (Join-Path $claudeDir 'block-pwsh-in-bash.ps1') -Target (Join-Path $Dotfiles 'claude\block-pwsh-in-bash.ps1')
-    New-FileSymlink -Link (Join-Path $claudeDir 'block-git-commit-heredoc.ps1') -Target (Join-Path $Dotfiles 'claude\block-git-commit-heredoc.ps1')
-    New-FileSymlink -Link (Join-Path $claudeDir 'lint-powershell.ps1') -Target (Join-Path $Dotfiles 'claude\lint-powershell.ps1')
-    # PreToolUse ask-to-confirm on edits to legacy/do-not-touch dotfiles; PostToolUse hardcoded-secret warn.
-    New-FileSymlink -Link (Join-Path $claudeDir 'warn-legacy-files.ps1') -Target (Join-Path $Dotfiles 'claude\warn-legacy-files.ps1')
-    New-FileSymlink -Link (Join-Path $claudeDir 'warn-hardcoded-secrets.ps1') -Target (Join-Path $Dotfiles 'claude\warn-hardcoded-secrets.ps1')
-    # UserPromptSubmit advisory + PreToolUse ask on reasoning-extraction phrasing (Fable fallback risk).
-    New-FileSymlink -Link (Join-Path $claudeDir 'warn-reasoning-extraction.ps1') -Target (Join-Path $Dotfiles 'claude\warn-reasoning-extraction.ps1')
 
     # Skills — project portable and Claude-native resources into ~/.claude/skills/.
     # Native names win collisions so each destination receives exactly one link.
@@ -1392,6 +1402,33 @@ function Remove-ObsoleteManagedSkillLinks ([string]$SkillsDst, [string[]]$Desire
                 Remove-Item -LiteralPath $item.FullName -Force
                 Write-Warn "Removed obsolete $Runtime skill junction: $($item.FullName)"
             }
+        }
+    }
+}
+
+# Remove file links in $Dir whose resolved target is beneath a managed repository root but
+# whose name is not in $DesiredNames: the repo file was removed or renamed. Directory links,
+# links to elsewhere, and real files stay.
+function Remove-ObsoleteManagedFileLinks ([string]$Dir, [string[]]$DesiredNames, [string[]]$ManagedRoots, [string]$Runtime)
+{
+    if ($Backup -or -not (Test-Path $Dir -PathType Container)) { return }
+
+    foreach ($item in @(Get-ChildItem -LiteralPath $Dir -Force -File -ErrorAction SilentlyContinue))
+    {
+        if (-not ($item.Attributes -band [IO.FileAttributes]::ReparsePoint)) { continue }
+        if ($item.Name -in $DesiredNames) { continue }
+        $target = if ($item.LinkTarget) { $item.LinkTarget } else { @($item.Target)[0] }
+        if (-not $target) { continue }
+        $fullTarget = Resolve-LinkTargetPath -Link $item.FullName -Target $target
+        if (-not (Test-ManagedSkillLink -Link $item.FullName -FullTarget $fullTarget -ManagedRoots $ManagedRoots)) { continue }
+        if ($DryRun)
+        {
+            Write-Info "[DRY RUN] remove obsolete $Runtime file link: $($item.FullName)"
+        }
+        else
+        {
+            Remove-Item -LiteralPath $item.FullName -Force
+            Write-Warn "Removed obsolete $Runtime file link: $($item.FullName) -> $fullTarget"
         }
     }
 }
