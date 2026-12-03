@@ -1851,7 +1851,8 @@ Describe 'setup.ps1 claude module obsolete file links (issue #292)' {
         New-Item -ItemType SymbolicLink -Path $script:RetiredLink -Target (Join-Path $script:RepoRoot 'claude\retired-hook.ps1') | Out-Null
         New-Item -ItemType SymbolicLink -Path $script:ForeignLink -Target $script:Foreign | Out-Null
         # Directory links into the repo (AGENTS.d, agents, output-styles) have their own handling.
-        New-Item -ItemType Junction -Path $script:DirLink -Target (Join-Path $script:RepoRoot 'ai-agents\AGENTS.d') | Out-Null
+        # A directory symlink, since junctions exist only on Windows.
+        New-Item -ItemType SymbolicLink -Path $script:DirLink -Target (Join-Path $script:RepoRoot 'ai-agents' 'AGENTS.d') | Out-Null
     }
     AfterEach {
         Remove-Item -Path $script:TmpHome -Recurse -Force -ErrorAction SilentlyContinue
