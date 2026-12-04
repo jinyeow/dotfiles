@@ -14,6 +14,8 @@ The tickets are not a list of steps. They are a **task graph** with blocking rel
 
 Start every subagent with a fresh context window.
 
+Name the model and effort on every subagent you start, as `AGENTS.md` requires. Use the execution tier for the exploration and merger subagents (Sonnet on Claude Code), and a tier with more judgement for implementers and the fixer (Opus or Sonnet on Claude Code, never Fable).
+
 Communication to and from subagents should be sparse. Communicate primarily through **context pointers**: to the spec, tickets, research notes, and previous commits. Don't duplicate information already available via pointers.
 
 **Implementer subagents** should be run in the background where possible for maximum concurrency.
