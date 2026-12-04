@@ -25,7 +25,7 @@ is portable too, as of #91: its `~/.claude/learner-profile.md` path now resolves
 runtime's own config home (`~/.claude/`, `~/.codex/`, `~/.pi/agent/`); its spec
 lookup follows `docs/agents/issue-tracker.md`, and its project-brain resolution was already
 portable. The skills vendored from
-[mattpocock/skills](https://github.com/mattpocock/skills) (`grill-with-docs`, `grilling`,
+[mattpocock/skills](https://github.com/mattpocock/skills) (`requirements-gathering`,
 `domain-modeling`, `implement`, `implement-spec`, `handoff` and the rest listed in `ai-agents/README.md`)
 are portable: they are locally owned forks that keep upstream's `agents/openai.yaml` Codex
 metadata, and their config lives in the repository's `docs/agents/`. `code-review` started from

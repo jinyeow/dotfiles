@@ -1,0 +1,3 @@
+interface:
+  display_name: "Requirements Gathering"
+  short_description: "Interview until the decisions and the spec contract are settled"

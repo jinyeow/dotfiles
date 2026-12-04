@@ -92,6 +92,6 @@ When a resolution sharpens a term, update `GLOSSARY.md` inline using
 
 If the critic returned "No objections," say so in one line and move on. Don't pad it.
 
-`grilling`/`domain-modeling` is a full interactive re-grill of the design; `critique-plan` is a
+`requirements-gathering` is a full interactive re-grill of the design; `critique-plan` is a
 single-pass, silent-by-default gate — one critic, real conflicts only, then straight back to the
 workflow.

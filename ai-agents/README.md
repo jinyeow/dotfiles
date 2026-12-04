@@ -59,9 +59,6 @@ upstream's `ask-matt`.
 - **`domain-modeling`** — Build and sharpen a project's domain model.
 - **`fix-findings`** — Apply fixes for blocking findings from code-review.
 - **`formalize-spec`** — Turn the current conversation into a verifiable spec and publish it to the project issue tracker: no interview, just synthesis of what you've already discussed, in the spec template.
-- **`grill-me`** — A relentless interview to sharpen a plan or design.
-- **`grill-with-docs`** — A relentless interview to sharpen a plan or design, which also creates docs (ADR's and glossary) as we go.
-- **`grilling`** — Grill the user relentlessly about a plan, decision, or idea.
 - **`handoff`** — Compact the current conversation into a handoff document for another agent to pick up.
 - **`health`** — Manual engineering health audit of your agent setup: Claude/Codex config drift, hooks, MCP, skills, memory and skill supply-chain security, and AI-maintainability drift.
 - **`i-have-adhd`** — Shape output for a reader with ADHD: lead with the next action, number multi-step work, restate state across turns, suppress tangents, give specific time estimates, make wins visible. `disable-model-invocation: true` — invoke explicitly with `/i-have-adhd`; stays on until "stop adhd mode". Adapted from [ayghri/i-have-adhd](https://github.com/ayghri/i-have-adhd) (MIT).
@@ -80,6 +77,7 @@ upstream's `ask-matt`.
 - **`redraft`** — Scrap the current fix and redo it properly, using everything learned while building the mediocre version.
 - **`refactor-agents-md`** — Refactor an AGENTS.md file to follow progressive disclosure: split it into a minimal root file plus linked category files.
 - **`refine-until-ready`** — Review a change and fix what blocks it, in small in-scope fixes, until nothing blocking is left.
+- **`requirements-gathering`** — Interview the user relentlessly about a plan, decision, or idea until every decision is settled and, for work to build, the spec contract is complete.
 - **`research`** — Investigate a question against high-trust primary sources and capture the findings as a Markdown file in the repo.
 - **`retro`** — Conduct a retrospective on a coding session.
 - **`rfc`** — Draft and create an Azure DevOps "Request for Change RFC" work item in the configured work project.

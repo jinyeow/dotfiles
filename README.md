@@ -139,8 +139,7 @@ The table is written by hand. `tests/agent-skills.Tests.ps1` fails when a skill 
 
 | Skill | Source | Purpose |
 |---|---|---|
-| `grill-with-docs` | mattpocock/skills | Grill a plan against the domain model, updating `GLOSSARY.md` and ADRs as decisions land |
-| `grilling` | mattpocock/skills | Relentless-interview primitive to stress-test a plan, in batched frontier rounds |
+| `requirements-gathering` | mattpocock/skills (fork of `grilling`, `grill-me` and `grill-with-docs`) | Interview in frontier rounds until the decisions and the spec contract are settled; updates `GLOSSARY.md` and ADRs in a repo |
 | `domain-modeling` | mattpocock/skills | Challenge terminology against `GLOSSARY.md`, sharpen fuzzy language, record ADRs |
 | `prototype` | mattpocock/skills | Throwaway prototype for a state/logic question or UI exploration |
 | `formalize-spec` | mattpocock/skills (fork of `to-spec`) | Turn the conversation into a verifiable spec: objective, baseline, acceptance criteria with commands, door type and risk tier |
@@ -178,7 +177,6 @@ The table is written by hand. `tests/agent-skills.Tests.ps1` fails when a skill 
 | `bicep-cost` | local | Monthly retail cost estimate for a Bicep template, or the change between two versions, from `bicep snapshot` and the Azure Retail Prices API |
 | `write` | tw93/Waza | De-AI and polish English prose (drafts, READMEs, release notes) |
 | `teach` | mattpocock/skills | Learn a concept over multiple sessions (stateful workspace) |
-| `grill-me` | mattpocock/skills | Grilling without a repo, saving nothing |
 | `wait-what` | mattpocock/skills | Re-pitch something that didn't land, simpler and with the missing context |
 | `to-questionnaire` | mattpocock/skills | Turn a decision you can't answer into a questionnaire for someone else |
 | `wizard` | mattpocock/skills | Generate a bash wizard that walks a human through steps only they can do |
