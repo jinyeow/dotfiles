@@ -22,7 +22,8 @@ wholesale into `~/.pi/agent/`, so a single-file extension needs no `settings.jso
 `settings.json`'s `packages` array is only for `npm:<name>@<version>` pins installed via
 `pi install`, not local files. `pi/extensions/git-guardrails.ts` blocks destructive git
 commands from the shared `ai-agents/_shared/destructive-git-rules.json` (`git push`, `git reset --hard`,
-`git clean -f`/`-fd`, `git branch -D`, `git checkout .`/`git restore .`), via Pi's
+`git clean -f`/`-fd`, `git branch -D`, `git checkout .`/`git restore .`, and a commit on the repo's
+default branch unless `git config agent.allowDefaultBranch true` is set there), via Pi's
 `tool_call` extension event (`pi.on("tool_call", ...)`, narrowed to the bash tool with
 `isToolCallEventType("bash", event)`, blocking by returning `{ block: true, reason }`).
 Its matching now quote-scrubs the command string before matching (ported from the more

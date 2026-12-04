@@ -265,6 +265,66 @@ Describe 'claude/block-destructive-vcs.ps1' {
         }
     }
 
+    Context 'default-branch guard' {
+        BeforeAll {
+            $script:GuardRepo = Join-Path $TestDrive 'default-branch-repo'
+            & git init -q -b main $script:GuardRepo
+            & git -C $script:GuardRepo -c user.name=t -c user.email=t@example.invalid commit -q --allow-empty -m init
+            & git -C $script:GuardRepo update-ref refs/remotes/origin/main HEAD
+            & git -C $script:GuardRepo symbolic-ref refs/remotes/origin/HEAD refs/remotes/origin/main
+
+            function Invoke-HookIn
+            {
+                param([string] $Command, [string] $Cwd = $script:GuardRepo)
+                $json = @{ tool_name = 'Bash'; cwd = $Cwd; tool_input = @{ command = $Command } } | ConvertTo-Json -Compress
+                return (Invoke-Hook -Payload $json)
+            }
+        }
+
+        AfterEach {
+            & git -C $script:GuardRepo checkout -q main
+            & git -C $script:GuardRepo config --unset agent.allowDefaultBranch
+        }
+
+        It 'asks before <Command> on the default branch' -TestCases @(
+            @{ Command = 'git commit -m "tweak"' }
+            @{ Command = 'git -c core.editor=true commit --amend' }
+            @{ Command = 'git push origin main' }
+            @{ Command = 'git add . && git commit -m x' }
+        ) {
+            param($Command)
+            Invoke-HookIn -Command $Command | Should -Match '"permissionDecision":"ask"'
+        }
+
+        It 'allows <Command> on the default branch' -TestCases @(
+            @{ Command = 'git log --grep commit' }
+            @{ Command = 'git stash push' }
+            @{ Command = 'git status' }
+        ) {
+            param($Command)
+            (Invoke-HookIn -Command $Command).Trim() | Should -BeNullOrEmpty
+        }
+
+        It 'allows a commit on another branch' {
+            & git -C $script:GuardRepo checkout -q -b feature
+            (Invoke-HookIn -Command 'git commit -m x').Trim() | Should -BeNullOrEmpty
+        }
+
+        It 'allows a commit on the default branch when the repo opts out' {
+            & git -C $script:GuardRepo config agent.allowDefaultBranch true
+            (Invoke-HookIn -Command 'git commit -m x').Trim() | Should -BeNullOrEmpty
+        }
+
+        It 'allows a commit when the payload has no cwd' {
+            (Invoke-HookCmd -Command 'git commit -m x').Trim() | Should -BeNullOrEmpty
+        }
+
+        It 'denies an agent setting the opt-out and allows reading it' {
+            Invoke-HookCmd -Command 'git config agent.allowDefaultBranch true' | Should -Match '"permissionDecision":"deny"'
+            (Invoke-HookCmd -Command 'git config --get agent.allowDefaultBranch').Trim() | Should -BeNullOrEmpty
+        }
+    }
+
     Context 'fails open' {
         It 'allows on empty stdin' {
             (Invoke-Hook -Payload '').Trim() | Should -BeNullOrEmpty

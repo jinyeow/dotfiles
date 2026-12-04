@@ -57,7 +57,9 @@ destructive git commands: `git push` (all variants), `git reset --hard`, `git cl
 `git branch -D`, and `git checkout .` / `git restore .`. The rules come from
 `ai-agents/_shared/destructive-git-rules.json`, which the Claude and Pi guards also read.
 `setup.ps1` copies it to `~/.codex/destructive-git-rules.json` beside the hook. A missing or
-invalid rules file blocks every git command. See `codex/block-dangerous-git.sh`'s own
+invalid rules file blocks every git command. It also blocks a commit on the repo's default branch
+(`origin/HEAD`, checked in the payload's `cwd`), unless `git config agent.allowDefaultBranch true`
+is set in that repo, and blocks an agent setting that key. See `codex/block-dangerous-git.sh`'s own
 comments for its command extraction (the
 `python3`/`python` command-extraction tier now checks the pipeline actually succeeds, not just
 that an executable exists on PATH — a bare `command -v python3` check is also true for

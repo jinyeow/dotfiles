@@ -19,6 +19,12 @@
 # no command) fail open. A missing, unreadable or invalid rules file fails CLOSED, but only
 # for commands that mention git, so a broken install cannot silently disable the guard.
 #
+# After the rules and the sibling check below, a commit or push (the shared defaultBranchGuard
+# pattern) is checked against the payload's cwd: on the repo's default branch (origin/HEAD) the
+# hook asks the user, unless `git config --type=bool --get agent.allowDefaultBranch` prints true
+# there. No cwd, no repo, a detached HEAD or no origin/HEAD allows. `git -C <path>` is not
+# followed: the check uses the payload's cwd.
+#
 # Bash calls also run claude/block-pwsh-in-bash.ps1 in this same process (a sibling script,
 # fed the same payload), so a Bash call spawns one pwsh hook process instead of two. A
 # destructive-git deny is reported first; the pwsh-in-bash check runs only when this hook
@@ -34,15 +40,32 @@ try { $call = $payload | ConvertFrom-Json } catch { exit 0 }
 $cmd = $call.tool_input.command
 if (-not $cmd) { exit 0 }
 
-function Write-Deny([string] $Reason)
+function Write-Decision([string] $Decision, [string] $Reason)
 {
     @{
         hookSpecificOutput = @{
             hookEventName = 'PreToolUse'
-            permissionDecision = 'deny'
+            permissionDecision = $Decision
             permissionDecisionReason = $Reason
         }
     } | ConvertTo-Json -Depth 5 -Compress
+}
+
+function Write-Deny([string] $Reason)
+{
+    Write-Decision 'deny' $Reason
+}
+
+function Test-OnDefaultBranch([string] $Dir, [string] $OptOutKey)
+{
+    if (-not [System.IO.Directory]::Exists($Dir)) { return $false }
+    $allowed = & git -C $Dir config --type=bool --get $OptOutKey 2>$null
+    if ($allowed -eq 'true') { return $false }
+    $branch = & git -C $Dir symbolic-ref --quiet --short HEAD 2>$null
+    if ($LASTEXITCODE -ne 0 -or -not $branch) { return $false }
+    $default = & git -C $Dir symbolic-ref --quiet --short refs/remotes/origin/HEAD 2>$null
+    if ($LASTEXITCODE -ne 0 -or -not $default) { return $false }
+    return $branch -eq ($default -replace '^origin/', '')
 }
 
 # Path work uses .NET calls, not Join-Path/Test-Path/Get-Content: those cmdlets autoload the
@@ -70,6 +93,7 @@ foreach ($candidate in $candidates)
 }
 $keep = $null
 $rules = $null
+$defaultBranchGuard = $null
 if ($rulesPath)
 {
     try
@@ -88,6 +112,14 @@ if ($rulesPath)
                     [pscustomobject]@{ Regex = [regex]::new([string]$rule.pattern); Reason = [string]$rule.reason }
                 }
             })
+        if ($data.defaultBranchGuard)
+        {
+            $defaultBranchGuard = [pscustomobject]@{
+                Regex = [regex]::new([string]$data.defaultBranchGuard.pattern)
+                OptOut = [string]$data.defaultBranchGuard.optOut
+                Reason = [string]$data.defaultBranchGuard.reason
+            }
+        }
     }
     catch
     {
@@ -149,7 +181,18 @@ if ($sibling)
     if ([System.IO.File]::Exists($siblingPath))
     {
         [Console]::SetIn([System.IO.StringReader]::new($payload))
-        try { & $siblingPath } catch { $null = $_ }
+        $siblingOutput = @(try { & $siblingPath } catch { $null = $_ })
+        if ($siblingOutput.Count -gt 0)
+        {
+            $siblingOutput
+            exit 0
+        }
     }
+}
+
+if ($defaultBranchGuard -and $call.cwd -and $defaultBranchGuard.Regex.IsMatch($scrubbed) -and
+    (Test-OnDefaultBranch ([string]$call.cwd) $defaultBranchGuard.OptOut))
+{
+    Write-Decision 'ask' $defaultBranchGuard.Reason
 }
 exit 0
