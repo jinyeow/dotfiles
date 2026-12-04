@@ -36,11 +36,13 @@ code-review → fix-findings → prove-it case → evaluate → repeat | stop
    A finding outside that delta goes to the final report and does not enter the loop. Record the
    range in the ledger's `reviewed_range`.
 2. Fix. Run `fix-findings` on the open blocking findings. It returns `suite_green`,
-   `lint_clean`, the fixed and rejected fingerprints, and any scope breach.
+   `lint_clean`, the fixed and rejected fingerprints, and any scope breach. When the builder runs
+   this loop (from `implement`), the builder fixes the findings itself, as `fix-findings` "Who
+   fixes" says; fresh fixers are the fallback.
 3. Prove. When `prove-it` established a base-versus-branch case for this change (see
    [`../prove-it/SKILL.md`](../prove-it/SKILL.md)), run that case again on the new head. A
    behaviour regression is a blocking finding (lens `bugs`, origin `introduced`) for the next
-   cycle.
+   cycle, and goes to the same fixer as the review's findings.
 4. Evaluate the ready gate, then the rails. Go again or stop.
 
 ### Ready gate

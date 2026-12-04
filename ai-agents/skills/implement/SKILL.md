@@ -1,6 +1,6 @@
 ---
 name: implement
-description: "Build a spec's change plan, or one ticket, as its single builder: each slice in order, test-first at the agreed seams, with the gate checks per slice, then review, with the blocking findings fixed in this same session."
+description: "Build a spec's change plan, or one ticket, as its single builder: each slice in order, test-first at the agreed seams, with the gate checks per slice, then review rounds, with the blocking findings fixed in this same session."
 disable-model-invocation: true
 ---
 
@@ -43,8 +43,8 @@ After the last slice, run the full test suite once.
 
 ## 4. Review and fix
 
-Call the Skill tool with "code-review" on the branch against the default branch. Fix its blocking findings yourself, in this session, with minimal in-scope fixes, and commit them. Leave non-blocking findings unfixed and pre-existing ones for follow-up issues, as the review rubric says.
+Call the Skill tool with "refine-until-ready" with `--cap 3`, on the branch against the default branch. You are its fixer: review and verify findings come back to you, and you fix them in this session, as `fix-findings` "Who fixes" says. Leave non-blocking findings unfixed and pre-existing ones for follow-up issues, as the review rubric says. If a rail stops the loop, stop and report it.
 
 ## 5. Report
 
-Report the branch, the slices committed with their acceptance criteria, the review verdict, and the follow-ups you noted. Do not close the spec or its tickets: they close when the change merges.
+Report the branch, the slices committed with their acceptance criteria, the review outcome, and the follow-ups you noted. Do not close the spec or its tickets: they close when the change merges.
