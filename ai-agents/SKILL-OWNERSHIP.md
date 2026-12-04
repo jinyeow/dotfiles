@@ -27,7 +27,7 @@ lookup follows `docs/agents/issue-tracker.md`, and its project-brain resolution 
 portable. The skills vendored from
 [mattpocock/skills](https://github.com/mattpocock/skills) (`grill-with-docs`, `grilling`,
 `domain-modeling`, `implement`, `implement-spec`, `handoff` and the rest listed in `ai-agents/README.md`)
-are portable as shipped upstream: they are unedited copies with upstream's `agents/openai.yaml` Codex
+are portable: they are locally owned forks that keep upstream's `agents/openai.yaml` Codex
 metadata, and their config lives in the repository's `docs/agents/`. `code-review` started from
 upstream's copy and is now a local skill. `critique-plan` is portable
 too: it dispatches one isolated read-only subagent to critique a plan against `GLOSSARY.md` and the

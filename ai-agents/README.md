@@ -39,15 +39,14 @@ own `SKILL.md` frontmatter, trimmed to one line. Claude-native skills live in `.
 (see `../claude/README.md`); Codex-native and Pi-native skills would live in `../codex/skills/` and
 `../pi/skills/` respectively, both currently empty.
 
-The skills taken from [mattpocock/skills](https://github.com/mattpocock/skills) are copies of
-upstream commit `6f7f783` (2026-11-25), each with its `agents/openai.yaml` Codex metadata. Nine of
-them carry local edits: `diagnosing-bugs`, `improve-codebase-architecture`,
-`setup-matt-pocock-skills`, `tdd`, `teach`, `to-spec`, `triage`, `wayfinder` and
-`writing-for-agents`.
-Re-sync by copying the upstream folders again, then re-apply those edits;
-`git log -- ai-agents/skills/<name>` shows them. `code-review` started
-from upstream's `code-review` at that commit, and `router` from upstream's `ask-matt`; both are
-now local skills, so a re-sync skips them.
+The skills taken from [mattpocock/skills](https://github.com/mattpocock/skills) are forked from
+upstream commit `6f7f783` (2026-11-25) and locally owned. Each keeps its `agents/openai.yaml` Codex
+metadata, and [`LICENSES/mattpocock-skills.txt`](LICENSES/mattpocock-skills.txt) holds upstream's
+MIT notice. They are changed here like any local skill and are not re-synced. When upstream
+changes, read its diff and port an idea only when it passes the eval in
+[`evals/factory-baseline/`](../evals/factory-baseline/). `git log -- ai-agents/skills/<name>` shows
+each fork's local changes. `code-review` started from upstream's `code-review`, and `router` from
+upstream's `ask-matt`.
 
 - **`agent-staging`** — Per-workspace drop and exchange zone where the developer and their agents leave files for each other across sessions, with an `agent-inputs\` lane and an `agent-outputs\` lane.
 - **`bicep-cost`** — Estimate the monthly Azure cost of a Bicep template from retail list prices, or the change between two versions, with usage assumptions asked once.
