@@ -91,8 +91,11 @@ vim.lsp.config('jsonls', {
 })
 vim.lsp.enable('jsonls')
 
--- YAML
+-- YAML — plain `yaml` only. nvim-lspconfig's default also lists yaml.docker-compose,
+-- yaml.gitlab and yaml.helm-values, which Neovim never sets (compose files detect as
+-- `yaml`), so they only produced "Unknown filetype" warnings in :checkhealth.
 vim.lsp.config('yamlls', {
+  filetypes = { 'yaml' },
   settings = {
     yaml = {
       schemaStore = { enable = false, url = '' },

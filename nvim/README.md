@@ -25,6 +25,7 @@ nvim/
 ├── install.ps1        # standalone Windows installer (legacy)
 ├── install.py         # standalone cross-platform installer (legacy)
 ├── after/ftplugin/
+│   ├── azure-pipelines.lua  # yaml-style comment/indent options for azure-pipelines buffers
 │   ├── cs.lua         # buffer-local C# test/run/build + inlay-hint toggle
 │   └── ps1.lua        # buffer-local PowerShell debug keymaps (nvim-dap)
 └── lua/config/
@@ -292,7 +293,7 @@ Neovim core detects `*.bicep` as `bicep` and `*.bicepparam` as `bicep-params`. `
 |---|---|
 | `*.azure-pipelines.yml` / `*.yaml` | `azure-pipelines` |
 
-The `azure-pipelines` filetype has no Treesitter grammar of its own, so `autocmds.lua` registers it against the `yaml` parser (`vim.treesitter.language.register('yaml', 'azure-pipelines')`) — highlighting and indent fall back to YAML while `azure_pipelines_ls` still attaches exclusively via the dedicated filetype. The `bicep-params` filetype similarly has no grammar of its own and is registered against the `bicep` parser — a partial fallback rather than a lossless one: `using` parses clean, but `param x = value` assignments hit grammar errors and mis-highlight (indent still works).
+The `azure-pipelines` filetype has no Treesitter grammar of its own, so `autocmds.lua` registers it against the `yaml` parser (`vim.treesitter.language.register('yaml', 'azure-pipelines')`) — highlighting and indent fall back to YAML while `azure_pipelines_ls` still attaches exclusively via the dedicated filetype. Neovim's yaml ftplugin does not run for it either, so `after/ftplugin/azure-pipelines.lua` sets the same comment and two-space indent options. The `bicep-params` filetype similarly has no grammar of its own and is registered against the `bicep` parser — a partial fallback rather than a lossless one: `using` parses clean, but `param x = value` assignments hit grammar errors and mis-highlight (indent still works).
 
 ## Key mappings
 
