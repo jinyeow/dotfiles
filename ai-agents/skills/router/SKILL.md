@@ -73,7 +73,7 @@ If the target fits more than one row, or none, ask one question: "Is this a code
 
 To pick a reviewer yourself, go by what you're reviewing and how hard. Each rung escalates.
 
-- `/code-review`: the diff on Standards, Spec and Bugs, plus Security, Performance, Tests, Architecture, Pipelines and Docs lenses when the diff touches their area. It validates every finding, rates it likelihood × impact, and ends with a merge verdict. It offers a second opinion from another model when one is available. On Claude Code it replaces the built-in `/code-review`.
+- `/code-review`: the diff on Standards, Spec, Bugs and Scope, plus Security, Performance, Tests, Architecture, Pipelines, Docs and Comments lenses when the diff touches their area. It validates every finding, rates it likelihood × impact, and ends with a merge verdict. It offers a second opinion from another model when one is available. On Claude Code it replaces the built-in `/code-review`.
 - `/refine-until-ready`: the loop. `/code-review`, then `/fix-findings` (minimal fixes, one commit per fix-unit), until nothing blocking is left or a rail stops it. Reach here for "review and fix until clean"; reach for `/code-review` alone when you only want the findings.
 - `/council`: a cost-bounded adversarial panel for **non-diff artifacts**. Quick mode is the default; `--debate` opts into rebuttals and `--codex` opts into an external seat. It picks the panel itself; `/council code|business|plan|doc <target>` pins it.
 - `/security-review` (Claude Code built-in): a security-focused pass over the pending changes.

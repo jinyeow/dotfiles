@@ -247,8 +247,8 @@ into every tour and updated at close-out (delta shown for veto): general-skill o
 resolved project-brain's `learner.md`.
 
 The review and fix skills are portable (`ai-agents/skills/`) and compose around the portable
-`_shared/` contract. `code-review` runs the Standards, Spec and Bugs lenses on every diff, plus
-the Security, Performance, Tests, Architecture, Pipelines and Docs lenses when the diff touches
+`_shared/` contract. `code-review` runs the Standards, Spec, Bugs and Scope lenses on every diff, plus
+the Security, Performance, Tests, Architecture, Pipelines, Docs and Comments lenses when the diff touches
 their area. It validates every finding against the code, rates it likelihood × impact, and
 writes confirmed findings to the findings store. `fix-findings` consumes that store and applies minimal fixes
 (parallel, partitioned by conflict-set, one commit per fix-unit). `refine-until-ready` is the thin

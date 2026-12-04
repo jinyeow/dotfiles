@@ -170,7 +170,7 @@ Describe 'review skills' {
 
     It 'separates blocking from severity with named blocking criteria and dispositions' {
         $rubric | Should -Match 'Severity and blocking are separate'
-        foreach ($criterion in @('severity', 'spec', 'convention', 'untested-logic', 'mode-parameter'))
+        foreach ($criterion in @('severity', 'health', 'scope', 'spec', 'convention', 'untested-logic', 'mode-parameter'))
         {
             $rubric | Should -Match ([regex]::Escape("| ``$criterion`` |"))
         }
@@ -196,6 +196,20 @@ Describe 'review skills' {
         $codeReview | Should -Match 'Others'' PR mode'
         $codeReview | Should -Match 'Record the call, never the conclusion'
         $codeReview | Should -Match 'merged tree'
+    }
+
+    It 'enforces the scope, comment and health gates' {
+        $lenses | Should -Match ([regex]::Escape('| `scope` | always |'))
+        $lenses | Should -Match ([regex]::Escape('| `comments` | on trigger |'))
+        foreach ($lens in @('scope', 'comments'))
+        {
+            $schema | Should -Match ([regex]::Escape("``$lens``"))
+        }
+        $rubric | Should -Match 'Comments \(gate K\)'
+        $rubric | Should -Match 'Workarounds'
+        $rubric | Should -Match 'A finding blocks only with evidence'
+        $codeReview | Should -Match 'blocking criterion `health`'
+        $codeReview | Should -Match 'Ready to merge with comments'
     }
 
     It 'defines the posted comment format as Conventional Comments with no internal ids' {

@@ -51,7 +51,7 @@ upstream's `ask-matt`.
 - **`agent-staging`** — Per-workspace drop and exchange zone where the developer and their agents leave files for each other across sessions, with an `agent-inputs\` lane and an `agent-outputs\` lane.
 - **`bicep-cost`** — Estimate the monthly Azure cost of a Bicep template from retail list prices, or the change between two versions, with usage assumptions asked once.
 - **`codebase-design`** — Shared vocabulary for designing deep modules.
-- **`code-review`** — Review the diff since a fixed point on Standards, Spec and Bugs, plus Security, Performance, Tests, Architecture, Pipelines and Docs lenses picked by what the diff touches.
+- **`code-review`** — Review the diff since a fixed point on Standards, Spec, Bugs and Scope, plus Security, Performance, Tests, Architecture, Pipelines, Docs and Comments lenses picked by what the diff touches.
 - **`council`** — Cost-bounded adversarial review of a non-diff artifact.
 - **`critique-plan`** *(trial)* — Stress-test a drafted plan against the project's domain model before any code is written: terminology drift, wrong bounded context, ADR contradictions, bad dependency edges, reinvented concepts. Adapted from [ayoubben18/ab-method](https://github.com/ayoubben18/ab-method) (MIT).
 - **`cross-examine`** — Grill the user on the current diff until they can explain it to a junior engineer and defend it to the reviewer who must approve it, then offer to open the PR.

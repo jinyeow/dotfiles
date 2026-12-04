@@ -26,12 +26,12 @@ Quality bar and severity matrix: [`review-rubric.md`](review-rubric.md). Lenses:
 | `scope` | string | enclosing symbol (function/class/block); fallback `module` / `top-level` / config-key-path / test-name / md-heading |
 | `lines` | string | display only (e.g. `120-134`); never part of identity |
 | `reported_location` | string \| null | the lens's `file:line` when the validator corrected it; `file`, `scope` and `lines` then hold the corrected location |
-| `lens` | enum | primary lens (display only): the highest-severity contributor, ties broken alphabetically. One of `standards` \| `spec` \| `bugs` \| `security` \| `performance` \| `tests` \| `architecture` \| `pipelines` \| `docs` \| `second-opinion` |
+| `lens` | enum | primary lens (display only): the highest-severity contributor, ties broken alphabetically. One of `standards` \| `spec` \| `bugs` \| `security` \| `performance` \| `tests` \| `architecture` \| `pipelines` \| `docs` \| `scope` \| `comments` \| `second-opinion` |
 | `contributing_lenses` | string[] | every lens that reported this defect (sorted) |
 | `likelihood` | enum | `HIGH` \| `MED` \| `LOW` (see review-rubric.md) |
 | `impact` | enum | `HIGH` \| `MED` \| `LOW` (see review-rubric.md) |
 | `severity` | enum | `HIGH` \| `MED` \| `LOW`, derived from `likelihood` × `impact` with the rubric's matrix |
-| `blocking_criterion` | enum | `severity` \| `spec` \| `convention` \| `untested-logic` \| `mode-parameter` \| `none`, from the rubric's Blocking rule; the validator decides it |
+| `blocking_criterion` | enum | `severity` \| `health` \| `scope` \| `spec` \| `convention` \| `untested-logic` \| `mode-parameter` \| `none`, from the rubric's Blocking rule; the validator decides it |
 | `blocking` | bool | derived: true when `origin` is `introduced` and `blocking_criterion` is not `none` |
 | `disposition` | enum \| null | `blocking` \| `deferred` \| `note` (see the rubric's Blocking rule); null unless the finding is `confirmed` and `introduced` |
 | `origin` | enum | `introduced` \| `pre-existing` |

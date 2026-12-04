@@ -152,7 +152,7 @@ The table is written by hand. `tests/agent-skills.Tests.ps1` fails when a skill 
 | `redraft` | local | Scrap a hacky fix and redo it properly with what the first attempt taught |
 | `tdd` | mattpocock/skills | Red-green-refactor TDD loop, with PowerShell, C# and Azure Bicep references (Bicep: offline build, lint, PSRule, snapshot gates) |
 | `implementer` | local | Coding rules the `implementer` agent preloads, with PowerShell, C# and Bicep references |
-| `code-review` | local (adapted from mattpocock/skills) | Review a diff on Standards, Spec and Bugs plus lenses picked by what it touches; validates findings, rates likelihood × impact, gives a merge verdict; replaces the built-in `/code-review` |
+| `code-review` | local (adapted from mattpocock/skills) | Review a diff on Standards, Spec, Bugs and Scope plus lenses picked by what it touches; validates findings, rates likelihood × impact, gives a merge verdict; replaces the built-in `/code-review` |
 | `walk-me-through-it` | local | Walk me through a diff like a senior mentoring a junior — pair-programming style, chunk by chunk, concise, open to questions |
 | `cross-examine` | local | Explain each piece of a diff to a junior and defend it to its reviewer before the PR |
 | `to-pullrequest` | local | Open a GitHub or Azure DevOps PR with a body run through `write` |
