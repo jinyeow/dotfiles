@@ -1,6 +1,6 @@
 # Software Factory: design and plan
 
-Date: 2026-12-03 · Status: accepted design; Phases 0a to 3 implemented. Decisions: [ADR](../adr/software-factory-principles-and-gates.md).
+Date: 2026-12-03 · Status: accepted design; Phases 0a to 4 implemented. Decisions: [ADR](../adr/software-factory-principles-and-gates.md).
 
 ---
 
@@ -511,6 +511,32 @@ Phase 3 is done, one commit per skill:
 - `critique-plan` is now `critique-spec`. Its new step 1 lints the spec against the template and sends a rejected spec back to `formalize-spec` before any critic runs. The lint is instruction-only, so it works where new scripts can't run; it is a candidate for a script later.
 
 The four specs in [`evals/spec-lint/`](../../evals/spec-lint/) each got the expected verdict on one Sonnet run, one context per spec: the good spec passed, and the specs with a missing AC command, a missing baseline and an unsigned one-way door were rejected for that rule. n is 1 per spec.
+
+## Phase 4 status (2026-12-04)
+
+Phase 4 is done, one commit per skill:
+- `to-tickets` is now `to-change-plan`. A spec's plan is an ordered stack of slices, each one thing (tidy, behaviour or cleanup), with its own tests and acceptance criteria, sized for review and rollback (about 100 lines; over 400 lines or 10 files needs a reason). It goes in the spec's Change plan section. Tickets are published only for work with no spec, such as a `techdebt` finding set.
+- `implement-spec` is folded into `implement`, which is now the single builder: it works the slices in order, test-first at the agreed seams, runs each slice's acceptance criteria and the health floor before committing it, and ends with `refine-until-ready --cap 3`.
+- Review and verify findings go back to the builder: when the builder calls `fix-findings`, it fixes the units itself. Fresh fixer subagents are the fallback for a change this session did not build, a lost context, or a fix that needs a redesign.
+- The `implementer` agent stays until Phase 7, because `chief-orchestrator` still dispatches it.
+
+The check re-ran four Phase 0b issues (#177, #263, #240, #292: the three where fixing every finding hurt, plus the costliest win) with an Opus builder from the same snapshots. One Sonnet reviewer per round acted as every lens, and blocking findings went back to the same builder. An Opus judge compared each result blind with the baseline's pipeline arm. Raw results are in [`evals/factory-baseline/results/phase4/`](../../evals/factory-baseline/results/phase4/).
+
+| Issue | AC: builder / pipeline | Out of scope: builder / pipeline | Review rounds | Judge prefers | Build + fix $: builder / pipeline |
+|---|---|---|---|---|---|
+| #177 | 6 of 6 / 6 of 6 | 5 / 260 | 1 | builder | 4.71 / 7.16 |
+| #263 | 5 of 5 / 4 of 5, 1 partial | 2 / 110 | 1 | builder | 7.02 / 10.37 |
+| #240 | 6 of 6 / 6 of 6 | 0 / 0 | 2 | pipeline | 6.20 / 11.58 |
+| #292 | 4 of 4 / 4 of 4 | 0 / 9 | 1 | builder | 4.05 / 7.11 |
+
+Both gates hold: the acceptance criteria pass rate is 21 of 21 against the baseline's 20 of 21, and build plus fix cost $21.98 against $36.22. The routing stays.
+
+What the run shows:
+- The builder stays in scope. Its out-of-scope lines total 7, against about 379 for the pipeline, whose fixers caused most of theirs.
+- The routing ran once. #240's review found untested error branches; the same builder added three tests in one commit, and round 2 passed.
+- The single reviewer missed two MED problems that the judges found: a quote cross-pairing bypass in #177, and a SessionStart hook registered where pwsh is absent in #240. The baseline's multi-lens review had flagged the #177 bypass class. The loss on #240 comes from this miss.
+
+Caveats. One run per issue, on four issues. The review was one Sonnet context with the current rubric, not `code-review`'s lenses and validators, so its cost ($1.53 over five rounds) and its misses do not compare with the baseline's review. The builder followed the Phase 2 rule of fixing blocking findings only, so the scope gain is not the routing's alone. The #240 build figure includes its fix round, because one transcript holds both.
 
 Deferred, revisited per model release: long-lived leads, build swarms, persona roles.
 

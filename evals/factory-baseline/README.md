@@ -8,7 +8,12 @@ closed issues from each fix PR's parent commit through two arms and scores them 
 - Pipeline arm: the current flow. An implementer builds with `tdd`, review lenses read the diff,
   validators check each claim, and one fixer fixes every validated finding (`implement-spec` step 7).
 
-Results for the 2026-12-04 run are in the design doc and in [`results/`](results/).
+- Builder arm (Phase 4): one builder builds with `implement`, one reviewer acts as every lens, and
+  blocking findings go back to the same builder (`builder-brief.md`, `review-brief.md`,
+  `builder-fix-message.md`). `judge-prep.sh N builder pipeline` compares it with the pipeline arm.
+
+Results for the 2026-12-04 runs are in the design doc and in [`results/`](results/); the builder
+arm's are in [`results/phase4/`](results/phase4/).
 
 ## Layout
 
@@ -19,6 +24,7 @@ Results for the 2026-12-04 run are in the design doc and in [`results/`](results
 | `issues/`, `ac/` | The task text each arm got, and the acceptance criteria frozen from the issue text for the judge. |
 | `brief.md` | Shared task brief for both arms. |
 | `lens-brief.md`, `fixer-brief.md` | Pipeline prompts for a review lens and for the fixer. |
+| `builder-brief.md`, `review-brief.md`, `builder-fix-message.md` | Builder-arm prompts: the build, the one-context review, and the findings sent back to the builder. |
 | `judge.md` | Blind judge instructions and the JSON it returns. |
 | `make-sandbox.sh`, `make-ref.sh` | A history-free snapshot of a commit, and the reference fix applied to its parent. |
 | `baselines.sh` | Runs the checks on each starting snapshot and grades each reference fix. |

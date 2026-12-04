@@ -1,0 +1,14 @@
+issue	arm	stage	turns	output	usd
+177	builder	build	59	34677	4.71
+263	builder	build	66	49256	7.02
+240	builder	build	61	42332	6.2
+292	builder	build	41	32036	4.05
+177	builder	review-1	6	1897	0.34
+177	judge	judge	11	13453	1.13
+292	builder	review-1	8	3047	0.38
+263	builder	review-1	7	5360	0.28
+292	judge	judge	15	7789	1.05
+240	builder	review-1	6	3304	0.26
+263	judge	judge	11	8793	1.17
+240	builder	review-2	4	696	0.27
+240	judge	judge	10	9240	1.13

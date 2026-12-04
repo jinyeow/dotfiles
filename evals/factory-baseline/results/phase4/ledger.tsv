@@ -1,0 +1,15 @@
+issue	arm	stage	model	id
+177	builder	build	opus	a1d63ac9ad6c13cd9
+263	builder	build	opus	ab60a5529802b47aa
+240	builder	build	opus	a70c7626abd9c4ce8
+292	builder	build	opus	a08f829fd67a366b2
+177	builder	review-1	sonnet	ab7ac9917360c8a63
+177	judge	judge	opus	a3c8813fd8261f7ad
+292	builder	review-1	sonnet	aec845a88d2b53f37
+263	builder	review-1	sonnet	af42c857e58372d0d
+292	judge	judge	opus	a26a5b41482052356
+240	builder	review-1	sonnet	ac481d5a7f8e3a739
+263	judge	judge	opus	a02faab1a0b4aa893
+240	builder	fix-1	opus	a70c7626abd9c4ce8 (resumed)
+240	builder	review-2	sonnet	a3da3ae535cb6659f
+240	judge	judge	opus	acac8ce9f5e757e4f
