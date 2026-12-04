@@ -315,6 +315,31 @@ Both runtimes are on subscription plans, so the binding limit is the plans' usag
 - Budgets are backstops: token spend explained ~80% of performance variance in Anthropic's research system, so tight caps cost quality. The stall rails catch loops.
 - Phase 0 budget: one uncapped calibration issue, run as a single agent and through the current pipeline. Then 6 to 8 issues x 2 arms, each run capped at 3x its arm's calibration figure. The whole eval is capped at about 20x the calibration pipeline run and at 25% of either plan's weekly allowance, whichever comes first.
 
+### 5.12 Skill lineage: keep the concepts, own the skills
+
+Most of the main chain is vendored from [mattpocock/skills](https://github.com/mattpocock/skills) (MIT): copies of upstream `6f7f783`, ten of them with local edits. Several now conflict with the factory's gates. The concepts stay. The skills become owned forks, edited against the gates and this research, and are no longer re-synced. Upstream becomes a reading list: when it changes, read the diff and port an idea only if it passes the eval. Each fork keeps its attribution and the MIT notice.
+
+| Skill | Concept kept | Conflict today | Change |
+|---|---|---|---|
+| `grilling`, `grill-me`, `grill-with-docs` | Interview until decisions are settled; facts go to subagents, decisions to the human; GLOSSARY and ADRs stay current | Ends at shared understanding with no verifiable contract; three near-aliases of one primitive | One owned grilling skill whose exit condition is a complete §5.3 contract: measurable objective, AC with commands and pass conditions, door type, risk tier, baseline |
+| `to-spec` (edited) | Turn the conversation into a spec of record on the tracker | Template has no acceptance criteria or verification, against `AGENTS.md:127` | Template becomes §5.3; spec lint in `critique-plan` (Phase 3) |
+| `to-tickets` | Thin vertical slices with blocking edges | "Each slice is sized to fit in a single fresh context window" | Becomes a change plan: reviewable, revertible stacked slices, tidying separate from behaviour, executed by one builder (§5.4) |
+| `implement-spec` | Work a dependency graph through to done | Fresh implementer per ticket in parallel worktrees, a merger agent, a one-pass fix by a fresh agent, no prove-it, no model named | Replaced: one builder runs the stack, findings return to it, review and verify loop under the rails (Phase 4) |
+| `implement` | Small loop: tdd at agreed seams, fast checks, review, commit | No worktree step; no gate checks | Stays minimal; gates arrive through enforcers (Phase 2) |
+| `tdd` (edited) | Red-green vertical slices | "No test is written at an unconfirmed seam" blocks unattended runs | Seams are agreed in the spec, so unattended runs proceed (Phase 7) |
+| `diagnosing-bugs` (edited) | Reproduce, isolate, fix | None found | Add pstack's rule: the failing repro commit lands before the fix |
+| `retro` | After a session, change the environment instead of the code | Its suggestions end up as prose | Becomes the correction loop: each class fixed at the highest pyramid layer (Phase 6) |
+| `wayfinder` (edited) | Map a large effort into decision tickets | "Never resolve more than one ticket per session" assumes small contexts | Review after Phase 4, now that compaction handles long sessions |
+| `domain-modeling`, `codebase-design`, `improve-codebase-architecture`, `prototype` | Shared domain language, deep modules, prototypes that settle design forks | None found | Keep; they serve pyramid layer 1 |
+| `ask-matt` (edited) | Route to the right skill | Overlaps `claude/skills/router` and `review` | Merge into one router (Phase 1) |
+| `handoff`, `research`, `teach`, `triage`, `wizard`, `wait-what`, `to-questionnaire`, `writing-for-agents` | Various | Off the critical path | Keep as-is until the eval or a correction says otherwise |
+
+Rules for owning the forks:
+- Each fork is changed one skill per change, with its own verification.
+- The Phase 0b eval judges each rewrite against the version it replaces. A rewrite that does worse is reverted, as gstack does with skills that lose to a plain prompt.
+- `ai-agents/README.md` and `SKILL-OWNERSHIP.md` record each skill as "forked from mattpocock/skills at `6f7f783`, locally owned", and the re-sync instructions go.
+- Skill names stay as they are unless the concept changes, as it does for `to-tickets` and `implement-spec`.
+
 ---
 
 ## 6. Implementation plan
@@ -325,7 +350,7 @@ Each phase is itself a small change with a verification step. The order puts mea
 |---|---|---|---|
 | 0a. Verification environment | A cloud environment that can run this repo's checks: pwsh, Pester and Neovim, matching CI's Linux shard (`.github/scripts/Invoke-PesterShard.ps1`). A verification skill for this repo: feature map plus commands for Pester shards, `nvim --headless` startup and stylua. | The skill runs end to end on `main`, and one seeded mistake per feature area makes it fail. | Prerequisite for every phase |
 | 0b. Baseline eval | Replay 6 to 8 closed issues with merged PRs, from the parent commit, through a single agent and through the current pipeline. Score with a blind judge. | Metrics recorded for both arms: AC pass rate, changed lines vs. the reference, out-of-scope lines, review rounds, plan usage, wall time. | (measurement) |
-| 1. House-keeping | Fix the drift in G8: stale ADR references, GLOSSARY, the `implement` worktree step, router overlap, and model naming in `implement-spec`. | `git diff --check`; grep shows no references to missing skills; existing Pester suites green. | G8 |
+| 1. House-keeping | Fix the drift in G8: stale ADR references, GLOSSARY, the `implement` worktree step, router overlap, and model naming in `implement-spec`. Record the vendored skills as owned forks and drop the re-sync instructions (§5.12). | `git diff --check`; grep shows no references to missing skills; existing Pester suites green. | G8 |
 | 2. Gates with enforcers | Add the §4.1 gates and a rule-to-enforcer table to `ai-agents/AGENTS.md`. Update `_shared/review-rubric.md` and `lenses.md`: health floor, introduced vs exposed, nits, scope lens, workaround as blocking, comment lens (gate K), repro command required. | Seeded fixture diffs (scope creep, introduced workaround with a justifying comment, exposed debt, narration comments) each get the expected verdict. | G4 |
 | 3. Spec contract | Apply the §5.3 template to `to-spec`. Add the spec-lint checks to `critique-plan`. | Lint rejects 3 fixture specs (missing AC command, missing baseline, unsigned one-way door) and accepts 1 good one. | G1 |
 | 4. Change plan + single builder | Rework `to-tickets` and `implement-spec` around slices that are reviewable stacks executed by one builder. Route review and verify findings back to the same builder; `fix-findings` becomes the fallback. | The Phase 0b eval shows AC pass rate ≥ baseline and plan usage ≤ baseline. If it regresses, revert the routing. | G2, G3 |
@@ -353,6 +378,7 @@ Recorded in the [ADR](../adr/software-factory-principles-and-gates.md):
 - Budget: §5.11.
 - Rules are enforced at the highest layer of the inverted pyramid that can hold them, and corrections become checks (§4.3).
 - Comments only for what code can't say (gate K).
+- The skills vendored from mattpocock/skills become owned forks: the concepts stay, the skills change to fit the gates, and upstream is no longer re-synced (§5.12).
 
 ---
 

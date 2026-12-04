@@ -67,6 +67,12 @@ model does reliably.
     commented-out code, workaround justifications and "do not remove" notes go; a constraint
     note becomes a test, type or lint rule. The rule applies to lines a change touches;
     clearing old comments elsewhere is a separate correction change.
+12. Owned forks of the vendored skills. The chain's skills from mattpocock/skills (MIT,
+    upstream `6f7f783`) become locally owned forks. Their concepts stay: grilling to a plan,
+    a spec of record, vertical slices, tdd, domain language. Each skill is rewritten against
+    these gates one change at a time and judged by the eval. Upstream is no longer re-synced;
+    its changes are read and ported only when they pass the eval. Design doc §5.12 maps each
+    skill.
 
 ## Rejected alternatives
 
@@ -81,5 +87,8 @@ model does reliably.
   can be skipped and nothing fails, so it is the last resort.
 - Long-lived lead agents, build swarms and persona roles. Deferred. Current models stall
   on peer coordination. They are revisited on each model release.
+- Keep re-syncing the vendored skills from upstream. Rejected: several now conflict with
+  the gates (context-sized tickets, parallel fresh implementers, specs without acceptance
+  criteria), and each re-sync would undo the local fixes.
 - No human gate at merge (StrongDM-style). Rejected: it depends on holdout scenarios and
   service twins this setup lacks.
