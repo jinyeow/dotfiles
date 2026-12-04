@@ -1,6 +1,6 @@
 # Software Factory: design and plan
 
-Date: 2026-12-03 · Status: accepted design; implementation not started. Decisions: [ADR](../adr/software-factory-principles-and-gates.md).
+Date: 2026-12-03 · Status: accepted design; Phases 0a to 3 implemented. Decisions: [ADR](../adr/software-factory-principles-and-gates.md).
 
 ---
 
@@ -502,6 +502,15 @@ Phase 2 is done:
 - The destructive-git guards stop a commit or push on the default branch: Claude asks, and Codex and Pi block. A repo opts out with `git config agent.allowDefaultBranch true`, and only the user may set that key.
 
 The four seeded fixtures in [`evals/review-gates/`](../../evals/review-gates/) each got the expected verdict on one Sonnet run: scope creep, an introduced workaround with a justifying comment, and narration comments were blocked, and a minimal change that only exposes debt passed with two follow-ups. One reviewer acted as every lens in one context, so the run checks the contract's wording but not `code-review`'s dispatch, and n is 1 per fixture.
+
+## Phase 3 status (2026-12-04)
+
+Phase 3 is done, one commit per skill:
+- `grilling`, `grill-me` and `grill-with-docs` are merged into `requirements-gathering`. For work to build, it is done only when the §5.3 contract is settled; then `/formalize-spec` writes the spec.
+- `to-spec` is now `formalize-spec`. It captures the baseline on the default branch, writes the spec in `SPEC-TEMPLATE.md` (§5.3), and asks for the sign-off on a one-way door before it publishes.
+- `critique-plan` is now `critique-spec`. Its new step 1 lints the spec against the template and sends a rejected spec back to `formalize-spec` before any critic runs. The lint is instruction-only, so it works where new scripts can't run; it is a candidate for a script later.
+
+The four specs in [`evals/spec-lint/`](../../evals/spec-lint/) each got the expected verdict on one Sonnet run, one context per spec: the good spec passed, and the specs with a missing AC command, a missing baseline and an unsigned one-way door were rejected for that rule. n is 1 per spec.
 
 Deferred, revisited per model release: long-lived leads, build swarms, persona roles.
 

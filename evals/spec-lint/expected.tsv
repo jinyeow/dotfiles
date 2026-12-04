@@ -1,0 +1,5 @@
+spec	expected	broken_rule
+good.md	pass	-
+missing-ac-command.md	reject	acceptance criterion with no command or pass condition
+missing-baseline.md	reject	baseline missing
+unsigned-one-way-door.md	reject	one-way door with no sign-off

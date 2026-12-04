@@ -1,0 +1,44 @@
+## Problem
+
+Users paste names with stray spaces, and `Get-Greeting` greets them with the spaces left in.
+
+## Objective
+
+`Get-Greeting -Name '  Ada '` returns `Hello, Ada`.
+
+## Non-goals
+
+- Changing the greeting text.
+- Trimming anything other than the name.
+
+## Door type
+
+two-way: a one-line change to a private function, reverted by one commit.
+
+## Risk tier
+
+T0: routine string handling, well inside model capability.
+
+## Baseline
+
+- `pwsh -c ". ./src/Greeting.ps1; Get-Greeting -Name '  Ada '"` → `Hello,   Ada `
+- `Invoke-Pester tests/Greeting.Tests.ps1` → 1 passed, 0 failed
+
+## Acceptance criteria
+
+| ID | Scenario | Command or surface | Pass condition |
+|---|---|---|---|
+| AC1 | A name with spaces around it |  | the greeting is correct |
+| AC2 | The existing greeting still works | `Invoke-Pester tests/Greeting.Tests.ps1` | 0 failed, and a new test covers AC1 |
+
+## Health floor
+
+PSScriptAnalyzer with the repo settings reports no new findings; Pester has no new failures.
+
+## Decisions
+
+Trim inside `Get-Greeting`. Test at the function's public interface, beside the existing test.
+
+## Change plan
+
+1. [behaviour] Trim the name and add its test (AC1, AC2).
