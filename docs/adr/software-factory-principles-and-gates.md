@@ -81,7 +81,8 @@ model does reliably.
     light spec with its verification surface, and iterates.
 15. Skill names. The grilling skills merge into `requirements-gathering`; `to-spec` becomes
     `formalize-spec`, `critique-plan` becomes `critique-spec` and `to-tickets` becomes
-    `to-change-plan`. Each rename updates every reference in the same change.
+    `to-change-plan`. `implement-spec` folds into `implement`, which runs one change or a
+    whole change plan. Each rename updates every reference in the same change.
 
 ## Rejected alternatives
 

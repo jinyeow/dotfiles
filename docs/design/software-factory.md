@@ -336,8 +336,8 @@ Most of the main chain is vendored from [mattpocock/skills](https://github.com/m
 | `to-spec` (edited) | Turn the conversation into a spec of record on the tracker | Template has no acceptance criteria or verification, against `AGENTS.md:127` | Renamed `formalize-spec`. Template becomes §5.3 (Phase 3) |
 | `critique-plan` | Check a plan against the domain model, ADRs and glossary before code | Checks a ticket plan, not a verification contract | Renamed `critique-spec`. Adds the spec lint (§5.3) and checks only against concrete artifacts (Phase 3) |
 | `to-tickets` | Thin vertical slices with blocking edges | "Each slice is sized to fit in a single fresh context window" | Renamed `to-change-plan`. Becomes a change plan: reviewable, revertible stacked slices, tidying separate from behaviour, executed by one builder (§5.4) |
-| `implement-spec` | Work a dependency graph through to done | Fresh implementer per ticket in parallel worktrees, a merger agent, a one-pass fix by a fresh agent, no prove-it, no model named | Retired and folded into `implement` (proposed, Phase 4) |
-| `implement` | Small loop: tdd at agreed seams, fast checks, review, commit | No worktree step; no gate checks; one ticket at a time | Becomes the builder's skill (proposed): runs one change or a whole change plan in order, with tdd at agreed seams and gate checks per slice; review and verify findings come back to the same session. Gates arrive through enforcers (Phase 2) |
+| `implement-spec` | Work a dependency graph through to done | Fresh implementer per ticket in parallel worktrees, a merger agent, a one-pass fix by a fresh agent, no prove-it, no model named | Retired and folded into `implement` (decided 2026-12-04, Phase 4) |
+| `implement` | Small loop: tdd at agreed seams, fast checks, review, commit | No worktree step; no gate checks; one ticket at a time | Becomes the builder's skill (decided): runs one change or a whole change plan in order, with tdd at agreed seams and gate checks per slice; review and verify findings come back to the same session. Gates arrive through enforcers (Phase 2) |
 | `tdd` (edited) | Red-green vertical slices | "No test is written at an unconfirmed seam" blocks unattended runs | Seams are agreed in the spec, so unattended runs proceed (Phase 7) |
 | `diagnosing-bugs` (edited) | Reproduce, isolate, fix | None found | Add pstack's rule: the failing repro commit lands before the fix |
 | `retro` | After a session, change the environment instead of the code | Its suggestions end up as prose | Becomes the correction loop: each class fixed at the highest pyramid layer (Phase 6) |
@@ -372,6 +372,19 @@ Each phase is itself a small change with a verification step. The order puts mea
 | 7. AFK mode | Pre-agreed seams in the spec unblock `tdd`. Two scheduled human gates, spec and merge. Add the stop rails and budget from §5.8 and §5.11. Wire the advisor escalation. | An end-to-end unattended run on one eval issue completes, or stops cleanly at a rail with an accurate STATUS.md. | G6, G7 |
 | 8. Cross-model hardening | Fix the Codex findings-store write path. Run the Pi review path live once. | The reviewer on Codex writes findings that the builder consumes in an eval run. | G9 |
 | 9. Harness assumption register | Add `docs/agents/harness-assumptions.md`, with one row per factory component: the assumption, the evidence, and "delete when…". Re-run the eval on each new model and delete components that no longer help, as gstack does with skills that lose to a plain prompt. | The register exists and the eval reports per-component ablation. | Keeps the setup getting simpler |
+
+Phase 0b issue set (confirmed 2026-12-04), as merged PR / issue, changed lines / files, and tier. Issue #292 is the uncapped calibration run.
+
+| PR / issue | Subject | Size | Tier |
+|---|---|---|---|
+| #313 / #292 | PowerShell setup | 171 / 3 | T0 |
+| #274 / #239 | README skills-table drift test | 51 / 3 | T0 |
+| #86 / #44 | False greens | 8 / 1 | T0 |
+| #154 / #143 | Neovim Bicep LSP | 35 / 4 | T0 |
+| #273 / #238 | winget refactor | 207 / 3 | T0 |
+| #285 / #240 | setup.sh Codex hooks | 239 / 4 | T1 |
+| #182 / #177 | Pi guardrails false block | 152 / 5 | T1 |
+| #271 / #263 | AI-reference scan | 314 / 15 | T1 |
 
 Deferred, revisited per model release: long-lived leads, build swarms, persona roles.
 
