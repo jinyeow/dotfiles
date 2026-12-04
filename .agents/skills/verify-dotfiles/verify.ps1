@@ -31,7 +31,8 @@ install it).
 The check to run. Defaults to all.
 
 .PARAMETER Path
-For pester: test files to run in place of the two shards, relative to the repo root.
+For pester: test files to run in place of the two shards, relative to the repo root. A
+comma-separated list also works, as `pwsh -File` passes it as one string.
 
 .PARAMETER Json
 Write one JSON object with a result per check, in place of the text summary.
@@ -70,7 +71,7 @@ $tools = [ordered]@{
     pester = @{ Version = { (Get-Module -ListAvailable Pester | Sort-Object Version -Descending | Select-Object -First 1).Version }; Need = '5.5.0'; Install = 'Install-Module Pester -MinimumVersion 5.5.0 -Scope AllUsers' }
     pssa = @{ Version = { (Get-Module -ListAvailable PSScriptAnalyzer | Sort-Object Version -Descending | Select-Object -First 1).Version }; Install = 'Install-Module PSScriptAnalyzer -RequiredVersion 1.25.0 -Scope AllUsers' }
     git = @{ Version = { if (Get-Command git -ErrorAction SilentlyContinue) { ((& git --version) -replace '^git version\s*', '') -replace '^(\d+\.\d+\.\d+).*', '$1' } }; Need = '2.54'; Install = 'git 2.54 or later (conda-forge git into /opt/factory-tools); older git skips the config-hook suites' }
-    nvim = @{ Version = { if (Get-Command nvim -ErrorAction SilentlyContinue) { ((& nvim --version) | Select-Object -First 1) -replace '^NVIM v', '' } }; Need = '0.12'; Install = 'Neovim 0.12.6, the version CI pins' }
+    nvim = @{ Version = { if (Get-Command nvim -ErrorAction SilentlyContinue) { ((& nvim --version) | Select-Object -First 1) -replace '^NVIM v', '' } }; Need = '0.12'; Install = 'Neovim 0.12.6, the version CI pins (the cloud environment builds it from source into /opt/nvim)' }
     stylua = @{ Version = { if (Get-Command stylua -ErrorAction SilentlyContinue) { (& stylua --version) -replace '^stylua ', '' } }; Install = 'stylua 2.5.2, the version CI pins (conda-forge or cargo install stylua --version 2.5.2)' }
     shellcheck = @{ Version = { if (Get-Command shellcheck -ErrorAction SilentlyContinue) { ((& shellcheck --version) | Select-String '^version:') -replace '^version:\s*', '' } }; Install = 'apt-get install shellcheck' }
 }
@@ -145,7 +146,7 @@ $runners = [ordered]@{
             {
                 if ($Path)
                 {
-                    $files = ($Path | ForEach-Object { "'" + ((Join-Path $repo $_) -replace "'", "''") + "'" }) -join ','
+                    $files = ($Path -split "," | Where-Object { $_ } | ForEach-Object { "'" + ((Join-Path $repo $_) -replace "'", "''") + "'" }) -join ','
                     & pwsh -NoProfile -Command "`$c = New-PesterConfiguration; `$c.Run.Path = @($files); `$c.Run.Exit = `$true; `$c.Output.Verbosity = 'Detailed'; Invoke-Pester -Configuration `$c"
                     if ($LASTEXITCODE -ne 0) { $failed++ }
                 }

@@ -460,10 +460,11 @@ Phase 0b issue set (confirmed 2026-12-04), as merged PR / issue, changed lines /
 | #182 / #177 | Pi guardrails false block | 152 / 5 | T1 |
 | #271 / #263 | AI-reference scan | 314 / 15 | T1 |
 
-Phase 0a status (2026-12-04). The verification skill is `.agents/skills/verify-dotfiles/` (Codex and Pi read `.agents/skills/`; `.claude/skills/verify-dotfiles/` points Claude Code at it). Its `verify.ps1` runs CI's Linux jobs as checks (`pester`, `nvim`, `stylua`, `shellcheck`, `pssa`, `setup-sh`) plus `doctor`, with JSON output and exit codes 0, 1 and 2. On `main` every check passes except `nvim`, and each of the five other checks fails on a seeded mistake. Open: a Neovim 0.12.6 source, so `nvim` and the two Neovim suites can run. What matching CI took:
+Phase 0a status (2026-12-04). The verification skill is `.agents/skills/verify-dotfiles/` (Codex and Pi read `.agents/skills/`; `.claude/skills/verify-dotfiles/` points Claude Code at it). Its `verify.ps1` runs CI's Linux jobs as checks (`pester`, `nvim`, `stylua`, `shellcheck`, `pssa`, `setup-sh`) plus `doctor`, with JSON output and exit codes 0, 1 and 2. Done: on `main` (cdd0a99) every check passes end to end, with CI's test counts, and each of the six checks fails on a seeded mistake. The `dotfiles` cloud environment's setup script installs the toolchain in about two minutes. What matching CI took:
 - CI's Ubuntu jobs run on Ubuntu 26.04 with Pester 5.9.0 and PSScriptAnalyzer 1.25.0. The PowerShell Gallery needs three hosts allowed: `www.powershellgallery.com`, `cdn.powershellgallery.com` and `devopsgallerystorage.blob.core.windows.net`.
 - The config-hook suites need git 2.54 or later; Ubuntu 24.04 ships 2.43. git and stylua come from conda-forge into `/opt/factory-tools`, off the system `PATH`.
 - With `TERM=linux` and no terminal, pwsh reports a console width of -1 and `Format-Table` output is empty, which fails a StagingNote test. Test runs drop `TERM`, as on CI.
+- GitHub release downloads are blocked, so Neovim 0.12.6 is built from its source tag. Each dependency tarball is rebuilt with `git archive | gzip -n`, which reproduces GitHub's archive byte for byte, and checked against the SHA256 in `cmake.deps/deps.txt`.
 - As root with `HOME=/root`, `Split-Path` returns no parent for home, which fails a TestSafety test, and two file-permission tests skip. Test runs get a scratch `HOME` in `~/.cache`.
 
 Deferred, revisited per model release: long-lived leads, build swarms, persona roles.
