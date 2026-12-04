@@ -145,7 +145,7 @@ The table is written by hand. `tests/agent-skills.Tests.ps1` fails when a skill 
 | `formalize-spec` | mattpocock/skills (fork of `to-spec`) | Turn the conversation into a verifiable spec: objective, baseline, acceptance criteria with commands, door type and risk tier |
 | `to-hld` | local | Turn the discussion into a high-level design doc — decisions + mermaid |
 | `to-tickets` | mattpocock/skills | Split a plan into tracer-bullet tickets with blocking edges |
-| `critique-plan` | ayoubben18/ab-method | Check the spec and tickets against the domain model before implementing (trial) |
+| `critique-spec` | ayoubben18/ab-method (fork of `critique-spec`) | Lint the spec against the contract, then check the spec and tickets against the domain model before implementing (trial) |
 | `implement` | mattpocock/skills | Build from a spec/ticket — TDD at seams, review, commit |
 | `implement-spec` | mattpocock/skills | Implement a whole spec with implementer subagents on one integration branch |
 | `redraft` | local | Scrap a hacky fix and redo it properly with what the first attempt taught |
@@ -190,5 +190,5 @@ The table is written by hand. `tests/agent-skills.Tests.ps1` fails when a skill 
 | `health` | tw93/Waza | Audit the agent setup — config drift, hooks, MCP, skills, memory |
 | `refactor-agents-md` | local | Split an AGENTS.md into a minimal root plus linked category files |
 | `i-have-adhd` | ayghri/i-have-adhd | Shape replies for a reader with ADHD until "stop adhd mode" |
-| `router` | local (adapted from mattpocock/skills `ask-matt`) | Index over every skill, as flows and decision tables; routes a review to `code-review`, `pr-review`, `critique-plan` or `council` |
+| `router` | local (adapted from mattpocock/skills `ask-matt`) | Index over every skill, as flows and decision tables; routes a review to `code-review`, `pr-review`, `critique-spec` or `council` |
 | `writing-for-agents` | mattpocock/skills | Reference for writing skills, AGENTS.md and CLAUDE.md for agents |

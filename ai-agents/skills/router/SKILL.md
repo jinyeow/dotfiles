@@ -27,7 +27,7 @@ The route most work travels. You have an idea and want it built.
    - `/prototype` to answer the question with throwaway code,
    - `/handoff` back what you learned, and reference it from the original idea thread.
 3. **Branch: is this a multi-session build?**
-   - **Yes** → `/formalize-spec` (turn the thread into a spec). When the change has architecture worth writing down (new components, infrastructure topology, data flow), suggest `/to-hld` for a high-level design doc in `docs/design/`, and ask first. Then `/to-tickets` splits the spec into tracer-bullet tickets, each declaring its **blocking edges**. Always run `/critique-plan` on the spec and tickets next: one fresh-context critic checks them against `GLOSSARY.md` and the ADRs, and stays silent when the plan is clean. Then work the tickets one of two ways:
+   - **Yes** → `/formalize-spec` (turn the thread into a spec). When the change has architecture worth writing down (new components, infrastructure topology, data flow), suggest `/to-hld` for a high-level design doc in `docs/design/`, and ask first. Then `/to-tickets` splits the spec into tracer-bullet tickets, each declaring its **blocking edges**. Always run `/critique-spec` on the spec and tickets next: it rejects a spec that breaks the contract (an acceptance criterion with no command or pass condition, no baseline, an unsigned one-way door), then one fresh-context critic checks them against `GLOSSARY.md` and the ADRs, and stays silent when the plan is clean. Then work the tickets one of two ways:
      - `/implement` per ticket, **clearing context between each one**. On a local tracker that's one file per ticket under `.scratch/<feature>/issues/`, worked blockers-first by hand; on a real tracker the edges become native blocking links, so any ticket whose blockers are done can be grabbed. Each ticket is self-contained, so the last one's context is disposable.
      - `/implement-spec` for the whole spec in one run. It reads the tickets as a **task graph**, runs implementer subagents across the ready **frontier** in parallel, and lands everything on one **integration branch**. Reach for it when you'd rather orchestrate the build than drive each ticket yourself.
    - **No** → `/implement` right here, in the same context window.
@@ -66,7 +66,7 @@ When the user asks for a review without naming a review skill, route it to one s
 |---|---|
 | A diff, branch, commit or commit range, a fixed point such as `main`, or the user's own pull request | `/code-review` |
 | Someone else's pull request on GitHub or Azure DevOps: a PR link, a PR id, or "my pending reviews" | `/pr-review` |
-| A spec with its tickets, when the question is whether they fit the domain model | `/critique-plan` |
+| A spec with its tickets, when the question is whether they fit the domain model | `/critique-spec` |
 | Any other document or idea: a plan, roadmap, spec on its own, ADR, design, proposal or presentation | `/council` |
 
 If the target fits more than one row, or none, ask one question: "Is this a code review or a review of a document?" Then route.

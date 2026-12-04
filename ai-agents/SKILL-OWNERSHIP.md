@@ -29,7 +29,7 @@ portable. The skills vendored from
 `domain-modeling`, `implement`, `implement-spec`, `handoff` and the rest listed in `ai-agents/README.md`)
 are portable: they are locally owned forks that keep upstream's `agents/openai.yaml` Codex
 metadata, and their config lives in the repository's `docs/agents/`. `code-review` started from
-upstream's copy and is now a local skill. `critique-plan` is portable
+upstream's copy and is now a local skill. `critique-spec` is portable
 too: it dispatches one isolated read-only subagent to critique a plan against `GLOSSARY.md` and the
 ADRs, using `domain-modeling`'s `GLOSSARY-FORMAT.md`/`ADR-FORMAT.md` conventions. Marked trial in
 `ai-agents/README.md`; adapted from [ayoubben18/ab-method](https://github.com/ayoubben18/ab-method)

@@ -1,14 +1,15 @@
 ---
-name: critique-plan
-description: Stress-test a drafted plan against the project's domain model before any code is written — terminology drift, wrong bounded context, ADR contradictions, bad dependency edges, reinvented concepts, workarounds a reshape would remove. Use after to-tickets and before implementing from a spec or ticket set, or when the user asks to critique, pressure-test, or sanity-check a plan against the domain model.
+name: critique-spec
+description: Lint a spec against the spec contract (acceptance criteria with commands and pass conditions, a baseline, sign-off for a one-way door), then stress-test the spec and its tickets against the project's domain model before any code is written — terminology drift, wrong bounded context, ADR contradictions, bad dependency edges, reinvented concepts, workarounds a reshape would remove. Use after to-tickets and before implementing from a spec or ticket set, or when the user asks to critique, lint, pressure-test, or sanity-check a spec or plan.
 metadata:
   status: trial
 ---
 
-# Critique Plan (pre-implementation)
+# Critique Spec (pre-implementation)
 
-Stress-test a drafted plan against the project's domain model before any code is written. This
-skill produces pushbacks, not suggestions — it never gold-plates a plan that is already sound.
+Lint a spec against the spec contract, then stress-test it against the project's domain model
+before any code is written. This skill produces rejections and pushbacks, not suggestions — it
+never gold-plates a plan that is already sound.
 
 Silence is the expected outcome. A plan that speaks the canonical language and respects the
 documented decisions gets a one-line "No objections." Do not manufacture concerns to look
@@ -20,7 +21,28 @@ or whatever the user pastes in standalone.
 
 ## Process
 
-### 1. Load the domain model
+### 1. Lint the spec
+
+Check the spec against [the spec template](../formalize-spec/SPEC-TEMPLATE.md) yourself, before
+any critic runs. Reject the spec when any of these hold, and list every rule it breaks with the
+section and the text at fault:
+
+- A template section is missing or empty.
+- An acceptance criterion has no ID, no scenario, no command or surface, or no pass condition.
+  "Works", "is correct" or "as expected" is not a pass condition: it names no observable result.
+- The baseline is missing, or lists a command with no captured result.
+- The door type is neither `one-way` nor `two-way`, or gives no reason.
+- A one-way door has no `Sign-off:` line naming who signed it off and the date.
+- The risk tier is not `T0`, `T1` or `T2`, or gives no reason.
+
+A rejected spec goes back to `formalize-spec` to fill the gaps; for a gap only the user can close
+(a sign-off, a pass condition nobody agreed), ask them. Do not run the critic on a rejected spec.
+A spec that passes every rule gets one line: `Lint: pass.`
+
+Without a spec (tickets or a plan pasted on their own), skip the lint, say so in one line, and go
+on to step 2.
+
+### 2. Load the domain model
 
 Read only what exists; skip missing files silently — don't flag them or offer to create them.
 Look for `GLOSSARY.md` (or `GLOSSARY-MAP.md` plus each context's own `GLOSSARY.md`, per
@@ -28,7 +50,7 @@ Look for `GLOSSARY.md` (or `GLOSSARY-MAP.md` plus each context's own `GLOSSARY.m
 
 If neither exists, say so in one line and stop — there is no domain model to critique against.
 
-### 2. Spin up one read-only domain critic
+### 3. Spin up one read-only domain critic
 
 Dispatch a single isolated, read-only subagent with the plan verbatim and the files from step 1.
 It returns pushbacks as text and edits nothing. Isolating it keeps the critique out of the
@@ -77,7 +99,7 @@ Every return, clean or not, ends with one evidence line:
 `Checked: <the GLOSSARY.md files and ADRs it actually read, and any other files it opened>`. A
 clean result with no evidence line is a pass that didn't happen. Re-run the critic.
 
-### 3. Surface pushbacks — advisory, never blocking
+### 4. Surface pushbacks — advisory, never blocking
 
 Bring the pushbacks back into the planning session. The user resolves each their own way:
 
@@ -92,6 +114,6 @@ When a resolution sharpens a term, update `GLOSSARY.md` inline using
 
 If the critic returned "No objections," say so in one line and move on. Don't pad it.
 
-`requirements-gathering` is a full interactive re-grill of the design; `critique-plan` is a
+`requirements-gathering` is a full interactive re-grill of the design; `critique-spec` is a
 single-pass, silent-by-default gate — one critic, real conflicts only, then straight back to the
 workflow.
