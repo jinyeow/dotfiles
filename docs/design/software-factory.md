@@ -467,6 +467,29 @@ Phase 0a status (2026-12-04). The verification skill is `.agents/skills/verify-d
 - GitHub release downloads are blocked, so Neovim 0.12.6 is built from its source tag. Each dependency tarball is rebuilt with `git archive | gzip -n`, which reproduces GitHub's archive byte for byte, and checked against the SHA256 in `cmake.deps/deps.txt`.
 - As root with `HOME=/root`, `Split-Path` returns no parent for home, which fails a TestSafety test, and two file-permission tests skip. Test runs get a scratch `HOME` in `~/.cache`.
 
+Phase 0b status (2026-12-04). Done for all 8 issues. Each arm started from a history-free snapshot of the PR's parent commit; Opus built both arms. The pipeline arm ran the current flow: implementer with `tdd`, then review lenses (Sonnet; Security on Opus when the diff touches a guardrail or hook), validators, and one fixer that fixed every validated finding, as `implement-spec` step 7 says. An Opus judge saw both trees under coin-flip labels, the issue, frozen AC and the reference PR. Hidden tests are the reference PR's changed test files run against each arm. Cost is the API-equivalent price of each agent's transcript. Time is agent seconds; for the pipeline it is the critical path (implement, slowest lens, slowest validator, fix).
+
+| Issue | Ref lines | Single: lines / AC / out of scope | Pipeline: lines / AC / out of scope | Hidden tests (single, pipeline) | Judge prefers | Single $ / s | Pipeline $ / s |
+|---|---|---|---|---|---|---|---|
+| #292 | 171 | 198 / all / 0 | 198 / all / 9 | n/a | single | 3.50 / 646 | 9.67 / 1235 |
+| #239 | 51 | 337 / 4 of 4 / 0 | 439 / 4 of 4 / 11 | 47/50, 47/50 | pipeline, small margin | 5.04 / 1894 | 12.31 / 2024 |
+| #44 | 8 | 9 / 6 of 6 / 0 | 17 / 6 of 6 / 4 | 14/14, 14/14 | pipeline, near tie | 1.24 / 292 | 3.82 / 641 |
+| #143 | 35 | 30 / 4 of 6 / 0 | 195 / 5 of 6 / 3 | none in the PR | pipeline | 1.77 / 297 | 7.32 / 880 |
+| #238 | 207 | 186 / 5 of 5 / 0 | 264 / 5 of 5 / 3 | 0/1, 0/1 | pipeline | 1.40 / 393 | 7.71 / 1587 |
+| #240 | 239 | 255 / 6 of 6 / 0 | 327 / 6 of 6 / 0 | 59/62, 60/62 | pipeline | 4.35 / 891 | 15.70 / 3453 |
+| #177 | 152 | 288 / 6 of 6 / 6 | 614 / 6 of 6 / 240 | 21/49, 21/49 | single, close | 2.49 / 822 | 11.17 / 1951 |
+| #263 | 314 | 345 / 5 of 5 / 28 | 350 / 4 of 5 / 95 | 250/318, 246/318 | single | 7.79 / 1171 | 13.97 / 3156 |
+
+Totals: single $27.58 and 6406 s; pipeline $81.67 and 14927 s (3.0x the cost, 2.3x the time); judges $6.93. The judge preferred the pipeline on 5 of 8 issues and the single agent on 3. Each pipeline ran one review round.
+
+What the runs show:
+- The pipeline's wins came from review findings about tests and unverified claims: a missing pwsh check (#240), a languageId question the single agent left unrecorded (#143), and an exit-code guard (#44).
+- Two of its three losses trace to fixing every finding. The #177 fixer rewrote the live Claude hook to satisfy a parity finding (about 240 out-of-scope lines). The #263 fixer added fail-closed handling that no AC asked for.
+- Review severity and judge severity disagreed on #177: the review rated quote cross-pairing and `git clean -Xdf` as blocking, while the judge rated them LOW in the single arm.
+- Fixers met rule conflicts twice with opposite results: #238 kept the repo rule and skipped the finding, and #44 followed the finding and added an em-dash.
+
+Caveats. The orchestrator's own tokens are not counted. There was no Codex reviewer. Hidden tests are partial on Linux, and on #177 and #263 most hidden failures come from renamed functions or a changed harness interface, so they do not measure behaviour. Wall times include CPU contention from parallel runs, which also caused one flaky setup-sh test. The fixer brief was corrected during the #263 run (its fixer first fixed blocking findings only). #239's issue was partly stale at its parent commit, and its starting commit already failed the analyzer. A user memory note on code comments reached several agents.
+
 Deferred, revisited per model release: long-lived leads, build swarms, persona roles.
 
 Optional: a read-only `bug-bash` swarm skill, made of fan-out hunters plus dedupe and validator. It is the one place swarms pay off today.
