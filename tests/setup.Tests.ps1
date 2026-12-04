@@ -88,6 +88,46 @@ Describe 'setup.ps1 -CleanBackups' -Skip:(-not $IsWindows) {
         }
     }
 
+    It 'removes a read-only link backup and keeps its target' {
+        # OneDrive can set the ReadOnly flag on a junction, and Remove-Item -Force then fails
+        # with "Access denied". Get-ChildItem is mocked so the run cannot reach the real
+        # Documents folder, which GetFolderPath resolves without reading USERPROFILE.
+        . $script:SetupScript -Module bogus *>$null
+        $tmpHome = Join-Path ([IO.Path]::GetTempPath()) ('setup-clean-readonly-link-' + [guid]::NewGuid())
+        $claudeDir = Join-Path $tmpHome '.claude'
+        $targetDir = Join-Path $tmpHome 'repo-Profile'
+        $targetFile = Join-Path $targetDir 'Set-Prompt.ps1'
+        $linkBackup = Join-Path $claudeDir 'Profile.bak.20260101_120000'
+        New-Item -ItemType Directory -Path $claudeDir, $targetDir -Force | Out-Null
+        Set-Content -Path $targetFile -Value 'repo'
+        New-Item -ItemType Junction -Path $linkBackup -Target $targetDir | Out-Null
+        $link = Get-Item -LiteralPath $linkBackup -Force
+        $link.Attributes = $link.Attributes -bor [IO.FileAttributes]::ReadOnly
+        Mock Get-ChildItem { }
+        Mock Get-ChildItem { Get-Item -LiteralPath $linkBackup -Force } -ParameterFilter { $Path -eq $claudeDir }
+        $saved = @{ USERPROFILE = $env:USERPROFILE; LOCALAPPDATA = $env:LOCALAPPDATA; XDG_CONFIG_HOME = $env:XDG_CONFIG_HOME }
+        try
+        {
+            $env:USERPROFILE = $tmpHome
+            $env:LOCALAPPDATA = $tmpHome
+            $env:XDG_CONFIG_HOME = $tmpHome
+            Remove-OldBackups *>$null
+            Test-Path -LiteralPath $linkBackup | Should -BeFalse
+            Get-Content -LiteralPath $targetFile | Should -Be 'repo'
+        }
+        finally
+        {
+            foreach ($name in $saved.Keys) { Set-Item -Path "Env:$name" -Value $saved[$name] }
+            $leftover = Get-Item -LiteralPath $linkBackup -Force -ErrorAction SilentlyContinue
+            if ($leftover)
+            {
+                $leftover.Attributes = $leftover.Attributes -band -bnot [IO.FileAttributes]::ReadOnly
+                [IO.Directory]::Delete($linkBackup)
+            }
+            [IO.Directory]::Delete($tmpHome, $true)
+        }
+    }
+
     It 'keeps a OneDrive backup that carries the reparse-point flag but is not a link' {
         # OneDrive marks synced files and folders as reparse points (LinkType is empty). They
         # hold real content. The test cannot create one, so it feeds Remove-OldBackups a fake.
