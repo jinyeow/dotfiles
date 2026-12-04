@@ -1326,7 +1326,7 @@ Describe 'setup.ps1 codex module shared skills' {
                 $output | Should -Match "\\.codex\\skills\\$name -> .*ai-agents\\skills\\$name"
             }
             # Claude-only skills are not sourced into Codex.
-            $output | Should -Not -Match '\.codex\\skills\\router ->'
+            $output | Should -Not -Match '\.codex\\skills\\azure-boards-organiser ->'
         }
         finally
         {

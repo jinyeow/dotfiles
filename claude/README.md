@@ -228,8 +228,6 @@ Claude-native skills:
   `az devops configure` default is not used. Its sub-workflows live in `commands/` and are read
   on request, not registered as slash commands. Prefers the Azure DevOps MCP
   server when connected and falls back to PowerShell-native `az boards` CLI.
-- **`router`** — Ask which of your own skills fits your situation. It defers the
-  mattpocock flow to the portable `ask-matt` skill.
 
 `council` is a shared, cost-bounded prompt orchestration contract for adversarial review
 of a **non-diff artifact**. Claude's native isolated workers receive portable critic/chair

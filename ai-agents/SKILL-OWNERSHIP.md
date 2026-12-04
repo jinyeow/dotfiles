@@ -25,7 +25,7 @@ is portable too, as of #91: its `~/.claude/learner-profile.md` path now resolves
 runtime's own config home (`~/.claude/`, `~/.codex/`, `~/.pi/agent/`); its spec
 lookup follows `docs/agents/issue-tracker.md`, and its project-brain resolution was already
 portable. The skills vendored from
-[mattpocock/skills](https://github.com/mattpocock/skills) (`ask-matt`, `grill-with-docs`, `grilling`,
+[mattpocock/skills](https://github.com/mattpocock/skills) (`grill-with-docs`, `grilling`,
 `domain-modeling`, `implement`, `implement-spec`, `handoff` and the rest listed in `ai-agents/README.md`)
 are portable as shipped upstream: they are unedited copies with upstream's `agents/openai.yaml` Codex
 metadata, and their config lives in the repository's `docs/agents/`. `code-review` started from
@@ -76,12 +76,6 @@ migration ticket is even writable:
   themselves portable in concept — an earlier pass in this audit missed the `commands/`
   directory and wrongly called this one portable before catching the mistake.) Research
   spike: #94.
-
-**Needs design work** — the skill's value depends on a Claude-only *convenience trigger*
-(not a missing primitive), so portability needs a designed equivalent, not a spike:
-
-- `router` — maps your own skills and defers the mattpocock flow to the portable `ask-matt`;
-  it names Claude Code built-ins. Design ticket: #100.
 
 Claude-native skills are projected only to Claude Code, while portable skills are projected
 there alongside them. If names collide, the Claude-native variant wins.

@@ -40,16 +40,16 @@ own `SKILL.md` frontmatter, trimmed to one line. Claude-native skills live in `.
 `../pi/skills/` respectively, both currently empty.
 
 The skills taken from [mattpocock/skills](https://github.com/mattpocock/skills) are copies of
-upstream commit `6f7f783` (2026-11-25), each with its `agents/openai.yaml` Codex metadata. Ten of
-them carry local edits: `ask-matt`, `diagnosing-bugs`, `improve-codebase-architecture`,
+upstream commit `6f7f783` (2026-11-25), each with its `agents/openai.yaml` Codex metadata. Nine of
+them carry local edits: `diagnosing-bugs`, `improve-codebase-architecture`,
 `setup-matt-pocock-skills`, `tdd`, `teach`, `to-spec`, `triage`, `wayfinder` and
 `writing-for-agents`.
 Re-sync by copying the upstream folders again, then re-apply those edits;
 `git log -- ai-agents/skills/<name>` shows them. `code-review` started
-from upstream's `code-review` at that commit but is now a local skill, so a re-sync skips it.
+from upstream's `code-review` at that commit, and `router` from upstream's `ask-matt`; both are
+now local skills, so a re-sync skips them.
 
 - **`agent-staging`** — Per-workspace drop and exchange zone where the developer and their agents leave files for each other across sessions, with an `agent-inputs\` lane and an `agent-outputs\` lane.
-- **`ask-matt`** — Ask which skill or flow fits your situation.
 - **`bicep-cost`** — Estimate the monthly Azure cost of a Bicep template from retail list prices, or the change between two versions, with usage assumptions asked once.
 - **`codebase-design`** — Shared vocabulary for designing deep modules.
 - **`code-review`** — Review the diff since a fixed point on Standards, Spec and Bugs, plus Security, Performance, Tests, Architecture, Pipelines and Docs lenses picked by what the diff touches.
@@ -82,8 +82,8 @@ from upstream's `code-review` at that commit but is now a local skill, so a re-s
 - **`refine-until-ready`** — Review a change and fix what blocks it, in small in-scope fixes, until nothing blocking is left.
 - **`research`** — Investigate a question against high-trust primary sources and capture the findings as a Markdown file in the repo.
 - **`retro`** — Conduct a retrospective on a coding session.
-- **`review`** — Review whatever the user points at by routing it to the right reviewer.
 - **`rfc`** — Draft and create an Azure DevOps "Request for Change RFC" work item in the configured work project.
+- **`router`** — Ask which skill or flow fits your situation, or route a review to the right reviewer.
 - **`setup-home-repo`** — Set up or adopt a Home Repo (`gateroom`) for a workspace on any machine, in four steps with an approval gate before any change.
 - **`setup-matt-pocock-skills`** — Configure this repo for the engineering skills: set up its issue tracker, triage label vocabulary, and domain doc layout.
 - **`tdd`**: Test-driven development. `references/` holds the PowerShell, C# and Azure Bicep mechanics; the Bicep gates need the **Bicep CLI** on PATH and the **PSRule.Rules.Azure** module (`Install-Module PSRule.Rules.Azure -Scope CurrentUser`) and run offline.

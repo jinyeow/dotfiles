@@ -1,0 +1,5 @@
+interface:
+  display_name: "Router"
+  short_description: "Find the right skill or flow, or route a review"
+policy:
+  allow_implicit_invocation: false

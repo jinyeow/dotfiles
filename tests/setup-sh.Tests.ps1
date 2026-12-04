@@ -462,7 +462,7 @@ Describe 'setup.sh Codex skill projection' -Skip:$IsWindows {
             {
                 $out | Should -Match "\.codex/skills/$name -> .*ai-agents/skills/$name"
             }
-            $out | Should -Not -Match '\.codex/skills/router ->'
+            $out | Should -Not -Match '\.codex/skills/azure-boards-organiser ->'
         }
         finally
         {
@@ -929,13 +929,13 @@ Describe 'setup.sh relative-link migration safety' -Skip:$IsWindows {
         # introduced in 57b243d) and has only ever symlinked from ai-agents/skills and
         # codex/skills. It never wrote into claude/skills, so a link that happens to resolve
         # under that root must stay untouched by Codex's cleanup, not be silently removed as
-        # "obsolete managed". Uses an existing claude/skills entry (router) as the fixture
+        # "obsolete managed". Uses an existing claude/skills entry (azure-boards-organiser) as the fixture
         # source so the test mutates no repo state.
         $tmpHome = Join-Path ([IO.Path]::GetTempPath()) ('setup-sh-codex-claudeskillsroot-' + [guid]::NewGuid())
         $skillsDir = Join-Path $tmpHome '.codex/skills'
-        $claudeOnlySkill = Join-Path $script:Repo 'claude/skills/router'
+        $claudeOnlySkill = Join-Path $script:Repo 'claude/skills/azure-boards-organiser'
         New-Item -ItemType Directory -Path $skillsDir -Force | Out-Null
-        $link = Join-Path $skillsDir 'router'
+        $link = Join-Path $skillsDir 'azure-boards-organiser'
         $origHome = $env:HOME
         try
         {
@@ -945,7 +945,7 @@ Describe 'setup.sh relative-link migration safety' -Skip:$IsWindows {
             $env:HOME = $tmpHome
             $out = & $script:Bash $script:SetupSh -m codex --dry-run 2>&1 | Out-String
             $LASTEXITCODE | Should -Be 0
-            $out | Should -Not -Match 'remove obsolete Codex skill link.*router'
+            $out | Should -Not -Match 'remove obsolete Codex skill link.*azure-boards-organiser'
             Test-Path -LiteralPath $link | Should -BeTrue
         }
         finally

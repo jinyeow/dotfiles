@@ -153,7 +153,6 @@ The table is written by hand. `tests/agent-skills.Tests.ps1` fails when a skill 
 | `tdd` | mattpocock/skills | Red-green-refactor TDD loop, with PowerShell, C# and Azure Bicep references (Bicep: offline build, lint, PSRule, snapshot gates) |
 | `implementer` | local | Coding rules the `implementer` agent preloads, with PowerShell, C# and Bicep references |
 | `code-review` | local (adapted from mattpocock/skills) | Review a diff on Standards, Spec and Bugs plus lenses picked by what it touches; validates findings, rates likelihood × impact, gives a merge verdict; replaces the built-in `/code-review` |
-| `review` | local | Route a review: code to `code-review`, someone else's PR to `pr-review`, documents and plans to `council`, spec-and-tickets fit to `critique-plan` |
 | `walk-me-through-it` | local | Walk me through a diff like a senior mentoring a junior — pair-programming style, chunk by chunk, concise, open to questions |
 | `cross-examine` | local | Explain each piece of a diff to a junior and defend it to its reviewer before the PR |
 | `to-pullrequest` | local | Open a GitHub or Azure DevOps PR with a body run through `write` |
@@ -193,6 +192,5 @@ The table is written by hand. `tests/agent-skills.Tests.ps1` fails when a skill 
 | `health` | tw93/Waza | Audit the agent setup — config drift, hooks, MCP, skills, memory |
 | `refactor-agents-md` | local | Split an AGENTS.md into a minimal root plus linked category files |
 | `i-have-adhd` | ayghri/i-have-adhd | Shape replies for a reader with ADHD until "stop adhd mode" |
-| `ask-matt` | mattpocock/skills | Router over the mattpocock skills and the main flow |
-| `router` | local | Index over your own skills, as flows and decision tables; defers the mattpocock flow to `ask-matt` |
+| `router` | local (adapted from mattpocock/skills `ask-matt`) | Index over every skill, as flows and decision tables; routes a review to `code-review`, `pr-review`, `critique-plan` or `council` |
 | `writing-for-agents` | mattpocock/skills | Reference for writing skills, AGENTS.md and CLAUDE.md for agents |

@@ -283,7 +283,7 @@ Describe 'review skills' {
     }
 
     It 'records refine-until-ready in the routing and standing-consent surfaces' {
-        Get-Content (Join-Path $claudeSkills 'router/SKILL.md') -Raw | Should -Match 'refine-until-ready'
+        Get-Content (Join-Path $portableSkills 'router/SKILL.md') -Raw | Should -Match 'refine-until-ready'
         Get-Content (Join-Path $repo 'claude/CLAUDE.md') -Raw | Should -Match 'refine-until-ready'
         Get-Content (Join-Path $repo 'claude/README.md') -Raw | Should -Match 'refine-until-ready'
         Get-Content (Join-Path $repo 'README.md') -Raw | Should -Match 'refine-until-ready'
@@ -409,8 +409,7 @@ Describe 'pr-review skill' {
         $prReview | Should -Match '(?s)^---\s*\nname:\s*pr-review\s*\n'
         Test-Path (Join-Path $skillDir 'agents/openai.yaml') | Should -BeTrue
         Test-Path (Join-Path $repo 'ai-agents/skills/review-ado-pr') | Should -BeFalse
-        Get-Content (Join-Path $repo 'ai-agents/skills/review/SKILL.md') -Raw | Should -Match 'run `pr-review`'
-        Get-Content (Join-Path $repo 'claude/skills/router/SKILL.md') -Raw | Should -Match '/pr-review'
+        Get-Content (Join-Path $repo 'ai-agents/skills/router/SKILL.md') -Raw | Should -Match '/pr-review'
         Get-Content (Join-Path $repo 'README.md') -Raw | Should -Match '\| `pr-review` \|'
     }
 
