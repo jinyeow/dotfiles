@@ -85,12 +85,18 @@ model does reliably.
     whole change plan. Each rename updates every reference in the same change.
 16. Model routing. The builder runs on Sonnet 5.5 at medium for T0 (high for larger changes),
     Opus 5.5 at medium for T1 and Opus 5.5 at high for T2, and moves from Sonnet to Opus at
-    medium after a repeated verify failure or review round 3. The orchestrator runs on Sonnet
-    5.5 at medium. Mechanical verification runs on Haiku 5.5 at medium; judgment verification
+    medium after a repeated verify failure or review round 3. The unattended orchestrator runs
+    on Sonnet 5.5 at medium. Mechanical verification runs on Haiku 5.5 at medium; judgment verification
     and Claude review lenses on Sonnet 5.5 at medium, or Opus 5.5 at medium for T2. xhigh only
     with a measured gain or for runs over 30 minutes. Every subagent sets its model and effort.
 17. The `implementer` agent retires; its per-language rules become rule packs loaded by any
     writer that edits PowerShell, C# or Bicep files.
+18. Where roles run. The requirements stage runs in the main session on Opus 5.5 at medium,
+    with research in read-only subagents on Sonnet 5.5 at medium. In attended runs the main
+    session is the orchestrator and dispatches builder, reviewer and verifier subagents. In
+    unattended runs the orchestrator is its own Sonnet session (`claude --agent`), never a
+    subagent of the main chat. A question during a run that changes the spec stops the run
+    for re-approval; other questions use `/btw` or a forked conversation.
 
 ## Rejected alternatives
 

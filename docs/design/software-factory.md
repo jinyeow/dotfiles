@@ -214,7 +214,7 @@ Tension with gate S: Tan's "gardener" keeps refactoring and adding lint rules, w
 
 | Role | Writes? | Default model (to be evaluated) | Notes |
 |---|---|---|---|
-| Orchestrator | No | Sonnet 5.5 at medium; Opus 5.5 at medium if the eval shows missed stops | Holds the goal, the worklog and the stop rails. Dispatches and never edits. This is `chief-orchestrator`, slimmed. In attended runs the human and the builder session cover this role; the agent is needed for unattended runs (Phase 7). |
+| Orchestrator | No | Attended: the main session, Opus 5.5 at medium. Unattended: Sonnet 5.5 at medium, as its own session; Opus 5.5 at medium if the eval shows missed stops | Holds the goal, the worklog and the stop rails. Dispatches and never edits. This is `chief-orchestrator`, slimmed. See "Where each role runs" below. |
 | Builder | Yes, and the only writer | T0: Sonnet 5.5 at medium, high when the change spans several files or runs long. T1: Opus 5.5 at medium. T2: Opus 5.5 at high | One per spec. It keeps its context across review and verify rounds; review and verify findings come back to it (decided). A fresh fixer is used only when the builder's context is lost or it returns "needs redesign". A Sonnet builder that fails the same verify check twice, or reaches review round 3, hands the change to Opus 5.5 at medium. Can call an advisor (Fable 5.2) when stuck, with a `max_uses` cap. |
 | Reviewer | No | Codex (gpt-5.6-sol) plus Claude lenses: Sonnet 5.5 at medium for T0 and T1, Opus 5.5 at medium for T2 | Fresh context and a different model from the builder (correlated blind spots are pstack's main critique). Applies the §4.1 rubric. Findings carry a repro command. |
 | Verifier | Writes only test and evidence artifacts | Mechanical pass conditions: Haiku 5.5 at medium. Judgment scenarios: Sonnet 5.5 at medium for T1, Opus 5.5 at medium for T2 | Runs the spec's verification surface on base and branch (prove-it) and fans out per scenario. Skipped at T0 (§5.6). |
@@ -224,6 +224,12 @@ Why these models (decided 2026-12-04; the eval confirms or replaces each default
 - Orchestrator. Little reasoning: it routes, reads short reports and applies the rails. The rails are numeric (rounds, budget, stop conditions), so a stop decision needs no deep thought, and the rubric and the human gates carry the real judgment. Not Haiku: a missed stop is costly, and it must judge whether a report hides a failure.
 - Verifier. When a pass condition is mechanical (exit code, exact output, JSON field), the verifier only runs commands, compares results and captures evidence, which suits Haiku 5.5. Medium, because at low effort models more often stop early or skip checks. Gate V pushes pass conditions toward mechanical. A scenario that needs interpretation goes to Sonnet or Opus by tier. Phase 5 tests the Haiku verifier on seeded T1 failures: it must catch every one.
 - Every subagent definition sets `model` and `effort`; an unset subagent inherits the session's model, which is Opus by default.
+- Requirements stage. `requirements-gathering`, `formalize-spec` and `critique-spec` run in the main session on Opus 5.5 at medium (decided 2026-12-04): Anthropic recommends Opus for architecture decisions, and the spec bounds the quality of everything after it. Research during this stage goes to read-only subagents on Sonnet 5.5 at medium, or Haiku 5.5 for plain page reads, which return conclusions only. A hard question raises `/effort`, which keeps the prompt cache on the 5.5 models; `/model` does not, because each model has its own cache.
+
+Where each role runs (Claude Code):
+- Attended, with the human at the keyboard: the main Opus session is the orchestrator. After spec approval it dispatches the builder, reviewers and verifiers as subagents whose definitions set the model and effort for the tier, and resumes the same builder subagent with each round's findings. The builder reads the spec of record, not the chat. Orchestration turns are short, so running them on Opus costs little, and the human can interject at any point.
+- Unattended: the orchestrator is a separate session started with `claude --agent <orchestrator>` (the agent's `model` applies to the main thread; effort comes from `CLAUDE_CODE_EFFORT_LEVEL`, since frontmatter effort is documented for subagents only), either in the background (`claude --bg`) or headless (`claude -p`) for scheduled runs. It dispatches the same subagents. Results land in the draft PR, its evidence and `STATUS.md`, and the human meets the run at the merge gate.
+- Not a Sonnet orchestrator subagent under the Opus chat: its run would be invisible until it returned, the human could not interject, and each nesting level uses up Claude Code's three-level subagent depth limit.
 
 Explicitly no extra personas such as designer, ops, security lead or PM. The Minecraft run, the recap author's own persona trial and Anthropic's research all show persona proliferation turning into bureaucracy. Security and performance stay as reviewer lenses that switch on by trigger, as they do today.
 
@@ -293,6 +299,10 @@ This follows Anthropic's finding that an evaluator adds lift only at the edge of
 - Add a token and time budget per spec, declared in the spec.
 - Add a stall detector: no AC moved from fail to pass in N rounds.
 - On any rail, stop, write `STATUS.md` and ping the human. Never widen scope to get unstuck.
+- Questions during a run (decided 2026-12-04):
+  - An answer that would change the objective, acceptance criteria, non-goals or scope is a spec change. The run stops at a rail, the spec is amended in the requirements stage and re-approved, and the builder resumes against the new spec. Nobody redirects the builder mid-run.
+  - A question asked only to understand the work goes through `/btw`, which stays out of the session's context, or through `/branch` or `/fork`, which copy the conversation. The run is untouched.
+  - Facts the builder needs to continue come from a read-only research subagent that it dispatches itself.
 
 ### 5.9 Portability: every repo the owner writes code in
 
@@ -310,6 +320,7 @@ This follows Anthropic's finding that an evaluator adds lift only at the edge of
 
 There are two scheduled gates, spec approval and merge, plus three that are event-driven. The research supports this split (see Q3).
 - Rail escalation: when a stop rail fires, or review or verify runs out of rounds, the factory stops and asks.
+- Spec change: a question during a run whose answer changes the spec sends the spec back for re-approval (§5.8).
 - Irreversible action: pause before any one-way-door action during a run, such as a live data migration, deploy, production config change, deletion, or a push to a shared branch. T2 also adds a human review of the evidence before merge.
 - Large multi-PR plans (optional): a quick look at the change plan before building, when the stack has more than about 3 PRs or crosses a one-way door. pstack waits for the operator's go at this point.
 
