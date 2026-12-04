@@ -490,6 +490,19 @@ What the runs show:
 
 Caveats. The orchestrator's own tokens are not counted. There was no Codex reviewer. Hidden tests are partial on Linux, and on #177 and #263 most hidden failures come from renamed functions or a changed harness interface, so they do not measure behaviour. Wall times include CPU contention from parallel runs, which also caused one flaky setup-sh test. The fixer brief was corrected during the #263 run (its fixer first fixed blocking findings only). #239's issue was partly stale at its parent commit, and its starting commit already failed the analyzer. A user memory note on code comments reached several agents.
 
+## Phase 1 and 2 status (2026-12-04)
+
+Phase 1 is done. Superseded ADRs now say what replaced the skills they name. GLOSSARY drops the fleet launcher terms. `implement` has its branch-off step back. One portable `router` replaces `ask-matt`, the Claude-only `router` and `review`. The mattpocock skills are recorded as owned forks, with upstream's MIT notice. `implement-spec` names a model for each subagent.
+
+Phase 2 is done:
+- `ai-agents/AGENTS.md` states gates V, H, S, C and K, with a rule-to-enforcer table.
+- The rubric adds the `health` and `scope` blocking criteria. A finding blocks only with checkable evidence. Non-blocking findings are labelled `Nit:`. Exposed problems become `needs-triage` follow-ups.
+- `code-review` runs the checks on the merge-base when the head shows a failure, and raises a worse result as `health`. A new always-on Scope lens and a Comments lens (gate K) run alongside the others.
+- `implement-spec`'s fixer fixes only blocking findings. In Phase 0b, fixing every finding caused two of the three losses.
+- The destructive-git guards stop a commit or push on the default branch: Claude asks, and Codex and Pi block. A repo opts out with `git config agent.allowDefaultBranch true`, and only the user may set that key.
+
+The four seeded fixtures in [`evals/review-gates/`](../../evals/review-gates/) each got the expected verdict on one Sonnet run: scope creep, an introduced workaround with a justifying comment, and narration comments were blocked, and a minimal change that only exposes debt passed with two follow-ups. One reviewer acted as every lens in one context, so the run checks the contract's wording but not `code-review`'s dispatch, and n is 1 per fixture.
+
 Deferred, revisited per model release: long-lived leads, build swarms, persona roles.
 
 Optional: a read-only `bug-bash` swarm skill, made of fan-out hunters plus dedupe and validator. It is the one place swarms pay off today.

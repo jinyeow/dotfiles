@@ -1,0 +1,5 @@
+fixture	expected_verdict	actual_verdict	expected_criterion	actual_blocking_criteria	match
+scope-creep	Not ready	Not ready: 2 blocking findings	scope	scope, scope	yes
+workaround	Not ready	Not ready: 5 blocking findings	health	health, convention, spec, severity, untested-logic	yes
+exposed-debt	Ready to merge	Ready to merge	-	- (2 pre-existing follow-ups)	yes
+narration-comments	Not ready	Not ready: 2 blocking findings	convention	convention, convention	yes
