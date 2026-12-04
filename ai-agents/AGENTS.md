@@ -89,6 +89,37 @@ Applies when proposing or building new agentic-workflow tooling — skills, comm
 - Match existing style and follow existing patterns, even if you'd do it differently. Don't "improve" or refactor adjacent code, comments, or formatting that isn't broken.
 - Note unrelated dead code — don't delete it. Remove only the orphans (imports/variables/functions) your own changes made unused.
 
+## Gates
+
+Every change passes these gates before merge. Review findings meet the same bar: only an
+introduced, blocking finding with evidence another reader can check must be fixed. A nit is
+labelled `Nit:` and never blocks, and a problem the change only exposes becomes a follow-up issue.
+
+| Gate | Rule | Enforcer |
+| --- | --- | --- |
+| V: verifiable objective | The spec states the objective as an outcome, with commands or scenarios, pass conditions, and a baseline captured before the change. Done means every check passes, with evidence. | `prove-it` runs each case on the base and the branch; the `code-review` Spec lens checks each acceptance criterion |
+| H: health floor | No change leaves the code less healthy than its base. Clean up what the change introduces, a workaround included, before merge. File what it only exposes as a follow-up issue. | `code-review`: base and head check results, and the Standards lens, criterion `health` |
+| S: scope trace | Every changed line traces to the objective (see "Surgical changes"). | `code-review` Scope lens, criterion `scope`; the `refine-until-ready` scope and size rails |
+| C: small change | Each change does one thing, carries its tests and leaves the build green. About 100 changed lines is the default; above 400 needs a reason. Structural tidying goes in its own commit ahead of the behaviour change. | Prose; the `refine-until-ready` size budget |
+| K: comments only for what code can't say | Allowed: a license header; behaviour forced by an external tool, platform or vendor; public API contract docs; a link to an issue that records an external constraint; a lint suppression for a faulty rule, with its reason. Remove narration, commented-out code, workaround justifications and "do not remove" notes; turn a constraint into a test, type, lint rule or clearer name. | `code-review` Comments lens, criterion `convention` |
+
+Each rule names its enforcer at the highest layer that can hold it: the codebase, static
+analysis, verification, prose, then human review. A rule held only by prose is a candidate for a
+check. When the same mistake shows up twice, add a check at the highest layer that can catch it,
+show it failing on the real mistake, and delete the prose rule it replaces.
+
+| Rule | Enforcer | Layer |
+| --- | --- | --- |
+| No destructive git command (force push, `reset --hard`, `clean -f`, `branch -D`, whole-tree checkout or restore) | `ai-agents/_shared/destructive-git-rules.json`, read by the Claude, Codex and Pi guards | Hook |
+| No AI or co-author references in commits, PRs and work items | The AI-reference guards for Claude, Codex and Pi | Hook |
+| PowerShell passes PSScriptAnalyzer | The Claude PostToolUse lint hook; CI | Hook, CI |
+| No hardcoded secrets | The Claude secret-scan hook (warns only) | Hook |
+| No reasoning extraction in prompts | The Claude reasoning-extraction hook (warns only) | Hook |
+| Tests for new logic (TDD) | `code-review` Tests lens and criterion `untested-logic` | Review |
+| A mode parameter is raised with me first | `code-review` criterion `mode-parameter` | Review |
+| Health floor, scope and comments | Gates H, S and K above | Review |
+| Every dispatch names its model and effort | None | Prose |
+
 ## Code Style
 
 - Minimum code that solves the problem; nothing speculative. No features beyond what was asked, no abstractions for single-use code, no unrequested "flexibility", no error handling for impossible scenarios. If you write 200 lines and it could be 50, rewrite it. Ask yourself: "would a senior engineer say this is overcomplicated?" — if yes, simplify.
