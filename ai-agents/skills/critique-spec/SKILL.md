@@ -1,6 +1,6 @@
 ---
 name: critique-spec
-description: Lint a spec against the spec contract (acceptance criteria with commands and pass conditions, a baseline, sign-off for a one-way door), then stress-test the spec and its tickets against the project's domain model before any code is written — terminology drift, wrong bounded context, ADR contradictions, bad dependency edges, reinvented concepts, workarounds a reshape would remove. Use after to-tickets and before implementing from a spec or ticket set, or when the user asks to critique, lint, pressure-test, or sanity-check a spec or plan.
+description: Lint a spec against the spec contract (acceptance criteria with commands and pass conditions, a baseline, sign-off for a one-way door), then stress-test the spec and its change plan against the project's domain model before any code is written — terminology drift, wrong bounded context, ADR contradictions, bad dependency edges, reinvented concepts, workarounds a reshape would remove. Use after to-tickets and before implementing from a spec or ticket set, or when the user asks to critique, lint, pressure-test, or sanity-check a spec or plan.
 metadata:
   status: trial
 ---
@@ -15,8 +15,8 @@ Silence is the expected outcome. A plan that speaks the canonical language and r
 documented decisions gets a one-line "No objections." Do not manufacture concerns to look
 thorough.
 
-"The plan" is the spec and tickets that came out of `formalize-spec` and `to-tickets` (the main chain
-runs this skill between `to-tickets` and `implement`), a set of tickets already on the tracker,
+"The plan" is the spec and change plan that came out of `formalize-spec` and `to-change-plan` (the
+main chain runs this skill between `to-change-plan` and `implement`), a set of tickets already on the tracker,
 or whatever the user pastes in standalone.
 
 ## Process

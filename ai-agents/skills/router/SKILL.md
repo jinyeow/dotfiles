@@ -27,7 +27,7 @@ The route most work travels. You have an idea and want it built.
    - `/prototype` to answer the question with throwaway code,
    - `/handoff` back what you learned, and reference it from the original idea thread.
 3. **Branch: is this a multi-session build?**
-   - **Yes** → `/formalize-spec` (turn the thread into a spec). When the change has architecture worth writing down (new components, infrastructure topology, data flow), suggest `/to-hld` for a high-level design doc in `docs/design/`, and ask first. Then `/to-tickets` splits the spec into tracer-bullet tickets, each declaring its **blocking edges**. Always run `/critique-spec` on the spec and tickets next: it rejects a spec that breaks the contract (an acceptance criterion with no command or pass condition, no baseline, an unsigned one-way door), then one fresh-context critic checks them against `GLOSSARY.md` and the ADRs, and stays silent when the plan is clean. Then work the tickets one of two ways:
+   - **Yes** → `/formalize-spec` (turn the thread into a spec). When the change has architecture worth writing down (new components, infrastructure topology, data flow), suggest `/to-hld` for a high-level design doc in `docs/design/`, and ask first. Then `/to-change-plan` splits the spec into an ordered stack of small slices, each reviewable and revertible on its own, and records it in the spec's Change plan section. Always run `/critique-spec` on the spec and its plan next: it rejects a spec that breaks the contract (an acceptance criterion with no command or pass condition, no baseline, an unsigned one-way door), then one fresh-context critic checks them against `GLOSSARY.md` and the ADRs, and stays silent when the plan is clean. Then build it one of two ways:
      - `/implement` per ticket, **clearing context between each one**. On a local tracker that's one file per ticket under `.scratch/<feature>/issues/`, worked blockers-first by hand; on a real tracker the edges become native blocking links, so any ticket whose blockers are done can be grabbed. Each ticket is self-contained, so the last one's context is disposable.
      - `/implement-spec` for the whole spec in one run. It reads the tickets as a **task graph**, runs implementer subagents across the ready **frontier** in parallel, and lands everything on one **integration branch**. Reach for it when you'd rather orchestrate the build than drive each ticket yourself.
    - **No** → `/implement` right here, in the same context window.
@@ -42,9 +42,9 @@ The route most work travels. You have an idea and want it built.
 
 ### Context hygiene
 
-Keep steps 1–3 in **one unbroken context window** (don't compact or clear until after `/to-tickets`) so the grilling, spec, and tickets all build on the same thinking. Each `/implement` then starts fresh, working from the ticket. Run `/retro` in the session it's looking back on, before you clear; after clearing, point it at that session's log instead.
+Keep steps 1–3 in **one unbroken context window** (don't compact or clear until after `/to-change-plan`) so the grilling, spec, and change plan all build on the same thinking. Each `/implement` then starts fresh, working from the ticket. Run `/retro` in the session it's looking back on, before you clear; after clearing, point it at that session's log instead.
 
-The limit on this is the **[smart zone](https://www.aihero.dev/ai-coding-dictionary/smart-zone)**: the part of the window within which the model still reasons sharply. If a session approaches it before `/to-tickets`, don't push on degraded; compact at the nearest phase boundary and carry on (see Phase boundaries).
+The limit on this is the **[smart zone](https://www.aihero.dev/ai-coding-dictionary/smart-zone)**: the part of the window within which the model still reasons sharply. If a session approaches it before `/to-change-plan`, don't push on degraded; compact at the nearest phase boundary and carry on (see Phase boundaries).
 
 ## On-ramps
 
@@ -56,7 +56,7 @@ A starting situation that generates work, then merges onto the main flow.
 
 - **A huge, foggy effort, too big for one session** → `/wayfinder`, the most cognitively demanding flow here. When the way from here to the destination isn't visible yet, it charts a **shared map** of **decision tickets** on the issue tracker and resolves them one at a time, producing **decisions, not deliverables**, until the way is clear. Where `/requirements-gathering` sharpens an idea you can hold in one session, wayfinder is for the idea you can't, and it's slower and denser, so save it for exactly that, never a well-scoped feature.
 
-  When the map clears, **it hands off, it doesn't build**: merge onto the main flow at `/formalize-spec`, which collapses the map's linked decisions into a buildable plan, then `/to-tickets` and `/implement` as usual. Go straight to `/implement` only when the effort turned out genuinely small.
+  When the map clears, **it hands off, it doesn't build**: merge onto the main flow at `/formalize-spec`, which collapses the map's linked decisions into a buildable plan, then `/to-change-plan` and `/implement` as usual. Go straight to `/implement` only when the effort turned out genuinely small.
 
 ## Reviewing and verifying
 
@@ -88,7 +88,7 @@ To have a diff **explained to you** rather than judged, use `/walk-me-through-it
 Not feature work, just upkeep.
 
 - `/improve-codebase-architecture` runs whenever you have a spare moment to keep the codebase good for agents to operate in. It surfaces **deepening opportunities**; picking one _generates an idea_ you can take into the main flow at `/requirements-gathering`. It's the survey that finds the candidates; `/codebase-design` (below) is the bench you design the chosen one on.
-- `/techdebt` inventories non-architectural debt (dependency health, dead code, stale TODOs, test debt, suppressed checks, toolchain and doc drift) from existing tool output and hands approved findings to `/to-tickets`.
+- `/techdebt` inventories non-architectural debt (dependency health, dead code, stale TODOs, test debt, suppressed checks, toolchain and doc drift) from existing tool output and hands approved findings to `/to-change-plan`.
 
 ## Vocabulary underneath
 

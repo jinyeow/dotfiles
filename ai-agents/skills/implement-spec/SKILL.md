@@ -1,6 +1,6 @@
 ---
 name: implement-spec
-description: "Implement the result of /formalize-spec and /to-tickets in code."
+description: "Implement the result of /formalize-spec and /to-change-plan in code."
 disable-model-invocation: true
 ---
 

@@ -5,7 +5,7 @@ Personal cross-platform dotfiles and agentic-coding tooling (Claude Code / Codex
 ## Language
 
 **Frontier**:
-The set of tickets in a ticket breakdown whose blockers are all done — the tickets that can start right now. Defined by the `to-tickets` skill; `implement-spec` works this set.
+The set of tickets in a ticket breakdown whose blockers are all done — the tickets that can start right now. Defined by the `to-change-plan` skill when it publishes tickets; `implement-spec` works this set.
 _Avoid_: Ready tickets, unblocked tickets
 
 **Generation-time gap**:

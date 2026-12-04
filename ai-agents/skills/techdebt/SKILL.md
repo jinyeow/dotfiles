@@ -1,6 +1,6 @@
 ---
 name: techdebt
-description: Inventory non-architectural tech debt and hand approved findings to to-tickets. Use when the user wants a tech-debt sweep or asks "what debt do we have". Not for architectural/structural debt (shallow modules, tight coupling) — use improve-codebase-architecture for that.
+description: Inventory non-architectural tech debt and hand approved findings to to-change-plan. Use when the user wants a tech-debt sweep or asks "what debt do we have". Not for architectural/structural debt (shallow modules, tight coupling) — use improve-codebase-architecture for that.
 ---
 
 # Tech Debt
@@ -50,6 +50,6 @@ End with a **Not assessed** list: every category skipped for lack of a stack too
 
 Ask the user which findings to turn into tickets.
 
-### 4. Hand off to to-tickets
+### 4. Hand off to to-change-plan
 
-Pass only the findings the user approves to [to-tickets](../to-tickets/SKILL.md) as source material — one ticket per finding or small related cluster, following its normal breakdown-and-quiz process.
+Pass only the findings the user approves to [to-change-plan](../to-change-plan/SKILL.md) as source material — one ticket per finding or small related cluster, following its normal breakdown-and-quiz process.

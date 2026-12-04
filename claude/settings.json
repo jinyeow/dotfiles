@@ -25,7 +25,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "printf '%s\\n' '{\"systemMessage\":\"Skill chain: /requirements-gathering → [/council] → /formalize-spec → [/to-hld] → /to-tickets → /critique-spec → /implement → /prove-it → /refine-until-ready → [/cross-examine] → /to-pullrequest. Type /i-have-adhd for ADHD mode.\"}'",
+            "command": "printf '%s\\n' '{\"systemMessage\":\"Skill chain: /requirements-gathering → [/council] → /formalize-spec → [/to-hld] → /to-change-plan → /critique-spec → /implement → /prove-it → /refine-until-ready → [/cross-examine] → /to-pullrequest. Type /i-have-adhd for ADHD mode.\"}'",
             "shell": "bash"
           }
         ]

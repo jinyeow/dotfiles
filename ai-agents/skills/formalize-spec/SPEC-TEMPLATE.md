@@ -56,5 +56,5 @@ or code, except a snippet from a prototype that states a decision more precisely
 
 An ordered stack of slices. A tidy slice changes structure only and comes first; a behaviour
 slice changes behaviour. Each slice names the acceptance criteria it carries. One slice is one
-line.
+line. `/to-change-plan` writes this section.
 ```

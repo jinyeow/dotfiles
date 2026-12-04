@@ -343,9 +343,9 @@ Describe 'techdebt skill' {
         $techdebt | Should -Match 'Not assessed'
     }
 
-    It 'hands off approved findings to to-tickets rather than drafting tickets itself' {
-        $techdebt | Should -Match ([regex]::Escape('../to-tickets/SKILL.md'))
-        Test-Path (Join-Path $repo 'ai-agents/skills/to-tickets/SKILL.md') | Should -BeTrue
+    It 'hands off approved findings to to-change-plan rather than drafting tickets itself' {
+        $techdebt | Should -Match ([regex]::Escape('../to-change-plan/SKILL.md'))
+        Test-Path (Join-Path $repo 'ai-agents/skills/to-change-plan/SKILL.md') | Should -BeTrue
         $techdebt | Should -Match 'Pass only the findings the user approves'
     }
 }

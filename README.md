@@ -144,8 +144,8 @@ The table is written by hand. `tests/agent-skills.Tests.ps1` fails when a skill 
 | `prototype` | mattpocock/skills | Throwaway prototype for a state/logic question or UI exploration |
 | `formalize-spec` | mattpocock/skills (fork of `to-spec`) | Turn the conversation into a verifiable spec: objective, baseline, acceptance criteria with commands, door type and risk tier |
 | `to-hld` | local | Turn the discussion into a high-level design doc — decisions + mermaid |
-| `to-tickets` | mattpocock/skills | Split a plan into tracer-bullet tickets with blocking edges |
-| `critique-spec` | ayoubben18/ab-method (fork of `critique-plan`) | Lint the spec against the contract, then check the spec and tickets against the domain model before implementing (trial) |
+| `to-change-plan` | mattpocock/skills (fork of `to-tickets`) | Split a spec into an ordered stack of reviewable slices, tidying apart from behaviour; tickets only when there is no spec |
+| `critique-spec` | ayoubben18/ab-method (fork of `critique-plan`) | Lint the spec against the contract, then check the spec and its change plan against the domain model before implementing (trial) |
 | `implement` | mattpocock/skills | Build from a spec/ticket — TDD at seams, review, commit |
 | `implement-spec` | mattpocock/skills | Implement a whole spec with implementer subagents on one integration branch |
 | `redraft` | local | Scrap a hacky fix and redo it properly with what the first attempt taught |
@@ -162,7 +162,7 @@ The table is written by hand. `tests/agent-skills.Tests.ps1` fails when a skill 
 | `diagnosing-bugs` | mattpocock/skills | Diagnosis loop for hard bugs and regressions |
 | `wayfinder` | mattpocock/skills | Chart a huge, foggy effort as a map of investigation tickets |
 | `improve-codebase-architecture` | mattpocock/skills | Find deepening opportunities; consolidate coupling |
-| `techdebt` | local | Inventory non-architectural tech debt from existing tool output; hand off to `to-tickets` |
+| `techdebt` | local | Inventory non-architectural tech debt from existing tool output; hand off to `to-change-plan` |
 | `worktree-janitor` | local | Post-merge worktree cleanup — merge/completion or STATUS.md signal, then remove + branch delete |
 | `codebase-design` | mattpocock/skills | Deep-module vocabulary for designing a module's shape |
 | `prove-it` | local | Diff observed behaviour between the base branch and the current branch |
