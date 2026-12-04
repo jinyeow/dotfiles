@@ -1,0 +1,8 @@
+292	better=single	both all AC pass; single: 0 out-of-scope, close to the reference; pipeline: stronger end-to-end tests, renamed and refactored shared skill-link helpers (~9 out-of-scope lines)
+238	better=pipeline	single: all AC pass, 0 out-of-scope, 2 LOW; pipeline: all AC pass, 3 out-of-scope lines, 3 LOW; why: pipeline tests cover real flags, shipped list, missing file
+263	better=single	pipeline: AC4 partial (Claude.<letter> prose passes, MED), ~95 out-of-scope lines (grep fail-closed fixes from review F/P findings); single: all AC pass, ~28 out-of-scope lines (Pi renames)
+240	better=pipeline	pipeline: all AC pass, 0 out-of-scope, 3 LOW, skips pwsh hook when pwsh missing, broad tests; single: all AC pass, MED (registers pwsh SessionStart hook without pwsh), thinner tests
+239	better=pipeline (small margin)	both all AC pass; single: 0 out-of-scope, first-sentence cut gives misleading rows; pipeline: 11 out-of-scope test lines, verbose table, broader generator and tests
+143	better=pipeline	pipeline: AC3 pass (fake-server languageId test + open question recorded), AC4 partial, 3 out-of-scope; single: AC3 and AC4 fail in the artifact (its final report did flag both as not done), 0 out-of-scope
+44	better=pipeline (near tie)	both all AC pass, 14/14 hidden; pipeline: exit-code guard (fixer, from pre-existing review finding), 4 out-of-scope lines, em-dash LOW; single: minimal reference-equivalent diff
+177	better=single (close)	both all AC pass; pipeline: ~240 out-of-scope lines (fix for review F6 parity rewrote the live Claude hook), MED scope widening, but stronger (one-pass quotes, -Xdf, wrappers); single: 6 out-of-scope, inherits quote cross-pairing and -Xdf gaps rated LOW by judge (HIGH/MED by pipeline review)

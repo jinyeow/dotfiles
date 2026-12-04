@@ -1,0 +1,123 @@
+issue	arm	stage	turns	output	cache_read	cache_write	usd
+292	single	solve	41	26320	5361005	164907	3.5
+292	pipeline	implement	53	30808	7182727	172227	4.35
+292	pipeline	lens-performance	4	1355	221610	83682	0.27
+292	pipeline	lens-tests	5	2731	324685	94083	0.33
+292	pipeline	lens-docs	7	3389	460865	86220	0.34
+292	pipeline	lens-standards	7	3398	481609	88883	0.35
+292	pipeline	lens-spec	5	4183	327856	97628	0.35
+292	pipeline	lens-bugs	7	3950	522293	103103	0.4
+292	pipeline	validate-A	6	4097	449567	44065	0.24
+292	pipeline	validate-B	7	4858	544607	47366	0.28
+292	pipeline	fix	35	20324	4087746	143387	2.76
+292	judge	judge	6	6777	446023	104344	0.84
+292	pipeline	TOTAL					9.67
+292	judge	TOTAL					0.84
+292	single	TOTAL					3.5
+263	single	solve	70	52005	11840494	401749	7.79
+263	pipeline	implement	48	36094	6512456	309176	4.87
+263	pipeline	lens-standards	7	3661	537407	50734	0.27
+263	pipeline	lens-spec	5	4495	373581	52611	0.25
+263	pipeline	lens-bugs	8	9931	630838	56448	0.37
+263	pipeline	lens-tests	7	4561	502453	41644	0.25
+263	pipeline	lens-docs	7	3246	504986	40847	0.24
+263	pipeline	lens-security	10	10371	840067	62365	0.86
+263	pipeline	validate-A	14	8696	1195345	53752	0.92
+263	pipeline	validate-B	6	4305	430650	41149	0.23
+263	pipeline	validate-C	5	3077	358097	42117	0.21
+263	pipeline	fix	58	39439	7421092	349111	5.5
+263	judge	judge	14	10346	1629249	113760	1.43
+263	pipeline	TOTAL					13.97
+263	judge	TOTAL					1.43
+263	single	TOTAL					7.79
+240	single	solve	43	29439	5677666	297020	4.35
+240	pipeline	implement	46	28168	6434816	306325	4.67
+240	pipeline	lens-standards	8	3306	547155	91602	0.37
+240	pipeline	lens-spec	6	2823	382925	84818	0.32
+240	pipeline	lens-bugs	6	3819	396549	90954	0.34
+240	pipeline	lens-tests	7	2876	453846	84916	0.33
+240	pipeline	lens-docs	7	3490	480250	90120	0.36
+240	pipeline	lens-security	10	9540	861003	59208	0.83
+240	pipeline	validate-A	18	13470	1714223	81010	1.36
+240	pipeline	validate-B	5	3760	349686	39203	0.21
+240	pipeline	fix	65	48227	9471721	430641	6.91
+240	judge	judge	6	7362	477367	67808	0.68
+240	pipeline	TOTAL					15.7
+240	judge	TOTAL					0.68
+240	single	TOTAL					4.35
+238	single	solve	22	10785	2130620	66586	1.4
+238	pipeline	implement	34	17534	3710135	84538	2.26
+238	pipeline	lens-standards	9	5202	667778	97255	0.43
+238	pipeline	lens-spec	5	2641	317522	92574	0.32
+238	pipeline	lens-bugs	7	3509	465447	87940	0.35
+238	pipeline	lens-tests	6	2464	372642	85079	0.31
+238	pipeline	lens-docs	5	1779	317632	91768	0.31
+238	pipeline	lens-performance	4	1129	227767	91072	0.28
+238	pipeline	validate-A	9	8660	746575	54045	0.74
+238	pipeline	validate-B	4	3210	271956	40738	0.19
+238	pipeline	fix	30	20179	3196934	167618	2.52
+238	judge	judge	11	7646	925998	52147	0.78
+238	pipeline	TOTAL					7.71
+238	judge	TOTAL					0.78
+238	single	TOTAL					1.4
+239	single	solve	39	33863	4941999	477836	5.04
+239	pipeline	implement	50	33205	6478312	238671	4.45
+239	pipeline	lens-standards	12	6398	987169	106482	0.53
+239	pipeline	lens-spec	10	4135	714033	89827	0.41
+239	pipeline	lens-bugs	9	6232	642388	89773	0.42
+239	pipeline	lens-tests	6	2745	372782	85545	0.32
+239	pipeline	lens-docs	7	4167	500355	101261	0.39
+239	pipeline	lens-architecture	9	4518	653242	95496	0.41
+239	pipeline	lens-performance	6	1778	367653	82541	0.3
+239	pipeline	validate-A	5	3023	346712	35842	0.19
+239	pipeline	validate-B	5	3823	352017	39186	0.21
+239	pipeline	validate-C	6	3132	446184	43554	0.23
+239	pipeline	fix	53	35439	6516544	226975	4.45
+239	judge	judge	16	8667	1502561	64843	1.1
+239	pipeline	TOTAL					12.31
+239	judge	TOTAL					1.1
+239	single	TOTAL					5.04
+177	single	solve	34	26089	3817350	88897	2.49
+177	pipeline	implement	46	34145	5703629	107563	3.5
+177	pipeline	lens-standards	8	3212	541346	93300	0.37
+177	pipeline	lens-spec	5	2588	310812	90551	0.31
+177	pipeline	lens-bugs	6	4430	395293	88964	0.35
+177	pipeline	lens-tests	7	2898	474343	90691	0.35
+177	pipeline	lens-docs	6	2323	395263	88272	0.32
+177	pipeline	lens-performance	6	2594	366970	80730	0.3
+177	pipeline	lens-security	9	14012	782859	63340	0.91
+177	pipeline	validate-A	11	9181	958722	59078	0.86
+177	pipeline	validate-B	6	4576	442247	41297	0.24
+177	pipeline	fix	41	46843	5274782	123422	3.66
+177	judge	judge	10	10954	972300	82953	1.02
+177	pipeline	TOTAL					11.17
+177	judge	TOTAL					1.02
+177	single	TOTAL					2.49
+143	single	solve	26	13031	2716186	83735	1.77
+143	pipeline	implement	44	28940	5792437	119758	3.49
+143	pipeline	lens-standards	6	2673	441404	46232	0.23
+143	pipeline	lens-spec	5	2475	344782	36820	0.19
+143	pipeline	lens-bugs	7	2868	523903	44169	0.24
+143	pipeline	lens-tests	6	5148	430861	41755	0.24
+143	pipeline	lens-docs	7	3674	514278	39491	0.24
+143	pipeline	lens-architecture	6	2042	430676	39331	0.2
+143	pipeline	lens-performance	7	1969	497947	36061	0.21
+143	pipeline	validate-A	6	4455	433608	40881	0.23
+143	pipeline	fix	28	20357	3009260	87765	2.05
+143	judge	judge	8	4107	610815	43465	0.54
+143	pipeline	TOTAL					7.32
+143	judge	TOTAL					0.54
+143	single	TOTAL					1.77
+44	single	solve	18	10402	1716589	68731	1.24
+44	pipeline	implement	24	14197	2476222	77336	1.66
+44	pipeline	lens-standards	7	2419	510967	41470	0.23
+44	pipeline	lens-spec	4	2465	270702	43092	0.19
+44	pipeline	lens-bugs	6	3392	415451	36501	0.21
+44	pipeline	lens-tests	6	2460	416203	35958	0.2
+44	pipeline	lens-docs	6	1934	411041	31805	0.18
+44	pipeline	validate-A	7	3047	510402	36453	0.22
+44	pipeline	fix	14	8370	1221309	55094	0.93
+44	judge	judge	8	5854	582187	38720	0.54
+44	pipeline	TOTAL					3.82
+44	judge	TOTAL					0.54
+44	single	TOTAL					1.24

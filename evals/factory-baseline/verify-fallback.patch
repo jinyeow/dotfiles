@@ -1,0 +1,16 @@
+--- a/.agents/skills/verify-dotfiles/verify.ps1
++++ b/.agents/skills/verify-dotfiles/verify.ps1
+@@ -150,6 +150,13 @@
+                     & pwsh -NoProfile -Command "`$c = New-PesterConfiguration; `$c.Run.Path = @($files); `$c.Run.Exit = `$true; `$c.Output.Verbosity = 'Detailed'; Invoke-Pester -Configuration `$c"
+                     if ($LASTEXITCODE -ne 0) { $failed++ }
+                 }
++                elseif (-not (Test-Path -LiteralPath $shardScript))
++                {
++                    # Older snapshots predate the shard script; their CI ran the whole tests folder at once.
++                    $testsDir = (Join-Path $repo 'tests') -replace "'", "''"
++                    & pwsh -NoProfile -Command "`$c = New-PesterConfiguration; `$c.Run.Path = '$testsDir'; `$c.Run.Exit = `$true; `$c.Output.Verbosity = 'Normal'; Invoke-Pester -Configuration `$c"
++                    if ($LASTEXITCODE -ne 0) { $failed++ }
++                }
+                 else
+                 {
+                     foreach ($shard in 1, 2)
