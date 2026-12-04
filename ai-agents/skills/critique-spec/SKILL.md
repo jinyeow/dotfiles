@@ -52,7 +52,7 @@ If neither exists, say so in one line and stop — there is no domain model to c
 
 ### 3. Spin up one read-only domain critic
 
-Dispatch a single isolated, read-only subagent with the plan verbatim and the files from step 1.
+Dispatch a single isolated, read-only subagent with the plan verbatim and the files from step 2.
 It returns pushbacks as text and edits nothing. Isolating it keeps the critique out of the
 planning session's context. Its brief:
 
