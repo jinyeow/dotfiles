@@ -17,7 +17,7 @@ cp -r "$here/issues" "$here/ac" "$tools/"
 
 # The pipeline arm reads the current pipeline's definitions from these copies.
 cp "$repo/ai-agents/AGENTS.md" "$tools/AGENTS.md"
-for skill in _shared code-review fix-findings implement-spec implementer tdd; do
+for skill in _shared code-review fix-findings implement implementer refine-until-ready tdd to-change-plan; do
     rm -rf "${tools:?}/skills/$skill"
     cp -r "$repo/ai-agents/skills/$skill" "$tools/skills/"
 done
