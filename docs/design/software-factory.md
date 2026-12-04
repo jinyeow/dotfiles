@@ -87,7 +87,7 @@ Here is where it diverges from the target:
 
 Most likely meaning: Lauren Tan's ("poteto") pstack, at `cursor/plugins/pstack`. It is MIT-licensed, v0.15.50 as of 2026-12-02, and installs in Claude Code with `/plugin marketplace add cursor/plugins`. Its tagline is "go fast, go deep first… write less, but higher quality code."
 - Size: 59 skills, including 24 one-line principles. A `/poteto-mode` router copies a playbook's steps into a todo list.
-- Planning: "the best spec is code." Prototypes settle forks instead of plans.
+- Planning: "the best spec is code." Tan plans by writing code. The agent restates the problem in its own words; a README or tutorial is written first; design forks are settled by prototypes behind a switcher, or by `/architect`, which has several models sketch an interface (caller usage, types, signatures), a model from another family judge, and the builder scrap the sketch when it needs workarounds or type escapes. A tactical multi-phase plan follows only once the design is settled, and is deleted after. Abstract plans are not reviewed adversarially, because models "hallucinate theoretical risks" about them.
 - Review: multi-model adversarial `/interrogate`. A finding survives only if a rerun command proves it.
 - Merging: stacked PRs land bottom-up. A verdict must come from an agent that did not write the code, and `git patch-id` checks that a verdict still covers the code after a rebase.
 - Parallelism: `/swarm` and `/arena`.
@@ -104,8 +104,14 @@ Borrow:
 6. Corrections become checks (`/correct`). A mistake seen twice is a class, fixed at the highest layer that can hold it, one class per change (§4.3).
 7. A comment-only reviewer (`/no-comments` and its Comment Sicko agent). It deletes narration and workaround justifications and offers to turn constraint notes into tests, types or lint rules (gate K).
 
+Proposed from Pt. 2 (pending decision):
+8. `requirements-gathering` opens with the agent restating the problem in its own words.
+9. A design fork the interview can't settle is settled in code before `formalize-spec`: throwaway prototypes, or for an interface, sketches from two model families judged by a third. Sketches are inputs to the spec and are thrown away, so this is not parallel writing on the change itself.
+10. A shared API or user-facing tool gets its README or tutorial written first, as part of the spec.
+11. `critique-spec` checks only against concrete artifacts: the contract fields, the domain model, ADRs and the code. It never asks a model to imagine risks in the abstract.
+
 Don't borrow:
-- "No planning." It conflicts with gate V: the verification contract is written *before* code.
+- Code in place of a written contract. Gate V needs the verification surface before code. The contract says what must be true and how it is checked. It leaves the way to build it to the builder, and that is the part of planning pstack objects to.
 - Arena and swarm for writes. It is the parallel-writer pattern again, and expensive.
 - Cursor-only automation.
 
@@ -119,7 +125,7 @@ For comparison, gstack is role- and product-led with heavy upfront planning. Its
 
 | Gate | Rule | Source alignment | How an agent checks it |
 |---|---|---|---|
-| V: Verifiable objective | The spec states the objective as an outcome, plus a *verification surface*: commands, scenarios and pass conditions, with a baseline captured *before* the change. "Done" means every check passes, with evidence attached. | Codex `/goal`; Claude Code best practices; Meta and Phabricator test plans; Anthropic evaluator; pstack prove-it-works | Spec lint (critique-plan); prove-it evidence bound to the commit |
+| V: Verifiable objective | The spec states the objective as an outcome, plus a *verification surface*: commands, scenarios and pass conditions, with a baseline captured *before* the change. "Done" means every check passes, with evidence attached. | Codex `/goal`; Claude Code best practices; Meta and Phabricator test plans; Anthropic evaluator; pstack prove-it-works | Spec lint (`critique-spec`); prove-it evidence bound to the commit |
 | H: Health floor | No change introduces a degradation in health. Complexity the change *introduces* is cleaned now. Problems it merely *exposes* get a follow-up issue. | Google "Standard" and "Pushback"; Microsoft CSE | A reviewer lens with a baseline-vs-branch comparison: lint, analyzer and test counts, complexity deltas |
 | S: Scope trace | Every changed line traces to the objective. No drive-by refactors, no speculative generality. | Google "over-engineering"; GitLab MVC; `ai-agents/AGENTS.md` "surgical changes" | A scope lens. `refine-until-ready` already has scope-breach and size-budget rails. |
 | C: Small, self-contained change | Each change does one thing, includes its tests, leaves the build green, and ships any new API together with its usage. Size is about concept and spread; ~100 lines is the default and above ~400 needs a reason. Structural tidying goes in its own commit or CL, stacked ahead of the behaviour change. | Google "Small CLs"; Beck *Tidy First?*; Shopify; DORA small batches, which matter *more* with AI | Diff-size and spread check; "structure vs behaviour" commit check |
@@ -129,13 +135,13 @@ For comparison, gstack is role- and product-led with heavy upfront planning. Its
 
 | # | Tension | Recommended resolution |
 |---|---|---|
-| T1 | Google's bar is "definitely improves" health; ours is "keeps it the same or improves." Google's is stricter on paper, so a neutral-health change passes ours and not Google's literal wording. | Use two levels. The *gate* (blocking) is health ≥ baseline and the objective met. The *aspiration* (non-blocking) is net improvement in the touched code. In Google's usage, "improves" already counts the delivered functionality, so in practice the two readings agree. Decided: yes (Q1). |
-| T2 | Boy Scout Rule says leave the campground cleaner, which pulls against "never expand scope." | Clean only inside the lines already being changed; Google allows "small cleanups such as fixing a local variable name". Everything adjacent becomes a follow-up issue (Microsoft: "don't block the current PR due to issues that are out of scope"). |
-| T3 | Preparatory refactoring ("make the change easy, then make the easy change"; Beck, Fowler, Google) can look like scope expansion. | Minimality is measured per change, and an objective may take several changes. A behaviour-preserving prep change is in scope only if it shrinks or simplifies the behaviour change. It must be stacked separately, pinned by tests, and must name the change it enables, so Beck's "pointless tidying" criticism doesn't apply. |
-| T4 | "Clean it up later" is how health erodes. | Follow Google's rule: complexity *introduced* by this change must be cleaned before merge, and "later" isn't allowed. Pre-existing problems get a ticket, with no TODO-and-forget. |
-| T5 | Verification overhead vs small changes, and design-doc culture vs iteration | Use Amazon's door test. For one-way doors (schemas, public interfaces, data formats, deletion, production config), write a heavier spec, have a human approve it, and verify more deeply. For two-way doors, use a light spec plus its verification surface, and iterate. The overhead per change stays fixed because the test plan is part of the change, as in Meta's model. |
+| T1 | Google's bar is "definitely improves" health; ours is "keeps it the same or improves." Google's is stricter on paper, so a neutral-health change passes ours and not Google's literal wording. | Use two levels. The *gate* (blocking) is health ≥ baseline and the objective met. The *aspiration* (non-blocking) is net improvement in the touched code. In Google's usage, "improves" already counts the delivered functionality, so in practice the two readings agree. Decided. |
+| T2 | Boy Scout Rule says leave the campground cleaner, which pulls against "never expand scope." | Clean only inside the lines already being changed; Google allows "small cleanups such as fixing a local variable name". Everything adjacent becomes a follow-up issue (Microsoft: "don't block the current PR due to issues that are out of scope"). Decided. |
+| T3 | Preparatory refactoring ("make the change easy, then make the easy change"; Beck, Fowler, Google) can look like scope expansion. | Minimality is measured per change, and an objective may take several changes. A behaviour-preserving prep change is in scope only if it shrinks or simplifies the behaviour change. It must be stacked separately, pinned by tests, and must name the change it enables, so Beck's "pointless tidying" criticism doesn't apply. Decided. |
+| T4 | "Clean it up later" is how health erodes. | Follow Google's rule: complexity *introduced* by this change must be cleaned before merge, and "later" isn't allowed. Pre-existing problems get a ticket, with no TODO-and-forget. Decided. |
+| T5 | Verification overhead vs small changes, and design-doc culture vs iteration | Use Amazon's door test. For one-way doors (schemas, public interfaces, data formats, deletion, production config), write a heavier spec, have a human approve it, and verify more deeply. For two-way doors, use a light spec plus its verification surface, and iterate. The overhead per change stays fixed because the test plan is part of the change, as in Meta's model. Decided. |
 
-One more conflict, with the AI-review literature. Anthropic warns: "A reviewer that's asked to find problems will always find something. If you fix every finding, you end up with extra abstraction layers." So review findings themselves are a scope-creep vector. The rule should be: only *introduced, blocking, reproducible* findings must be fixed; nits are labelled and never block, as in Google's "Nit:" convention.
+One more conflict, with the AI-review literature. Anthropic warns: "A reviewer that's asked to find problems will always find something. If you fix every finding, you end up with extra abstraction layers." So review findings themselves are a scope-creep vector. The rule should be: only *introduced, blocking, reproducible* findings must be fixed; nits are labelled and never block, as in Google's "Nit:" convention. Decided (2026-12-04).
 
 The research found no source that contradicts these core principles. Meta's "move fast" was softened years ago ("move fast with stable infrastructure"), and Google SRE's error budget shows how speed and the health gate coexist.
 
@@ -208,16 +214,21 @@ Tension with gate S: Tan's "gardener" keeps refactoring and adding lint rules, w
 
 | Role | Writes? | Default model (to be evaluated) | Notes |
 |---|---|---|---|
-| Orchestrator | No | Session model | Holds the goal, the worklog and the stop rails. Dispatches and never edits. This is `chief-orchestrator`, slimmed. |
-| Builder | Yes, and the only writer | Opus 5.5, high | One per spec. It keeps its context across review and verify rounds; review and verify findings come back to it (decided). A fresh fixer is used only when the builder's context is lost or it returns "needs redesign". Can call an advisor (Fable) when stuck, with a `max_uses` cap. |
-| Reviewer | No | Codex (gpt-5.6-sol) plus Claude lenses on Sonnet or Opus | Fresh context and a different model from the builder (correlated blind spots are pstack's main critique). Applies the §4.1 rubric. Findings carry a repro command. |
-| Verifier | Writes only test and evidence artifacts | Sonnet, or a cheap browser/CLI-capable model | Runs the spec's verification surface on base and branch (prove-it) and fans out per scenario. |
+| Orchestrator | No | Opus 5.5 at medium; Sonnet 5.5 at medium is the eval arm | Holds the goal, the worklog and the stop rails. Dispatches and never edits. This is `chief-orchestrator`, slimmed. In attended runs the human and the builder session cover this role; the agent is needed for unattended runs (Phase 7). |
+| Builder | Yes, and the only writer | Opus 5.5: high for T0, xhigh for T1 and T2 | One per spec. It keeps its context across review and verify rounds; review and verify findings come back to it (decided). A fresh fixer is used only when the builder's context is lost or it returns "needs redesign". Can call an advisor (Fable 5.2) when stuck, with a `max_uses` cap. |
+| Reviewer | No | Codex (gpt-5.6-sol) plus Claude lenses on Sonnet 5.5 or Opus 5.5 | Fresh context and a different model from the builder (correlated blind spots are pstack's main critique). Applies the §4.1 rubric. Findings carry a repro command. |
+| Verifier | Writes only test and evidence artifacts | Haiku 5.5 for acceptance criteria with mechanical pass conditions; Sonnet 5.5 where a pass condition needs judgment | Runs the spec's verification surface on base and branch (prove-it) and fans out per scenario. Skipped at T0 (§5.6). |
+
+Why these models (each is a default for the eval to confirm or replace):
+- Builder. It is the only writer and holds the longest context, so it carries most of the quality and most of the cost. Opus 5.5 defaults to medium effort, which is tuned for chat. Coding and long agentic runs gain from higher effort: high for routine work, xhigh at the edge of capability. pstack makes the same split, with xhigh for code and judgment and high for mechanical edits. Fable 5.2 costs about twice as much per token and stays the advisor; Phase 9 compares a Fable builder at lower effort against Opus at higher effort. Opus 5.5 widens scope on its own and verifies without being asked, so the builder prompt carries a scope instruction and no "double-check" lines.
+- Orchestrator. Little reasoning: it routes, reads short reports and applies the rails. The rails are numeric (rounds, budget, stop conditions), so a stop decision needs no deep thought. The judgment that does matter sits elsewhere: the rubric decides what blocks and the human gates decide the rest. Medium effort is enough; raise it only for a rail it handles poorly. Its token use is small next to the builder's, so a cheaper model saves little. Not Haiku: a missed stop is costly, and it must also judge whether a report hides a failure.
+- Verifier. When a pass condition is mechanical (exit code, exact output, JSON field), the verifier only runs commands, compares results and captures evidence, which suits Haiku 5.5. Gate V pushes pass conditions toward mechanical. A scenario that needs interpretation (a UI state, a log that must "look right") goes to Sonnet 5.5. A T2 change also gets a human review of the evidence. Phase 5 tests the Haiku verifier on seeded T1 failures: it must catch every one.
 
 Explicitly no extra personas such as designer, ops, security lead or PM. The Minecraft run, the recap author's own persona trial and Anthropic's research all show persona proliferation turning into bureaucracy. Security and performance stay as reviewer lenses that switch on by trigger, as they do today.
 
 ### 5.3 Spec contract (S1)
 
-Add this to the `to-spec` template. It fixes G1:
+This is the `formalize-spec` template (today's `to-spec`). It fixes G1:
 
 ```
 ## Objective           a measurable end state, e.g. "p95 < 200 ms"
@@ -230,12 +241,12 @@ Add this to the `to-spec` template. It fixes G1:
 ## Change plan         ordered stack: [tidy] → [behaviour] → … ; each with its ACs
 ```
 
-Spec lint (critique-plan) rejects a spec where any of the following hold:
+Spec lint (`critique-spec`) rejects a spec where any of the following hold:
 - an acceptance criterion has no command or pass condition
 - a one-way door has no human sign-off
 - the baseline is missing
 
-### 5.4 Change plan (S2), replacing to-tickets and implement-spec decomposition
+### 5.4 Change plan (S2): `to-change-plan`, replacing the to-tickets and implement-spec decomposition
 
 - A slice is a reviewable, revertible, self-contained change. Context-window size plays no part in cutting it.
 - The builder executes the stack sequentially and lets compaction handle context.
@@ -321,11 +332,12 @@ Most of the main chain is vendored from [mattpocock/skills](https://github.com/m
 
 | Skill | Concept kept | Conflict today | Change |
 |---|---|---|---|
-| `grilling`, `grill-me`, `grill-with-docs` | Interview until decisions are settled; facts go to subagents, decisions to the human; GLOSSARY and ADRs stay current | Ends at shared understanding with no verifiable contract; three near-aliases of one primitive | One owned grilling skill whose exit condition is a complete §5.3 contract: measurable objective, AC with commands and pass conditions, door type, risk tier, baseline |
-| `to-spec` (edited) | Turn the conversation into a spec of record on the tracker | Template has no acceptance criteria or verification, against `AGENTS.md:127` | Template becomes §5.3; spec lint in `critique-plan` (Phase 3) |
-| `to-tickets` | Thin vertical slices with blocking edges | "Each slice is sized to fit in a single fresh context window" | Becomes a change plan: reviewable, revertible stacked slices, tidying separate from behaviour, executed by one builder (§5.4) |
-| `implement-spec` | Work a dependency graph through to done | Fresh implementer per ticket in parallel worktrees, a merger agent, a one-pass fix by a fresh agent, no prove-it, no model named | Replaced: one builder runs the stack, findings return to it, review and verify loop under the rails (Phase 4) |
-| `implement` | Small loop: tdd at agreed seams, fast checks, review, commit | No worktree step; no gate checks | Stays minimal; gates arrive through enforcers (Phase 2) |
+| `grilling`, `grill-me`, `grill-with-docs` | Interview until decisions are settled; facts go to subagents, decisions to the human; GLOSSARY and ADRs stay current | Ends at shared understanding with no verifiable contract; three near-aliases of one primitive | Merged into `requirements-gathering`, whose exit condition is a complete §5.3 contract: measurable objective, AC with commands and pass conditions, door type, risk tier, baseline |
+| `to-spec` (edited) | Turn the conversation into a spec of record on the tracker | Template has no acceptance criteria or verification, against `AGENTS.md:127` | Renamed `formalize-spec`. Template becomes §5.3 (Phase 3) |
+| `critique-plan` | Check a plan against the domain model, ADRs and glossary before code | Checks a ticket plan, not a verification contract | Renamed `critique-spec`. Adds the spec lint (§5.3) and checks only against concrete artifacts (Phase 3) |
+| `to-tickets` | Thin vertical slices with blocking edges | "Each slice is sized to fit in a single fresh context window" | Renamed `to-change-plan`. Becomes a change plan: reviewable, revertible stacked slices, tidying separate from behaviour, executed by one builder (§5.4) |
+| `implement-spec` | Work a dependency graph through to done | Fresh implementer per ticket in parallel worktrees, a merger agent, a one-pass fix by a fresh agent, no prove-it, no model named | Retired and folded into `implement` (proposed, Phase 4) |
+| `implement` | Small loop: tdd at agreed seams, fast checks, review, commit | No worktree step; no gate checks; one ticket at a time | Becomes the builder's skill (proposed): runs one change or a whole change plan in order, with tdd at agreed seams and gate checks per slice; review and verify findings come back to the same session. Gates arrive through enforcers (Phase 2) |
 | `tdd` (edited) | Red-green vertical slices | "No test is written at an unconfirmed seam" blocks unattended runs | Seams are agreed in the spec, so unattended runs proceed (Phase 7) |
 | `diagnosing-bugs` (edited) | Reproduce, isolate, fix | None found | Add pstack's rule: the failing repro commit lands before the fix |
 | `retro` | After a session, change the environment instead of the code | Its suggestions end up as prose | Becomes the correction loop: each class fixed at the highest pyramid layer (Phase 6) |
@@ -338,7 +350,8 @@ Rules for owning the forks:
 - Each fork is changed one skill per change, with its own verification.
 - The Phase 0b eval judges each rewrite against the version it replaces. A rewrite that does worse is reverted, as gstack does with skills that lose to a plain prompt.
 - `ai-agents/README.md` and `SKILL-OWNERSHIP.md` record each skill as "forked from mattpocock/skills at `6f7f783`, locally owned", and the re-sync instructions go.
-- Skill names stay as they are unless the concept changes, as it does for `to-tickets` and `implement-spec`.
+- Renames (decided 2026-12-04): the grilling skills become `requirements-gathering`, `to-spec` becomes `formalize-spec`, `critique-plan` becomes `critique-spec`, and `to-tickets` becomes `to-change-plan`. Other names stay unless the concept changes. A rename updates every reference, and the README skills-table drift test must pass.
+- The `implementer` agent and skill stay separate from `implement`: they hold the builder's per-language coding rules, not a workflow.
 
 ---
 
@@ -350,10 +363,10 @@ Each phase is itself a small change with a verification step. The order puts mea
 |---|---|---|---|
 | 0a. Verification environment | A cloud environment that can run this repo's checks: pwsh, Pester and Neovim, matching CI's Linux shard (`.github/scripts/Invoke-PesterShard.ps1`). A verification skill for this repo: feature map plus commands for Pester shards, `nvim --headless` startup and stylua. | The skill runs end to end on `main`, and one seeded mistake per feature area makes it fail. | Prerequisite for every phase |
 | 0b. Baseline eval | Replay 6 to 8 closed issues with merged PRs, from the parent commit, through a single agent and through the current pipeline. Score with a blind judge. | Metrics recorded for both arms: AC pass rate, changed lines vs. the reference, out-of-scope lines, review rounds, plan usage, wall time. | (measurement) |
-| 1. House-keeping | Fix the drift in G8: stale ADR references, GLOSSARY, the `implement` worktree step, router overlap, and model naming in `implement-spec`. Record the vendored skills as owned forks and drop the re-sync instructions (§5.12). | `git diff --check`; grep shows no references to missing skills; existing Pester suites green. | G8 |
+| 1. House-keeping | Fix the drift in G8: stale ADR references, GLOSSARY, the `implement` worktree step and router overlap. Record the vendored skills as owned forks and drop the re-sync instructions (§5.12). | `git diff --check`; grep shows no references to missing skills; existing Pester suites green. | G8 |
 | 2. Gates with enforcers | Add the §4.1 gates and a rule-to-enforcer table to `ai-agents/AGENTS.md`. Update `_shared/review-rubric.md` and `lenses.md`: health floor, introduced vs exposed, nits, scope lens, workaround as blocking, comment lens (gate K), repro command required. | Seeded fixture diffs (scope creep, introduced workaround with a justifying comment, exposed debt, narration comments) each get the expected verdict. | G4 |
-| 3. Spec contract | Apply the §5.3 template to `to-spec`. Add the spec-lint checks to `critique-plan`. | Lint rejects 3 fixture specs (missing AC command, missing baseline, unsigned one-way door) and accepts 1 good one. | G1 |
-| 4. Change plan + single builder | Rework `to-tickets` and `implement-spec` around slices that are reviewable stacks executed by one builder. Route review and verify findings back to the same builder; `fix-findings` becomes the fallback. | The Phase 0b eval shows AC pass rate ≥ baseline and plan usage ≤ baseline. If it regresses, revert the routing. | G2, G3 |
+| 3. Spec contract | Merge the grilling skills into `requirements-gathering`. Rename `to-spec` to `formalize-spec` and apply the §5.3 template. Rename `critique-plan` to `critique-spec` and add the spec-lint checks. One change per skill. | Lint rejects 3 fixture specs (missing AC command, missing baseline, unsigned one-way door) and accepts 1 good one. | G1 |
+| 4. Change plan + single builder | Rename `to-tickets` to `to-change-plan` and rework it around slices that are reviewable stacks. Fold `implement-spec` into `implement`, executed by one builder. Route review and verify findings back to the same builder; `fix-findings` becomes the fallback. | The Phase 0b eval shows AC pass rate ≥ baseline and plan usage ≤ baseline. If it regresses, revert the routing. | G2, G3 |
 | 5. Risk-tiered verification | Add the tier to the spec. `refine-until-ready` and `prove-it` scale depth by tier. | The eval shows T0 runs skip the verifier with no drop in AC pass rate. T1 fixtures are caught. | G5 |
 | 6. Correction loop | A `/correct`-style skill: mine reverts, review findings, repeated corrections and workaround comments; group them into classes; fix each class at the highest layer, one class per change; keep the rule-to-enforcer table current. | Run on this repo's history. Each new check fails on the recorded past mistake and passes on `main`. | Pyramid layers 1 and 2 |
 | 7. AFK mode | Pre-agreed seams in the spec unblock `tdd`. Two scheduled human gates, spec and merge. Add the stop rails and budget from §5.8 and §5.11. Wire the advisor escalation. | An end-to-end unattended run on one eval issue completes, or stops cleanly at a rail with an accurate STATUS.md. | G6, G7 |
@@ -378,6 +391,8 @@ Recorded in the [ADR](../adr/software-factory-principles-and-gates.md):
 - Budget: §5.11.
 - Rules are enforced at the highest layer of the inverted pyramid that can hold them, and corrections become checks (§4.3).
 - Comments only for what code can't say (gate K).
+- Tensions T1 to T5 are resolved as recommended in §4.2. Only introduced, blocking, reproducible findings must be fixed; nits are labelled and never block.
+- Skill renames: `requirements-gathering`, `formalize-spec`, `critique-spec`, `to-change-plan` (§5.12).
 - The skills vendored from mattpocock/skills become owned forks: the concepts stay, the skills change to fit the gates, and upstream is no longer re-synced (§5.12).
 
 ---

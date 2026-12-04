@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted (2026-12-03). Design and phased plan: [`docs/design/software-factory.md`](../design/software-factory.md).
+Accepted (2026-12-03; amended 2026-12-04). Design and phased plan: [`docs/design/software-factory.md`](../design/software-factory.md).
 No skill has changed yet; each phase of the plan lands as its own change.
 
 ## Context
@@ -73,6 +73,15 @@ model does reliably.
     these gates one change at a time and judged by the eval. Upstream is no longer re-synced;
     its changes are read and ported only when they pass the eval. Design doc §5.12 maps each
     skill.
+13. Review findings. Only introduced, blocking, reproducible findings must be fixed. Nits are
+    labelled `Nit:` and never block, and the builder may decline them. This answers Anthropic's
+    warning that a reviewer asked to find problems always finds something.
+14. Door type. A one-way door (schema, public interface, data format, deletion, production
+    config) gets a fuller spec, human approval and deeper verification. A two-way door gets a
+    light spec with its verification surface, and iterates.
+15. Skill names. The grilling skills merge into `requirements-gathering`; `to-spec` becomes
+    `formalize-spec`, `critique-plan` becomes `critique-spec` and `to-tickets` becomes
+    `to-change-plan`. Each rename updates every reference in the same change.
 
 ## Rejected alternatives
 
