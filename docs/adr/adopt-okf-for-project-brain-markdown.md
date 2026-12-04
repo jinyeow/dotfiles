@@ -40,7 +40,7 @@ this migration is additive-only.
   Extended during ticket breakdown once the work brain's real shape was inventoried:
   `ticket` (its per-initiative `tickets/` directories, a role not previously documented
   in `SKILL.md`), `spike` (`spikes/`, a role `SKILL.md` already named but never assigned
-  a `type:`), `learner` (area-level `learner.md`, the `/walkthrough` skill's learner
+  a `type:`), `learner` (area-level `learner.md`, the `/walk-me-through-it` skill's learner
   profile), and `kanban` (one ad hoc `kanban.md` found in a single initiative) — extended
   rather than left on the old schema, consistent with the `tickets/` precedent.
 - **ADR frontmatter absorbs the whole bullet-list header** (`Status`/`Date`/`Scope`/
@@ -107,12 +107,12 @@ Discovered only once the tickets were being dispatched, not during the grilling 
   independently (git `index.lock` collision, interleaved staged changes). They run
   sequentially, one commit per batch. Only #197 (a separate repo, the personal brain) is
   genuinely parallel with the work batches.
-- **`review-fix-loop` has no target in the brain repos** — `project-brain`'s own update
+- **The review loop (then `review-fix-loop`, now `refine-until-ready`) has no target in the brain repos** — `project-brain`'s own update
   contract commits straight to `main`, no branch/PR flow. Cross-model review
   (`--reviewers fable,sol --codex`) is scoped to #196's dotfiles-repo PR
   (`SKILL.md` + templates + the shared conversion script); the brain-repo migrations
   (#197-204) are verified by re-running the script's own checks plus a final
-  `grep -r '\[\['` sweep for leftover wikilinks, not by review-fix-loop.
+  `grep -r '\[\['` sweep for leftover wikilinks, not by the review loop.
 
 ## Alternatives considered
 

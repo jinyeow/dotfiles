@@ -1,5 +1,11 @@
 # Portable review-skill migration: relocate `_shared/` with the first ticket, Pi before Codex
 
+## Status
+
+Superseded. The migration finished, and #264 then replaced `quick-review`, `deep-review` and
+`review-fix-loop` with `code-review` and `refine-until-ready`. `fix-findings` and the shared
+contract under `ai-agents/skills/_shared/` remain.
+
 ## Context
 
 #101 splits `deep-review` into a lighter default (`quick-review`) plus an opt-in full

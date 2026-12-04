@@ -1,5 +1,11 @@
 # `/implement` stays Matt-Pocock-minimal; subagent dispatch lives in a wrapper skill
 
+## Status
+
+Superseded. #264 removed `dispatch-implement`, `quick-review` and `review-fix-loop`. Multi-ticket
+dispatch now lives in `implement-spec`, and the review loop is `refine-until-ready` over
+`code-review` and `fix-findings`. `implement` itself stayed minimal, as decided here.
+
 ## Context
 
 #207 started as "make `/implement` dispatch a subagent by default," per `claude/CLAUDE.md`'s
