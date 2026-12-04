@@ -62,8 +62,7 @@ upstream's `ask-matt`.
 - **`handoff`** — Compact the current conversation into a handoff document for another agent to pick up.
 - **`health`** — Manual engineering health audit of your agent setup: Claude/Codex config drift, hooks, MCP, skills, memory and skill supply-chain security, and AI-maintainability drift.
 - **`i-have-adhd`** — Shape output for a reader with ADHD: lead with the next action, number multi-step work, restate state across turns, suppress tangents, give specific time estimates, make wins visible. `disable-model-invocation: true` — invoke explicitly with `/i-have-adhd`; stays on until "stop adhd mode". Adapted from [ayghri/i-have-adhd](https://github.com/ayghri/i-have-adhd) (MIT).
-- **`implement`** — Implement a piece of work based on a spec or set of tickets.
-- **`implement-spec`** — Implement the result of /formalize-spec and /to-change-plan in code.
+- **`implement`** — Build a spec's change plan, or one ticket, as its single builder: each slice in order, test-first at the agreed seams, with the gate checks per slice, then review, with the blocking findings fixed in this same session.
 - **`implementer`**: Coding rules for the `implementer` agent across PowerShell 7+, C# / .NET 8+ and Azure Bicep, with per-language references. Preloaded by the agent; not invoked by the model.
 - **`improve-codebase-architecture`** — Scan a codebase for deepening opportunities, present them as a visual HTML report, then grill through whichever one you pick.
 - **`jj`** — Use when working in a Jujutsu (jj) repository: making/describing changes, syncing with a remote, rewriting history, managing bookmarks or workspaces, or recovering via the op log.

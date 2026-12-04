@@ -146,8 +146,7 @@ The table is written by hand. `tests/agent-skills.Tests.ps1` fails when a skill 
 | `to-hld` | local | Turn the discussion into a high-level design doc — decisions + mermaid |
 | `to-change-plan` | mattpocock/skills (fork of `to-tickets`) | Split a spec into an ordered stack of reviewable slices, tidying apart from behaviour; tickets only when there is no spec |
 | `critique-spec` | ayoubben18/ab-method (fork of `critique-plan`) | Lint the spec against the contract, then check the spec and its change plan against the domain model before implementing (trial) |
-| `implement` | mattpocock/skills | Build from a spec/ticket — TDD at seams, review, commit |
-| `implement-spec` | mattpocock/skills | Implement a whole spec with implementer subagents on one integration branch |
+| `implement` | mattpocock/skills (`implement-spec` folded in) | The single builder: runs a spec's change plan slice by slice, test-first at agreed seams, with gate checks per slice, then review |
 | `redraft` | local | Scrap a hacky fix and redo it properly with what the first attempt taught |
 | `tdd` | mattpocock/skills | Red-green-refactor TDD loop, with PowerShell, C# and Azure Bicep references (Bicep: offline build, lint, PSRule, snapshot gates) |
 | `implementer` | local | Coding rules the `implementer` agent preloads, with PowerShell, C# and Bicep references |
