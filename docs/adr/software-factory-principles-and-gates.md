@@ -97,6 +97,10 @@ model does reliably.
     unattended runs the orchestrator is its own Sonnet session (`claude --agent`), never a
     subagent of the main chat. A question during a run that changes the spec stops the run
     for re-approval; other questions use `/btw` or a forked conversation.
+19. Reporting a stop. When a stop rail fires, the factory writes `STATUS.md` and also updates
+    the spec's tracker item, whichever tracker holds it: a comment with the rail, stack
+    position, open findings and the decision needed, and the item moved to the state that
+    means a human is needed (on GitHub, `ready-for-human`).
 
 ## Rejected alternatives
 

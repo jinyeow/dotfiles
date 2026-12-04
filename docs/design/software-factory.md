@@ -231,6 +231,66 @@ Where each role runs (Claude Code):
 - Unattended: the orchestrator is a separate session started with `claude --agent <orchestrator>` (the agent's `model` applies to the main thread; effort comes from `CLAUDE_CODE_EFFORT_LEVEL`, since frontmatter effort is documented for subagents only), either in the background (`claude --bg`) or headless (`claude -p`) for scheduled runs. It dispatches the same subagents. Results land in the draft PR, its evidence and `STATUS.md`, and the human meets the run at the merge gate.
 - Not a Sonnet orchestrator subagent under the Opus chat: its run would be invisible until it returned, the human could not interject, and each nesting level uses up Claude Code's three-level subagent depth limit.
 
+#### Running unattended: a walkthrough
+
+An unattended run is a second Claude Code session with no chat window. One command starts it after the spec gate, and it works through the approved spec on its own. Phase 7 builds and tests this; nothing below exists yet.
+
+```
+ ATTENDED (human at the keyboard)          UNATTENDED
+ ───────────────────────────────           ─────────────────────────────────────────
+ claude  (Opus, medium)                    claude  (Opus, medium)
+   requirements → spec → human approves      requirements → spec → human approves
+   │                                         │   spec of record on the tracker item
+   │ same session carries on                 │
+   ▼                                         ▼  one command starts the run
+ Opus session = orchestrator               ┌──────────────────────────────────────┐
+   ├─ builder subagent                     │ background session "spec-400"        │
+   ├─ reviewer subagents                   │ claude --agent factory-orchestrator  │
+   └─ verifier subagent                    │ Sonnet 5.5, medium; no chat window   │
+   (human watches, can interrupt)          │  ├─ builder subagent  (model by tier)│
+                                           │  ├─ reviewer subagents               │
+                                           │  └─ verifier subagent                │
+                                           └───────┬──────────────────────────────┘
+                                                   │ writes to
+                                                   ▼
+                     branch, draft PR, evidence, STATUS.md, tracker item comments
+                                                   │
+                                   human returns   ▼
+                               claude agents / logs / attach → merge gate
+```
+
+Scenario: issue #400, a T1 change.
+
+1. Spec, attended, on Opus. In the main session:
+   ```
+   claude
+   > /requirements-gathering      # interview; research goes to subagents
+   > /formalize-spec              # writes the spec onto issue #400
+   > /critique-spec               # spec lint
+   ```
+   The human approves the spec on the tracker (on GitHub, the `ready-for-agent` label). That is the spec gate, and the session can end.
+2. Start the run, in the repo:
+   ```
+   CLAUDE_CODE_EFFORT_LEVEL=medium claude --bg --name spec-400 \
+     --agent factory-orchestrator "Run the factory on issue #400"
+   ```
+   `--agent` makes the whole session that agent, whose definition sets `model: sonnet` and has no edit tools. `--bg` starts it as a background session and returns at once. The variable sets effort because frontmatter `effort` is documented for subagents only.
+3. The run. The orchestrator reads #400 and sees T1, so the builder is Opus 5.5 at medium. The builder works the change plan slice by slice on a branch. Reviewer subagents (Codex, plus Claude lenses on Sonnet) return findings to the same builder, up to 3 rounds. The verifier runs the acceptance checks on base and branch (Haiku for mechanical checks, Sonnet for judgment) and saves the evidence. The orchestrator opens a draft PR with the evidence and keeps `STATUS.md` and the tracker item current. If a stop rail fires, it stops and reports as §5.8 says.
+4. Checking in, optional:
+   ```
+   claude agents        # background sessions and their state
+   claude logs <id>     # what the run has done so far
+   claude attach <id>   # open it as a chat; the run becomes attended
+   claude stop <id>     # end it
+   ```
+5. Merge gate. The human reads the draft PR and its evidence, then merges it or sends it back.
+
+Limits:
+- `--bg` runs on the local machine, so the run stops if the machine sleeps or shuts down. A run that must survive that goes to a cloud session instead. Phase 7 decides which.
+- Phase 7 confirms that `--bg`, `--agent` and the effort variable combine in one command, and that the background session can run Codex for review.
+- The `factory-orchestrator` agent is `chief-orchestrator`, slimmed (Phase 7). Today's version still dispatches the retired `implementer`.
+- On a locked-down machine the background session is Claude Code itself, so it adds no script.
+
 Explicitly no extra personas such as designer, ops, security lead or PM. The Minecraft run, the recap author's own persona trial and Anthropic's research all show persona proliferation turning into bureaucracy. Security and performance stay as reviewer lenses that switch on by trigger, as they do today.
 
 ### 5.3 Spec contract (S1)
@@ -298,7 +358,9 @@ This follows Anthropic's finding that an evaluator adds lift only at the edge of
 - Keep the `refine-until-ready` rails.
 - Add a token and time budget per spec, declared in the spec.
 - Add a stall detector: no AC moved from fail to pass in N rounds.
-- On any rail, stop, write `STATUS.md` and ping the human. Never widen scope to get unstuck.
+- On any rail, stop and report in two places, then ping the human. Never widen scope to get unstuck.
+  - `STATUS.md`: the rail that fired, stack position, round counts, open findings and what the human must decide.
+  - The spec's tracker item (GitHub issue, Azure DevOps work item, Jira ticket, whichever holds the spec of record): a comment with the same summary and a link to the branch or draft PR, and the item moved to the state that means a human is needed. On GitHub that swaps `ready-for-agent` for `ready-for-human`. Each repo's `docs/agents/issue-tracker.md` maps this for its tracker.
 - Questions during a run (decided 2026-12-04):
   - An answer that would change the objective, acceptance criteria, non-goals or scope is a spec change. The run stops at a rail, the spec is amended in the requirements stage and re-approved, and the builder resumes against the new spec. Nobody redirects the builder mid-run.
   - A question asked only to understand the work goes through `/btw`, which stays out of the session's context, or through `/branch` or `/fork`, which copy the conversation. The run is untouched.
