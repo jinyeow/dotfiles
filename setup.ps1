@@ -2393,6 +2393,8 @@ function Remove-OldBackups
         }
         else
         {
+            # OneDrive can set ReadOnly on a junction, and Remove-Item -Force cannot remove it then.
+            $link.Attributes = $link.Attributes -band -bnot [IO.FileAttributes]::ReadOnly
             Remove-Item -LiteralPath $link.FullName -Force
             Write-Ok "Removed (link): $($link.FullName)"
         }
