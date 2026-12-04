@@ -14,7 +14,7 @@ Silence is the expected outcome. A plan that speaks the canonical language and r
 documented decisions gets a one-line "No objections." Do not manufacture concerns to look
 thorough.
 
-"The plan" is the spec and tickets that came out of `to-spec` and `to-tickets` (the main chain
+"The plan" is the spec and tickets that came out of `formalize-spec` and `to-tickets` (the main chain
 runs this skill between `to-tickets` and `implement`), a set of tickets already on the tracker,
 or whatever the user pastes in standalone.
 

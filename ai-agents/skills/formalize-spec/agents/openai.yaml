@@ -1,0 +1,5 @@
+interface:
+  display_name: "Formalize Spec"
+  short_description: "Turn a conversation into a verifiable spec"
+policy:
+  allow_implicit_invocation: false

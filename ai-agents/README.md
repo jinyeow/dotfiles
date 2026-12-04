@@ -58,6 +58,7 @@ upstream's `ask-matt`.
 - **`diagnosing-bugs`** — Diagnosis loop for hard bugs and performance regressions.
 - **`domain-modeling`** — Build and sharpen a project's domain model.
 - **`fix-findings`** — Apply fixes for blocking findings from code-review.
+- **`formalize-spec`** — Turn the current conversation into a verifiable spec and publish it to the project issue tracker: no interview, just synthesis of what you've already discussed, in the spec template.
 - **`grill-me`** — A relentless interview to sharpen a plan or design.
 - **`grill-with-docs`** — A relentless interview to sharpen a plan or design, which also creates docs (ADR's and glossary) as we go.
 - **`grilling`** — Grill the user relentlessly about a plan, decision, or idea.
@@ -65,7 +66,7 @@ upstream's `ask-matt`.
 - **`health`** — Manual engineering health audit of your agent setup: Claude/Codex config drift, hooks, MCP, skills, memory and skill supply-chain security, and AI-maintainability drift.
 - **`i-have-adhd`** — Shape output for a reader with ADHD: lead with the next action, number multi-step work, restate state across turns, suppress tangents, give specific time estimates, make wins visible. `disable-model-invocation: true` — invoke explicitly with `/i-have-adhd`; stays on until "stop adhd mode". Adapted from [ayghri/i-have-adhd](https://github.com/ayghri/i-have-adhd) (MIT).
 - **`implement`** — Implement a piece of work based on a spec or set of tickets.
-- **`implement-spec`** — Implement the result of /to-spec and /to-tickets in code.
+- **`implement-spec`** — Implement the result of /formalize-spec and /to-tickets in code.
 - **`implementer`**: Coding rules for the `implementer` agent across PowerShell 7+, C# / .NET 8+ and Azure Bicep, with per-language references. Preloaded by the agent; not invoked by the model.
 - **`improve-codebase-architecture`** — Scan a codebase for deepening opportunities, present them as a visual HTML report, then grill through whichever one you pick.
 - **`jj`** — Use when working in a Jujutsu (jj) repository: making/describing changes, syncing with a remote, rewriting history, managing bookmarks or workspaces, or recovering via the op log.
@@ -91,7 +92,6 @@ upstream's `ask-matt`.
 - **`to-hld`** — Turn the current conversation and codebase understanding into a high-level design document: decisions plus logical mermaid diagrams, no interview.
 - **`to-pullrequest`** — Create a pull request on GitHub (`gh pr create`) or Azure DevOps (`az repos pr create`) with a drafted title/body that has been run through the `write` skill first, so AI-sounding prose never ships in a PR description.
 - **`to-questionnaire`** — Turn a decision you can't fully answer into a questionnaire for someone else to fill in.
-- **`to-spec`** — Turn the current conversation into a spec and publish it to the project issue tracker: no interview, just synthesis of what you've already discussed.
 - **`to-tickets`** — Break a plan, spec, or the current conversation into a set of tracer-bullet tickets, each declaring its blocking edges, published to the configured tracker (edges as text in one file per ticket locally, or native blocking links on a real tracker).
 - **`triage`** — Move issues and external PRs through a state machine of triage roles, categorise, verify, grill if needed, and write agent-ready briefs.
 - **`wait-what`** — Stop.

@@ -143,7 +143,7 @@ The table is written by hand. `tests/agent-skills.Tests.ps1` fails when a skill 
 | `grilling` | mattpocock/skills | Relentless-interview primitive to stress-test a plan, in batched frontier rounds |
 | `domain-modeling` | mattpocock/skills | Challenge terminology against `GLOSSARY.md`, sharpen fuzzy language, record ADRs |
 | `prototype` | mattpocock/skills | Throwaway prototype for a state/logic question or UI exploration |
-| `to-spec` | mattpocock/skills | Turn the conversation into a spec |
+| `formalize-spec` | mattpocock/skills (fork of `to-spec`) | Turn the conversation into a verifiable spec: objective, baseline, acceptance criteria with commands, door type and risk tier |
 | `to-hld` | local | Turn the discussion into a high-level design doc — decisions + mermaid |
 | `to-tickets` | mattpocock/skills | Split a plan into tracer-bullet tickets with blocking edges |
 | `critique-plan` | ayoubben18/ab-method | Check the spec and tickets against the domain model before implementing (trial) |
