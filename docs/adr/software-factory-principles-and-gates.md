@@ -83,6 +83,14 @@ model does reliably.
     `formalize-spec`, `critique-plan` becomes `critique-spec` and `to-tickets` becomes
     `to-change-plan`. `implement-spec` folds into `implement`, which runs one change or a
     whole change plan. Each rename updates every reference in the same change.
+16. Model routing. The builder runs on Sonnet 5.5 at medium for T0 (high for larger changes),
+    Opus 5.5 at medium for T1 and Opus 5.5 at high for T2, and moves from Sonnet to Opus at
+    medium after a repeated verify failure or review round 3. The orchestrator runs on Sonnet
+    5.5 at medium. Mechanical verification runs on Haiku 5.5 at medium; judgment verification
+    and Claude review lenses on Sonnet 5.5 at medium, or Opus 5.5 at medium for T2. xhigh only
+    with a measured gain or for runs over 30 minutes. Every subagent sets its model and effort.
+17. The `implementer` agent retires; its per-language rules become rule packs loaded by any
+    writer that edits PowerShell, C# or Bicep files.
 
 ## Rejected alternatives
 
