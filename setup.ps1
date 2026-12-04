@@ -2370,19 +2370,21 @@ function Remove-OldBackups
         (Join-Path $env:LOCALAPPDATA 'Packages\Microsoft.WindowsTerminal_8wekyb3d8bbwe\LocalState')
     ) | Where-Object { Test-Path $_ -PathType Container }
 
-    # Directories count only as links: a backed-up junction is a directory reparse point.
+    # Test LinkType, never the ReparsePoint attribute: OneDrive marks its synced files and
+    # folders as reparse points, and those hold real content. Directories count only as links.
+    $isLink = { $_.LinkType -in 'SymbolicLink', 'Junction' }
     $allBackups = @(foreach ($dir in $searchDirs)
         {
             Get-ChildItem -Path $dir -ErrorAction SilentlyContinue |
                 Where-Object { $_.Name -match '\.bak\.(\d{8}_\d{6})$' } |
-                Where-Object { -not $_.PSIsContainer -or ($_.Attributes -band [IO.FileAttributes]::ReparsePoint) }
+                Where-Object { -not $_.PSIsContainer -or (& $isLink) }
         })
 
     if ($allBackups.Count -eq 0) { Write-Info 'No backup files found.'; return }
 
     $removed = 0
     # A backup that is a symlink or junction holds no content of its own, so it is always removed.
-    $linkBackups = @($allBackups | Where-Object { $_.Attributes -band [IO.FileAttributes]::ReparsePoint })
+    $linkBackups = @($allBackups | Where-Object $isLink)
     foreach ($link in $linkBackups)
     {
         if ($DryRun)
@@ -2398,7 +2400,7 @@ function Remove-OldBackups
     }
 
     $cutoff = if ($MaxBackupAgeDays -gt 0) { (Get-Date).AddDays(-$MaxBackupAgeDays) } else { $null }
-    $realBackups = @($allBackups | Where-Object { -not ($_.Attributes -band [IO.FileAttributes]::ReparsePoint) })
+    $realBackups = @($allBackups | Where-Object { -not (& $isLink) })
     $groups = $realBackups | Group-Object { $_.FullName -replace '\.bak\.\d{8}_\d{6}$', '' }
 
     foreach ($group in $groups)
