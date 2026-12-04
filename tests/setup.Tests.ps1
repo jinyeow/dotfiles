@@ -88,6 +88,34 @@ Describe 'setup.ps1 -CleanBackups' -Skip:(-not $IsWindows) {
         }
     }
 
+    It 'removes link backups when -KeepBackups 0 and -MaxBackupAgeDays 0 turn off pruning' {
+        # Those two values keep every real backup. A link backup holds no content, so it still goes.
+        $tmpHome = Join-Path ([IO.Path]::GetTempPath()) ('setup-clean-links-no-prune-' + [guid]::NewGuid())
+        $claudeDir = Join-Path $tmpHome '.claude'
+        $repoDir = Join-Path $tmpHome 'repo-AGENTS.d'
+        New-Item -ItemType Directory -Path $claudeDir, $repoDir -Force | Out-Null
+        $realBackup = Join-Path $claudeDir 'CLAUDE.md.bak.20260101_120000'
+        $dirLinkBackup = Join-Path $claudeDir 'AGENTS.d.bak.20260102_120000'
+        Set-Content -Path $realBackup -Value 'old content'
+        New-Item -ItemType Junction -Path $dirLinkBackup -Target $repoDir | Out-Null
+        $saved = @{ USERPROFILE = $env:USERPROFILE; LOCALAPPDATA = $env:LOCALAPPDATA; XDG_CONFIG_HOME = $env:XDG_CONFIG_HOME }
+        try
+        {
+            $env:USERPROFILE = $tmpHome
+            $env:LOCALAPPDATA = $tmpHome
+            $env:XDG_CONFIG_HOME = $tmpHome
+            $output = & pwsh -NoProfile -File $script:SetupScript -CleanBackups -KeepBackups 0 -MaxBackupAgeDays 0 -DryRun 2>&1 | Out-String
+            $LASTEXITCODE | Should -Be 0 -Because $output
+            $output | Should -Match "would remove \(link\): $([regex]::Escape($dirLinkBackup))"
+            $output | Should -Not -Match "would remove .*$([regex]::Escape($realBackup))"
+        }
+        finally
+        {
+            foreach ($name in $saved.Keys) { Set-Item -Path "Env:$name" -Value $saved[$name] }
+            Remove-Item -Path $tmpHome -Recurse -Force -ErrorAction SilentlyContinue
+        }
+    }
+
     It 'removes a read-only link backup and keeps its target' {
         # OneDrive can set the ReadOnly flag on a junction, and Remove-Item -Force then fails
         # with "Access denied". Get-ChildItem is mocked so the run cannot reach the real
@@ -2501,6 +2529,23 @@ Describe 'New-FileSymlink failure recovery' {
         (Get-Content -LiteralPath $script:Link -Raw).Trim() | Should -Be 'ORIGINAL CONTENT'
         # No stray .bak file should be left behind once restored.
         @(Get-ChildItem -Path $script:Tmp -Filter '*.bak.*') | Should -BeNullOrEmpty
+    }
+
+    It 'removes an existing link instead of renaming it to a backup' -Skip:(-not $IsWindows) {
+        # A symlink or junction holds no content of its own, so a .bak copy of it backs nothing up.
+        $targetDir = Join-Path $script:Tmp 'repo-dir'
+        $targetFile = Join-Path $targetDir 'keep.txt'
+        $liveLink = Join-Path $script:Tmp 'live-dir'
+        New-Item -ItemType Directory -Path $targetDir | Out-Null
+        Set-Content -Path $targetFile -Value 'repo'
+        New-Item -ItemType Junction -Path $liveLink -Target $targetDir | Out-Null
+
+        $result = Backup-Existing $liveLink
+
+        $result | Should -BeNullOrEmpty
+        Get-Item -LiteralPath $liveLink -Force -ErrorAction SilentlyContinue | Should -BeNullOrEmpty
+        @(Get-ChildItem -Path $script:Tmp -Filter 'live-dir.bak.*' -Force) | Should -BeNullOrEmpty
+        Get-Content -LiteralPath $targetFile | Should -Be 'repo'
     }
 
     It 'backs up a pre-existing plain file before migrating it to a symlink' -Skip:(-not $script:CanCreateSymlink) {

@@ -27,7 +27,8 @@
 
 .PARAMETER CleanBackups
     Remove old backup files (.bak.TIMESTAMP) left by previous runs. A backup that is a
-    symlink or junction holds no content, so it is always removed.
+    symlink or junction holds no content, so it is always removed, even with -KeepBackups 0
+    and -MaxBackupAgeDays 0. Setup no longer makes such backups: it removes a link it replaces.
 
 .PARAMETER KeepBackups
     When -CleanBackups is set: keep this many of the most recent backups per file. Default: 5. 0 = no limit.
@@ -110,6 +111,14 @@ function Write-Fail    ($Msg) { Write-Host "[ERROR] $Msg" -ForegroundColor Red }
 
 # ── Core helpers ──────────────────────────────────────────────────────────────
 
+# Removes a symlink or junction without touching its target.
+function Remove-Link ([IO.FileSystemInfo]$Item)
+{
+    # OneDrive can set ReadOnly on a junction, and Remove-Item -Force cannot remove it then.
+    $Item.Attributes = $Item.Attributes -band -bnot [IO.FileAttributes]::ReadOnly
+    Remove-Item -LiteralPath $Item.FullName -Force
+}
+
 # Returns the backup path it moved $Path to, so a caller that goes on to attempt something
 # risky (e.g. New-FileSymlink's New-Item) can restore the original on failure. Returns $null
 # when there was nothing to back up, the link was a dangling reparse point (removed, no content
@@ -123,18 +132,18 @@ function Backup-Existing ([string]$Path)
     # setup.ps1 clears a stale/dangling link and self-heals a moved repo.
     $item = Get-Item -LiteralPath $Path -Force -ErrorAction SilentlyContinue
     if (-not $item) { return $null }
+    # A symlink or junction, dangling or not, holds no content of its own, so remove it instead
+    # of renaming it to a .bak. Test LinkType: OneDrive marks real files as reparse points too.
+    if ($item.LinkType -in 'SymbolicLink', 'Junction')
+    {
+        if (-not $DryRun) { Remove-Link $item }
+        Write-Warn "Removed old link:  $Path -> $(@($item.Target)[0])"
+        return $null
+    }
     $ts = Get-Date -Format 'yyyyMMdd_HHmmss'
     $backup = "${Path}.bak.${ts}"
-    # A dangling link has no content to preserve — remove it; otherwise rename to a timestamped .bak.
     if (-not $DryRun)
     {
-        $isReparse = $item.Attributes -band [IO.FileAttributes]::ReparsePoint
-        if ($isReparse -and -not (Test-Path -LiteralPath $Path))
-        {
-            Remove-Item -LiteralPath $Path -Force
-            Write-Warn "Removed dangling link:  $Path"
-            return $null
-        }
         Move-Item -LiteralPath $Path -Destination $backup
     }
     Write-Warn "Backed up:  $Path"
@@ -177,9 +186,7 @@ function New-Junction ([string]$Link, [string]$Target)
     }
 
     # Idempotent: if the link already exists as a junction pointing at $Target, leave it.
-    # Without this, re-running a module backs the link up to a .bak.TIMESTAMP junction and
-    # recreates it on every run — churn that also pollutes ~/.claude/skills/ with stale
-    # backup junctions (-CleanBackups does not scan ~/.claude/skills/).
+    # Without this, re-running a module removes and recreates the link on every run.
     # Get-Item is deliberate: Test-Path follows links and misses dangling managed entries.
     $existing = Get-Item -LiteralPath $Link -Force -ErrorAction SilentlyContinue
     if ($existing)
@@ -2349,8 +2356,7 @@ function Remove-OldBackups
 
     if ($KeepBackups -eq 0 -and $MaxBackupAgeDays -eq 0)
     {
-        Write-Warn '-KeepBackups 0 and -MaxBackupAgeDays 0 — nothing to prune.'
-        return
+        Write-Warn '-KeepBackups 0 and -MaxBackupAgeDays 0 keep every real backup. Only link backups are removed.'
     }
 
     $docs = [Environment]::GetFolderPath('MyDocuments')
@@ -2393,9 +2399,7 @@ function Remove-OldBackups
         }
         else
         {
-            # OneDrive can set ReadOnly on a junction, and Remove-Item -Force cannot remove it then.
-            $link.Attributes = $link.Attributes -band -bnot [IO.FileAttributes]::ReadOnly
-            Remove-Item -LiteralPath $link.FullName -Force
+            Remove-Link $link
             Write-Ok "Removed (link): $($link.FullName)"
         }
         $removed++
