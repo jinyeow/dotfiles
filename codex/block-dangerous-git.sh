@@ -51,11 +51,12 @@ INPUT=$(cat)
 # pipeline itself succeeding (not just presence) so a broken stub falls through to
 # the next tier instead of silently producing an empty COMMAND (which would make
 # every blocked pattern below fail to match, disabling the guardrail).
-# Windows Python writes a pipe in the ANSI code page, which cannot encode characters such as
-# U+2028; the print then fails and the command falls through to the next tier. UTF-8 both ways.
+# Python writes UTF-8 bytes to stdout. On Windows, text-mode stdout would encode in the ANSI
+# code page, which cannot encode characters such as U+2028, and would turn each newline in the
+# command into CRLF, which breaks line continuations and heredoc delimiters.
 export PYTHONIOENCODING=utf-8
-PYTHON_EXTRACT="import sys,json; d=json.load(sys.stdin); print(d.get('tool_input',{}).get('command',''))"
-PYTHON_CWD="import sys,json; d=json.load(sys.stdin); print(d.get('cwd') or '')"
+PYTHON_EXTRACT="import sys,json; d=json.load(sys.stdin); sys.stdout.buffer.write(str(d.get('tool_input',{}).get('command','')).encode('utf-8'))"
+PYTHON_CWD="import sys,json; d=json.load(sys.stdin); sys.stdout.buffer.write(str(d.get('cwd') or '').encode('utf-8'))"
 # shellcheck disable=SC2016 # Perl source, not shell expansions.
 PERL_EXTRACT='
 use strict; use warnings; use JSON::PP;

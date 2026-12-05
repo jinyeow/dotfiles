@@ -51,12 +51,21 @@ BeforeAll {
         & $script:Bash -c 'chmod +x "$1"' _ ($stubPath -replace '\\', '/')
     }
 
+    # A Windows path's drive-letter colon splits bash's PATH, so the stub dir would not shadow
+    # anything. Git Bash takes the POSIX form from cygpath.
+    function ConvertTo-BashPath
+    {
+        param([string] $Path)
+        if ($IsWindows) { (& $script:Bash -c 'cygpath -u "$1"' _ $Path).Trim() } else { $Path }
+    }
+    $script:NoPythonStubDirPosix = ConvertTo-BashPath $script:NoPythonStubDir
+
     function Invoke-GuardrailHookNoPython
     {
         param([string] $Command)
         $payload = @{ tool_input = @{ command = $Command } } | ConvertTo-Json -Compress
         $stderr = $null
-        $output = $payload | & $script:Bash -c "PATH='$($script:NoPythonStubDir)':`"`$PATH`" bash '$($script:HookScript)'" 2>&1
+        $output = $payload | & $script:Bash -c "PATH='$($script:NoPythonStubDirPosix)':`"`$PATH`" bash '$($script:HookScript)'" 2>&1
         return [PSCustomObject]@{
             ExitCode = $LASTEXITCODE
             Output = ($output -join "`n")
@@ -67,7 +76,7 @@ BeforeAll {
     {
         param([string] $Payload)
         $stderr = $null
-        $output = $Payload | & $script:Bash -c "PATH='$($script:NoPythonStubDir)':`"`$PATH`" bash '$($script:HookScript)'" 2>&1
+        $output = $Payload | & $script:Bash -c "PATH='$($script:NoPythonStubDirPosix)':`"`$PATH`" bash '$($script:HookScript)'" 2>&1
         return [PSCustomObject]@{
             ExitCode = $LASTEXITCODE
             Output = ($output -join "`n")
@@ -363,7 +372,7 @@ Describe 'codex/block-dangerous-git.sh' {
             {
                 param([string] $Command)
                 $payload = @{ tool_input = @{ command = $Command } } | ConvertTo-Json -Compress
-                $output = $payload | & $script:Bash -c "PATH='$($script:NoParserStubDir)':`"`$PATH`" bash '$($script:HookScript)'" 2>&1
+                $output = $payload | & $script:Bash -c "PATH='$(ConvertTo-BashPath $script:NoParserStubDir)':`"`$PATH`" bash '$($script:HookScript)'" 2>&1
                 return [PSCustomObject]@{ ExitCode = $LASTEXITCODE; Output = ($output -join "`n") }
             }
         }
