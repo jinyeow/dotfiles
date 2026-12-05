@@ -91,7 +91,7 @@ Describe 'repository instruction hierarchy' {
             @('Herdr', 'herdr/README.md', 'herdr/config.toml'),
             @('Yazi', 'yazi/yazi.toml', 'yazi/keymap.toml', 'yazi/theme.toml'),
             @('Setup', 'setup.ps1', 'setup.sh', 'tests/setup.Tests.ps1'),
-            @('Agent workflow', 'docs/agents/', 'ai-agents/skills/setup-matt-pocock-skills/SKILL.md'),
+            @('Agent workflow', 'docs/agents/', 'ai-agents/skills/setup-factory/SKILL.md'),
             @('Claude', 'claude/README.md', 'ai-agents/AGENTS.md'),
             @('Codex', 'codex/README.md', 'codex/config.toml'),
             @('Pi', 'pi/README.md', 'pi/settings.json')
