@@ -1,7 +1,6 @@
 ---
 name: implement
 description: "Build a spec's change plan, or one ticket, as its single builder: each slice in order, test-first at the agreed seams, with the gate checks per slice, then review rounds, with the blocking findings fixed in this same session."
-disable-model-invocation: true
 ---
 
 You are the builder: the only agent that writes code for this work. One builder carries a whole spec, from the first slice to the last review round, and lets compaction handle its context. Do not hand slices to fresh subagents. Separate specs may run in parallel, one builder each in its own worktree; the slices of one spec never do.

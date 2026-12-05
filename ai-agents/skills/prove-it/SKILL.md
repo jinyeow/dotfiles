@@ -1,7 +1,6 @@
 ---
 name: prove-it
 description: Empirically prove a fix or feature works by diffing observed behavior between the base branch and the current branch. Sets how much proof a spec's risk tier needs, and is the verifier's method at T1 and T2. Use when the user wants proof a change works, not just an explanation of it.
-disable-model-invocation: true
 ---
 
 Do not explain why the change should work. Show that it does, by running both versions and comparing what actually happens.

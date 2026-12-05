@@ -2,4 +2,4 @@ interface:
   display_name: "Implement"
   short_description: "Build a spec's change plan as its single builder"
 policy:
-  allow_implicit_invocation: false
+  allow_implicit_invocation: true
