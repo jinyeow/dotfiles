@@ -291,8 +291,8 @@ Describe 'review skills' {
     }
 
     It 'sets the Codex sandbox and approval policy per call in reviewer-models.md' {
-        $reviewerModels | Should -Match ([regex]::Escape('approval-policy: never'))
-        $reviewerModels | Should -Match ([regex]::Escape('sandbox: read-only'))
+        $reviewerModels | Should -Match ([regex]::Escape('-c approval_policy=never'))
+        $reviewerModels | Should -Match ([regex]::Escape('--sandbox read-only'))
         $codeReview | Should -Match ([regex]::Escape('../_shared/reviewer-models.md'))
     }
 

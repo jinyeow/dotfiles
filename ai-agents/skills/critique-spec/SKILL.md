@@ -1,6 +1,6 @@
 ---
 name: critique-spec
-description: Lint a spec against the spec contract (acceptance criteria with commands and pass conditions, a baseline, sign-off for a one-way door), then stress-test the spec and its change plan against the project's domain model before any code is written — terminology drift, wrong bounded context, ADR contradictions, bad dependency edges, reinvented concepts, workarounds a reshape would remove. Use after to-tickets and before implementing from a spec or ticket set, or when the user asks to critique, lint, pressure-test, or sanity-check a spec or plan.
+description: Lint a spec against the spec contract (acceptance criteria with commands and pass conditions, a baseline, sign-off for a one-way door), then stress-test the spec and its change plan against the project's domain model before any code is written — terminology drift, wrong bounded context, ADR contradictions, bad dependency edges, reinvented concepts, workarounds a reshape would remove. Use after to-change-plan and before implement, on a spec and its change plan or a ticket set, or when the user asks to critique, lint, pressure-test, or sanity-check a spec or plan.
 metadata:
   status: trial
 ---
