@@ -46,8 +46,9 @@ code-review → fix-findings → verify by tier → evaluate → repeat | stop
 3. Prove. The spec's risk tier sets this step (see
    [`../prove-it/SKILL.md`](../prove-it/SKILL.md) "Depth by risk tier"):
    - T0: skip it. The builder's slice gate checks are the evidence.
-   - T1 and T2: on cycle 1, start the verifiers that `prove-it` "As the verifier" describes, one
-     per acceptance criterion. On later cycles, run each criterion's case again on the new head.
+   - T1 and T2: on cycle 1, start the verifiers that `prove-it` "As the verifier" describes: one
+     Haiku verifier for the mechanical criteria and one verifier per judgment criterion. On later
+     cycles, run each criterion's case again on the new head.
    - No spec: when `prove-it` established a base-versus-branch case for this change, run that case
      again on the new head.
 

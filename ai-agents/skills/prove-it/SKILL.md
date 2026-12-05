@@ -46,7 +46,7 @@ With no spec, there is no tier: run the process above as asked.
 
 ## As the verifier
 
-At T1 and T2, `refine-until-ready` starts the verifiers. A verifier is a fresh-context subagent that writes only tests and evidence, never the change. Start one per acceptance criterion, in parallel where the runtime allows, and name its model and effort:
+At T1 and T2, `refine-until-ready` starts the verifiers. A verifier is a fresh-context subagent that writes only tests and evidence, never the change. Start one Haiku verifier for all the criteria with a mechanical pass condition, and one verifier per criterion that needs judgment, in parallel where the runtime allows. Name each one's model and effort:
 
 | Pass condition | T1 | T2 |
 |---|---|---|
@@ -55,7 +55,7 @@ At T1 and T2, `refine-until-ready` starts the verifiers. A verifier is a fresh-c
 
 On Codex CLI and Pi, use the runtime's cheapest model for a mechanical check and its strongest for judgment at T2.
 
-Each verifier runs its criterion's command or surface on base and on branch (steps 4 to 6), compares the branch result with the pass condition, and returns one row: the criterion's ID, the command, the base result, the branch result, pass or fail, and the proof level. It fixes nothing.
+Each verifier runs each of its criteria's command or surface on base and on branch (steps 4 to 6), compares the branch result with the pass condition, and returns one row per criterion: the criterion's ID, the command, the base result, the branch result, pass or fail, and the proof level. It fixes nothing.
 
 - A branch result that misses the pass condition is a failure, even when the tests are green.
 - A criterion that passed on base and fails on branch is a regression.
