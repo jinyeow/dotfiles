@@ -1,6 +1,6 @@
 ---
 name: refine-until-ready
-description: Review a change and fix what blocks it, in small in-scope fixes, until nothing blocking is left. Each cycle runs code-review, then fix-findings, then verification as deep as the spec's risk tier asks, and stops when the change is ready or a rail trips (cap, scope, size budget, reappearance, oscillation, no progress, verify). Use when the user wants a change reviewed and fixed, repeatedly, until nothing blocking is left.
+description: Review a change and fix what blocks it, in small in-scope fixes, until nothing blocking is left. Each cycle runs code-review, then fix-findings, then verification as deep as the spec's risk tier asks, and stops when the change is ready or a rail trips (cap, scope, size budget, reappearance, oscillation, no progress, verify, review). Use when the user wants a change reviewed and fixed, repeatedly, until nothing blocking is left.
 ---
 
 # Refine Until Ready
@@ -35,6 +35,9 @@ code-review → fix-findings → verify by tier → evaluate → repeat | stop
    cycle's head, and checks that every fingerprint fixed in an earlier cycle is still absent.
    A finding outside that delta goes to the final report and does not enter the loop. Record the
    range in the ledger's `reviewed_range`.
+   The review runs in fresh subagent contexts. When this session cannot start subagents (no
+   Agent tool, or the runtime refuses the spawn), stop at the `review` rail: a review written in
+   the builder's own context is no review.
 2. Fix. Run `fix-findings` on the open blocking findings. It returns `suite_green`,
    `lint_clean`, the fixed and rejected fingerprints, and any scope breach. When the builder runs
    this loop (from `implement`), the builder fixes the findings itself, as `fix-findings` "Who
@@ -77,6 +80,7 @@ When a rail trips, stop. Set each open blocking finding to `parked` with the rai
 | oscillation | the open set returns to a state seen in an earlier cycle, for example A fixed, then B, then A again |
 | no progress | a cycle fixes nothing and rejects nothing |
 | verify | an acceptance criterion still fails its case after 2 cycles that tried to fix it |
+| review | this session cannot start the review's subagents |
 
 All rails work on fingerprints, never on line numbers (findings-schema.md).
 

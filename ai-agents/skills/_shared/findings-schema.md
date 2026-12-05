@@ -217,3 +217,4 @@ the rail as `status_reason`, and hands back to the user.
 | oscillation | this cycle's `confirmed_introduced` equals an earlier cycle's set, for example A open, then B, then A again |
 | no progress | this cycle's `fixed_this_cycle` and `rejected_this_cycle` are both empty while blocking findings are open |
 | verify | a verifier's finding (an acceptance criterion whose case fails, fingerprinted by the criterion's ID) is still open after 2 cycles whose `fix-findings` run selected it |
+| review | the session running the loop cannot start the review's subagents, so no independent review ran |
