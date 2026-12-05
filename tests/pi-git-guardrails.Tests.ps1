@@ -15,11 +15,11 @@
 #   - non-git and read-only commands pass through
 #   - quote-scrubbing (ported from claude/block-destructive-vcs.ps1, see #177) means a
 #     destructive phrase quoted inside a commit message no longer false-matches, and
-#     "git stash push" is excluded from the push pattern by name
+#     the push rule matches "push" only as git's subcommand, so "git stash push" is allowed
 #   - a real command sitting between two single-quoted strings that each contain a double
 #     quote is not scrubbed away (double/single-quote spans are matched in one alternation,
 #     not two sequential passes, so quote kinds can't pair across each other)
-#   - extra whitespace between "stash" and "push" doesn't defeat the stash-push exclusion
+#   - extra whitespace between "stash" and "push" still reads as a stash push
 #   - rules come from the shared rules file (runtime-scoped), and a missing or malformed
 #     rules file fails closed for git commands only
 

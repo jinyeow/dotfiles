@@ -5,8 +5,9 @@
 // block-dangerous-git.sh blocklist). That inherited real false positives (#177): a destructive phrase quoted inside e.g.
 // `git commit -m "reset --hard"` still matched, and "git stash push" tripped the push
 // pattern via bare substring match. Fixed by porting the quote-scrubbing approach from
-// the more refined, actually-wired claude/block-destructive-vcs.ps1 hook, plus excluding
-// git-stash's own "push" subcommand (it touches no remote, so it isn't dangerous).
+// the more refined, actually-wired claude/block-destructive-vcs.ps1 hook. The push rule now
+// matches "push" only as git's subcommand, so git-stash's own "push" (it touches no remote)
+// and a message that says push are allowed.
 //
 // The rules live in ai-agents/_shared/destructive-git-rules.json, shared with the Claude
 // (claude/block-destructive-vcs.ps1) and Codex (codex/block-dangerous-git.sh) guards so the

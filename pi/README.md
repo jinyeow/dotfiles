@@ -29,7 +29,8 @@ default branch unless `git config agent.allowDefaultBranch true` is set there), 
 Its matching now quote-scrubs the command string before matching (ported from the more
 refined `claude/block-destructive-vcs.ps1`)
 so a destructive phrase quoted inside e.g. a commit message doesn't false-block, and
-`git stash push` is excluded from the push pattern by name. The scrub also reads comments,
+the push rule matches `push` only as git's subcommand, so `git stash push` and a message
+that says push are allowed. The scrub also reads comments,
 escapes, `$'...'` strings, command substitutions and `bash -c`/`eval`/`ssh` arguments, the same
 way in all three guards, as the rules file's `_comment` describes.
 

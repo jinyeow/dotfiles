@@ -147,6 +147,13 @@ Describe 'git guard parity across Claude, Codex and Pi' {
         @{ Name = 'a comment naming a destructive command'; Expected = 'allow'; Command = "git status # not git reset --hard" }
         @{ Name = 'a safe command over ssh'; Expected = 'allow'; Command = 'ssh host "git status"' }
         @{ Name = 'a stash push'; Expected = 'allow'; Command = 'git stash push -m wip' }
+        @{ Name = 'a quoted one-word message that says push'; Expected = 'allow'; Command = 'git commit -m "push"' }
+        @{ Name = 'a stash push with a message that says push'; Expected = 'allow'; Command = 'git stash push -m "push"' }
+        @{ Name = 'a bare message that says push'; Expected = 'allow'; Command = 'git commit -m push' }
+        @{ Name = 'a push after -C with a quoted path'; Expected = 'push'; Command = 'git -C "a b" push origin main' }
+        @{ Name = 'a push after --git-dir'; Expected = 'push'; Command = 'git --git-dir .git push' }
+        @{ Name = 'a push after -c and --no-pager'; Expected = 'push'; Command = 'git --no-pager -c x=y push' }
+        @{ Name = 'a push through git.exe'; Expected = 'push'; Command = 'git.exe push origin main' }
         @{ Name = 'a lease push'; Expected = 'push'; Command = 'git push --force-with-lease origin main' }
         @{ Name = 'a safe branch delete'; Expected = 'allow'; Command = 'git branch -d old' }
     ) {
