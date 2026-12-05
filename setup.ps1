@@ -26,7 +26,9 @@
     overwritten silently — inspect with `git diff` and commit what you want to keep.
 
 .PARAMETER CleanBackups
-    Remove old backup files (.bak.TIMESTAMP) left by previous runs.
+    Remove old backup files (.bak.TIMESTAMP) left by previous runs. A backup that is a
+    symlink or junction holds no content, so it is always removed, even with -KeepBackups 0
+    and -MaxBackupAgeDays 0. Setup no longer makes such backups: it removes a link it replaces.
 
 .PARAMETER KeepBackups
     When -CleanBackups is set: keep this many of the most recent backups per file. Default: 5. 0 = no limit.
@@ -109,6 +111,14 @@ function Write-Fail    ($Msg) { Write-Host "[ERROR] $Msg" -ForegroundColor Red }
 
 # ── Core helpers ──────────────────────────────────────────────────────────────
 
+# Removes a symlink or junction without touching its target.
+function Remove-Link ([IO.FileSystemInfo]$Item)
+{
+    # OneDrive can set ReadOnly on a junction, and Remove-Item -Force cannot remove it then.
+    $Item.Attributes = $Item.Attributes -band -bnot [IO.FileAttributes]::ReadOnly
+    Remove-Item -LiteralPath $Item.FullName -Force
+}
+
 # Returns the backup path it moved $Path to, so a caller that goes on to attempt something
 # risky (e.g. New-FileSymlink's New-Item) can restore the original on failure. Returns $null
 # when there was nothing to back up, the link was a dangling reparse point (removed, no content
@@ -122,18 +132,18 @@ function Backup-Existing ([string]$Path)
     # setup.ps1 clears a stale/dangling link and self-heals a moved repo.
     $item = Get-Item -LiteralPath $Path -Force -ErrorAction SilentlyContinue
     if (-not $item) { return $null }
+    # A symlink or junction, dangling or not, holds no content of its own, so remove it instead
+    # of renaming it to a .bak. Test LinkType: OneDrive marks real files as reparse points too.
+    if ($item.LinkType -in 'SymbolicLink', 'Junction')
+    {
+        if (-not $DryRun) { Remove-Link $item }
+        Write-Warn "Removed old link:  $Path -> $(@($item.Target)[0])"
+        return $null
+    }
     $ts = Get-Date -Format 'yyyyMMdd_HHmmss'
     $backup = "${Path}.bak.${ts}"
-    # A dangling link has no content to preserve — remove it; otherwise rename to a timestamped .bak.
     if (-not $DryRun)
     {
-        $isReparse = $item.Attributes -band [IO.FileAttributes]::ReparsePoint
-        if ($isReparse -and -not (Test-Path -LiteralPath $Path))
-        {
-            Remove-Item -LiteralPath $Path -Force
-            Write-Warn "Removed dangling link:  $Path"
-            return $null
-        }
         Move-Item -LiteralPath $Path -Destination $backup
     }
     Write-Warn "Backed up:  $Path"
@@ -176,9 +186,7 @@ function New-Junction ([string]$Link, [string]$Target)
     }
 
     # Idempotent: if the link already exists as a junction pointing at $Target, leave it.
-    # Without this, re-running a module backs the link up to a .bak.TIMESTAMP junction and
-    # recreates it on every run — churn that also pollutes ~/.claude/skills/ with stale
-    # backup junctions (which -CleanBackups can't prune, since it only scans files).
+    # Without this, re-running a module removes and recreates the link on every run.
     # Get-Item is deliberate: Test-Path follows links and misses dangling managed entries.
     $existing = Get-Item -LiteralPath $Link -Force -ErrorAction SilentlyContinue
     if ($existing)
@@ -1073,37 +1081,47 @@ function Install-Claude
     if (-not (Confirm-ClaudeCli)) { return }
     $claudeDir = Join-Path $env:USERPROFILE '.claude'
     # Symlink the tracked files into the repo so live == repo (no drift, no sync needed).
-    # settings.json and CLAUDE.md self-mutate (Claude writes settings; /memory appends), so the
-    # link lets those edits land straight in the repo. Needs Developer Mode (see New-FileSymlink).
-    New-FileSymlink -Link (Join-Path $claudeDir 'settings.json') -Target (Join-Path $Dotfiles 'claude\settings.json')
-    New-FileSymlink -Link (Join-Path $claudeDir 'CLAUDE.md') -Target (Join-Path $Dotfiles 'claude\CLAUDE.md')
-    # Shared coding conventions. CLAUDE.md imports this via `@../ai-agents/AGENTS.md` (resolves
-    # to ~/.claude/AGENTS.md). The codex module installs the same source to ~/.codex/AGENTS.md.
-    New-FileSymlink -Link (Join-Path $claudeDir 'AGENTS.md') -Target (Join-Path $Dotfiles 'ai-agents\AGENTS.md')
+    # Needs Developer Mode (see New-FileSymlink). This table is also the keep list for the
+    # cleanup after it, so a file removed from the repo loses its link on the next run.
+    $fileLinks = [ordered]@{
+        # settings.json and CLAUDE.md self-mutate (Claude writes settings; /memory appends), so
+        # the link lets those edits land straight in the repo.
+        'settings.json' = 'claude\settings.json'
+        'CLAUDE.md' = 'claude\CLAUDE.md'
+        # Shared coding conventions. CLAUDE.md imports this via `@../ai-agents/AGENTS.md` (resolves
+        # to ~/.claude/AGENTS.md). The codex module installs the same source to ~/.codex/AGENTS.md.
+        'AGENTS.md' = 'ai-agents\AGENTS.md'
+        'statusline-command.sh' = 'claude\statusline-command.sh'
+        # PreToolUse hook wired in settings.json; hard-blocks AI/Claude/Codex/Copilot/co-authored-by
+        # references from landing in a commit, PR, or Azure Boards item (issue #219).
+        'no-claude-session-trailer.sh' = 'claude\no-claude-session-trailer.sh'
+        # Shared wordlist the hook above reads as a sibling file at its own runtime path. Also
+        # projected to Codex (copied) and Pi (symlinked) — see those modules below.
+        'banned-ai-terms.txt' = 'ai-agents\_shared\banned-ai-terms.txt'
+        # pwsh-native hooks wired in settings.json: PreToolUse guardrails (destructive git, PowerShell
+        # mis-sent to the Bash tool, a git commit -F - here-string argument) and a PostToolUse
+        # PSScriptAnalyzer lint-on-edit pass.
+        'block-destructive-vcs.ps1' = 'claude\block-destructive-vcs.ps1'
+        'block-pwsh-in-bash.ps1' = 'claude\block-pwsh-in-bash.ps1'
+        'block-git-commit-heredoc.ps1' = 'claude\block-git-commit-heredoc.ps1'
+        'lint-powershell.ps1' = 'claude\lint-powershell.ps1'
+        # PreToolUse ask-to-confirm on edits to legacy/do-not-touch dotfiles; PostToolUse hardcoded-secret warn.
+        'warn-legacy-files.ps1' = 'claude\warn-legacy-files.ps1'
+        'warn-hardcoded-secrets.ps1' = 'claude\warn-hardcoded-secrets.ps1'
+        # UserPromptSubmit advisory + PreToolUse ask on reasoning-extraction phrasing (Fable fallback risk).
+        'warn-reasoning-extraction.ps1' = 'claude\warn-reasoning-extraction.ps1'
+        # PreToolUse(Agent) hook wired in the factory-orchestrator agent's frontmatter: one lens per subagent.
+        'block-bundled-lenses.ps1' = 'claude\block-bundled-lenses.ps1'
+    }
+    foreach ($name in $fileLinks.Keys)
+    {
+        New-FileSymlink -Link (Join-Path $claudeDir $name) -Target (Join-Path $Dotfiles $fileLinks[$name])
+    }
+    $managedFileRoots = @((Join-Path $Dotfiles 'claude'), (Join-Path $Dotfiles 'ai-agents'))
+    Remove-ObsoleteManagedFileLinks -Dir $claudeDir -DesiredNames @($fileLinks.Keys) -ManagedRoots $managedFileRoots -Runtime 'Claude'
     # Progressive-disclosure satellite files AGENTS.md links out to on demand (e.g. git worktrees,
     # project brain) — junctioned whole-dir like output-styles/agents so the links resolve live.
     New-Junction -Link (Join-Path $claudeDir 'AGENTS.d') -Target (Join-Path $Dotfiles 'ai-agents\AGENTS.d')
-    New-FileSymlink -Link (Join-Path $claudeDir 'statusline-command.sh') -Target (Join-Path $Dotfiles 'claude\statusline-command.sh')
-    # PreToolUse hook wired in settings.json; hard-blocks AI/Claude/Codex/Copilot/co-authored-by
-    # references from landing in a commit, PR, or Azure Boards item (issue #219).
-    New-FileSymlink -Link (Join-Path $claudeDir 'no-claude-session-trailer.sh') -Target (Join-Path $Dotfiles 'claude\no-claude-session-trailer.sh')
-    # Shared wordlist the hook above reads as a sibling file at its own runtime path. Also
-    # projected to Codex (copied) and Pi (symlinked) — see those modules below.
-    New-FileSymlink -Link (Join-Path $claudeDir 'banned-ai-terms.txt') -Target (Join-Path $Dotfiles 'ai-agents\_shared\banned-ai-terms.txt')
-    # pwsh-native hooks wired in settings.json: PreToolUse guardrails (destructive git, PowerShell
-    # mis-sent to the Bash tool, a git commit -F - here-string argument) and a PostToolUse
-    # PSScriptAnalyzer lint-on-edit pass.
-    New-FileSymlink -Link (Join-Path $claudeDir 'block-destructive-vcs.ps1') -Target (Join-Path $Dotfiles 'claude\block-destructive-vcs.ps1')
-    New-FileSymlink -Link (Join-Path $claudeDir 'block-pwsh-in-bash.ps1') -Target (Join-Path $Dotfiles 'claude\block-pwsh-in-bash.ps1')
-    New-FileSymlink -Link (Join-Path $claudeDir 'block-git-commit-heredoc.ps1') -Target (Join-Path $Dotfiles 'claude\block-git-commit-heredoc.ps1')
-    New-FileSymlink -Link (Join-Path $claudeDir 'lint-powershell.ps1') -Target (Join-Path $Dotfiles 'claude\lint-powershell.ps1')
-    # PreToolUse ask-to-confirm on edits to legacy/do-not-touch dotfiles; PostToolUse hardcoded-secret warn.
-    New-FileSymlink -Link (Join-Path $claudeDir 'warn-legacy-files.ps1') -Target (Join-Path $Dotfiles 'claude\warn-legacy-files.ps1')
-    New-FileSymlink -Link (Join-Path $claudeDir 'warn-hardcoded-secrets.ps1') -Target (Join-Path $Dotfiles 'claude\warn-hardcoded-secrets.ps1')
-    # UserPromptSubmit advisory + PreToolUse ask on reasoning-extraction phrasing (Fable fallback risk).
-    New-FileSymlink -Link (Join-Path $claudeDir 'warn-reasoning-extraction.ps1') -Target (Join-Path $Dotfiles 'claude\warn-reasoning-extraction.ps1')
-    # PreToolUse(Agent) hook wired in the factory-orchestrator agent's frontmatter: one lens per subagent.
-    New-FileSymlink -Link (Join-Path $claudeDir 'block-bundled-lenses.ps1') -Target (Join-Path $Dotfiles 'claude\block-bundled-lenses.ps1')
 
     # Skills — project portable and Claude-native resources into ~/.claude/skills/.
     # Native names win collisions so each destination receives exactly one link.
@@ -1394,6 +1412,33 @@ function Remove-ObsoleteManagedSkillLinks ([string]$SkillsDst, [string[]]$Desire
                 Remove-Item -LiteralPath $item.FullName -Force
                 Write-Warn "Removed obsolete $Runtime skill junction: $($item.FullName)"
             }
+        }
+    }
+}
+
+# Remove file links in $Dir whose resolved target is beneath a managed repository root but
+# whose name is not in $DesiredNames: the repo file was removed or renamed. Directory links,
+# links to elsewhere, and real files stay.
+function Remove-ObsoleteManagedFileLinks ([string]$Dir, [string[]]$DesiredNames, [string[]]$ManagedRoots, [string]$Runtime)
+{
+    if ($Backup -or -not (Test-Path $Dir -PathType Container)) { return }
+
+    foreach ($item in @(Get-ChildItem -LiteralPath $Dir -Force -File -ErrorAction SilentlyContinue))
+    {
+        if (-not ($item.Attributes -band [IO.FileAttributes]::ReparsePoint)) { continue }
+        if ($item.Name -in $DesiredNames) { continue }
+        $target = if ($item.LinkTarget) { $item.LinkTarget } else { @($item.Target)[0] }
+        if (-not $target) { continue }
+        $fullTarget = Resolve-LinkTargetPath -Link $item.FullName -Target $target
+        if (-not (Test-ManagedSkillLink -Link $item.FullName -FullTarget $fullTarget -ManagedRoots $ManagedRoots)) { continue }
+        if ($DryRun)
+        {
+            Write-Info "[DRY RUN] remove obsolete $Runtime file link: $($item.FullName)"
+        }
+        else
+        {
+            Remove-Item -LiteralPath $item.FullName -Force
+            Write-Warn "Removed obsolete $Runtime file link: $($item.FullName) -> $fullTarget"
         }
     }
 }
@@ -2321,8 +2366,7 @@ function Remove-OldBackups
 
     if ($KeepBackups -eq 0 -and $MaxBackupAgeDays -eq 0)
     {
-        Write-Warn '-KeepBackups 0 and -MaxBackupAgeDays 0 — nothing to prune.'
-        return
+        Write-Warn '-KeepBackups 0 and -MaxBackupAgeDays 0 keep every real backup. Only link backups are removed.'
     }
 
     $docs = [Environment]::GetFolderPath('MyDocuments')
@@ -2342,17 +2386,38 @@ function Remove-OldBackups
         (Join-Path $env:LOCALAPPDATA 'Packages\Microsoft.WindowsTerminal_8wekyb3d8bbwe\LocalState')
     ) | Where-Object { Test-Path $_ -PathType Container }
 
+    # Test LinkType, never the ReparsePoint attribute: OneDrive marks its synced files and
+    # folders as reparse points, and those hold real content. Directories count only as links.
+    $isLink = { $_.LinkType -in 'SymbolicLink', 'Junction' }
     $allBackups = @(foreach ($dir in $searchDirs)
         {
-            Get-ChildItem -Path $dir -File -ErrorAction SilentlyContinue |
-                Where-Object { $_.Name -match '\.bak\.(\d{8}_\d{6})$' }
+            Get-ChildItem -Path $dir -ErrorAction SilentlyContinue |
+                Where-Object { $_.Name -match '\.bak\.(\d{8}_\d{6})$' } |
+                Where-Object { -not $_.PSIsContainer -or (& $isLink) }
         })
 
     if ($allBackups.Count -eq 0) { Write-Info 'No backup files found.'; return }
 
-    $cutoff = if ($MaxBackupAgeDays -gt 0) { (Get-Date).AddDays(-$MaxBackupAgeDays) } else { $null }
     $removed = 0
-    $groups = $allBackups | Group-Object { $_.FullName -replace '\.bak\.\d{8}_\d{6}$', '' }
+    # A backup that is a symlink or junction holds no content of its own, so it is always removed.
+    $linkBackups = @($allBackups | Where-Object $isLink)
+    foreach ($link in $linkBackups)
+    {
+        if ($DryRun)
+        {
+            Write-Info "[DRY RUN] would remove (link): $($link.FullName)"
+        }
+        else
+        {
+            Remove-Link $link
+            Write-Ok "Removed (link): $($link.FullName)"
+        }
+        $removed++
+    }
+
+    $cutoff = if ($MaxBackupAgeDays -gt 0) { (Get-Date).AddDays(-$MaxBackupAgeDays) } else { $null }
+    $realBackups = @($allBackups | Where-Object { -not (& $isLink) })
+    $groups = $realBackups | Group-Object { $_.FullName -replace '\.bak\.\d{8}_\d{6}$', '' }
 
     foreach ($group in $groups)
     {

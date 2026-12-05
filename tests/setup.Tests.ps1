@@ -53,6 +53,140 @@ Describe 'setup.ps1 -CleanBackups' -Skip:(-not $IsWindows) {
             Remove-Item -Path $tmpHome -Recurse -Force -ErrorAction SilentlyContinue
         }
     }
+
+    It 'removes every backup that is a link and keeps the real ones' {
+        # A backup that is a symlink or junction holds no content of its own, so -KeepBackups
+        # does not protect it.
+        $tmpHome = Join-Path ([IO.Path]::GetTempPath()) ('setup-clean-link-backups-' + [guid]::NewGuid())
+        $claudeDir = Join-Path $tmpHome '.claude'
+        $repoFile = Join-Path $tmpHome 'repo-CLAUDE.md'
+        $repoDir = Join-Path $tmpHome 'repo-AGENTS.d'
+        New-Item -ItemType Directory -Path $claudeDir, $repoDir -Force | Out-Null
+        Set-Content -Path $repoFile -Value 'repo'
+        $realBackup = Join-Path $claudeDir 'CLAUDE.md.bak.20260101_120000'
+        $fileLinkBackup = Join-Path $claudeDir 'CLAUDE.md.bak.20260102_120000'
+        $dirLinkBackup = Join-Path $claudeDir 'AGENTS.d.bak.20260102_120000'
+        Set-Content -Path $realBackup -Value 'old content'
+        New-Item -ItemType SymbolicLink -Path $fileLinkBackup -Target $repoFile | Out-Null
+        New-Item -ItemType Junction -Path $dirLinkBackup -Target $repoDir | Out-Null
+        $saved = @{ USERPROFILE = $env:USERPROFILE; LOCALAPPDATA = $env:LOCALAPPDATA; XDG_CONFIG_HOME = $env:XDG_CONFIG_HOME }
+        try
+        {
+            $env:USERPROFILE = $tmpHome
+            $env:LOCALAPPDATA = $tmpHome
+            $env:XDG_CONFIG_HOME = $tmpHome
+            $output = & pwsh -NoProfile -File $script:SetupScript -CleanBackups -KeepBackups 2 -DryRun 2>&1 | Out-String
+            $LASTEXITCODE | Should -Be 0 -Because $output
+            $output | Should -Match "would remove \(link\): $([regex]::Escape($fileLinkBackup))"
+            $output | Should -Match "would remove \(link\): $([regex]::Escape($dirLinkBackup))"
+            $output | Should -Not -Match "would remove .*$([regex]::Escape($realBackup))"
+        }
+        finally
+        {
+            foreach ($name in $saved.Keys) { Set-Item -Path "Env:$name" -Value $saved[$name] }
+            Remove-Item -Path $tmpHome -Recurse -Force -ErrorAction SilentlyContinue
+        }
+    }
+
+    It 'removes link backups when -KeepBackups 0 and -MaxBackupAgeDays 0 turn off pruning' {
+        # Those two values keep every real backup. A link backup holds no content, so it still goes.
+        $tmpHome = Join-Path ([IO.Path]::GetTempPath()) ('setup-clean-links-no-prune-' + [guid]::NewGuid())
+        $claudeDir = Join-Path $tmpHome '.claude'
+        $repoDir = Join-Path $tmpHome 'repo-AGENTS.d'
+        New-Item -ItemType Directory -Path $claudeDir, $repoDir -Force | Out-Null
+        $realBackup = Join-Path $claudeDir 'CLAUDE.md.bak.20260101_120000'
+        $dirLinkBackup = Join-Path $claudeDir 'AGENTS.d.bak.20260102_120000'
+        Set-Content -Path $realBackup -Value 'old content'
+        New-Item -ItemType Junction -Path $dirLinkBackup -Target $repoDir | Out-Null
+        $saved = @{ USERPROFILE = $env:USERPROFILE; LOCALAPPDATA = $env:LOCALAPPDATA; XDG_CONFIG_HOME = $env:XDG_CONFIG_HOME }
+        try
+        {
+            $env:USERPROFILE = $tmpHome
+            $env:LOCALAPPDATA = $tmpHome
+            $env:XDG_CONFIG_HOME = $tmpHome
+            $output = & pwsh -NoProfile -File $script:SetupScript -CleanBackups -KeepBackups 0 -MaxBackupAgeDays 0 -DryRun 2>&1 | Out-String
+            $LASTEXITCODE | Should -Be 0 -Because $output
+            $output | Should -Match "would remove \(link\): $([regex]::Escape($dirLinkBackup))"
+            $output | Should -Not -Match "would remove .*$([regex]::Escape($realBackup))"
+        }
+        finally
+        {
+            foreach ($name in $saved.Keys) { Set-Item -Path "Env:$name" -Value $saved[$name] }
+            Remove-Item -Path $tmpHome -Recurse -Force -ErrorAction SilentlyContinue
+        }
+    }
+
+    It 'removes a read-only link backup and keeps its target' {
+        # OneDrive can set the ReadOnly flag on a junction, and Remove-Item -Force then fails
+        # with "Access denied". Get-ChildItem is mocked so the run cannot reach the real
+        # Documents folder, which GetFolderPath resolves without reading USERPROFILE.
+        . $script:SetupScript -Module bogus *>$null
+        $tmpHome = Join-Path ([IO.Path]::GetTempPath()) ('setup-clean-readonly-link-' + [guid]::NewGuid())
+        $claudeDir = Join-Path $tmpHome '.claude'
+        $targetDir = Join-Path $tmpHome 'repo-Profile'
+        $targetFile = Join-Path $targetDir 'Set-Prompt.ps1'
+        $linkBackup = Join-Path $claudeDir 'Profile.bak.20260101_120000'
+        New-Item -ItemType Directory -Path $claudeDir, $targetDir -Force | Out-Null
+        Set-Content -Path $targetFile -Value 'repo'
+        New-Item -ItemType Junction -Path $linkBackup -Target $targetDir | Out-Null
+        $link = Get-Item -LiteralPath $linkBackup -Force
+        $link.Attributes = $link.Attributes -bor [IO.FileAttributes]::ReadOnly
+        Mock Get-ChildItem { }
+        Mock Get-ChildItem { Get-Item -LiteralPath $linkBackup -Force } -ParameterFilter { $Path -eq $claudeDir }
+        $saved = @{ USERPROFILE = $env:USERPROFILE; LOCALAPPDATA = $env:LOCALAPPDATA; XDG_CONFIG_HOME = $env:XDG_CONFIG_HOME }
+        try
+        {
+            $env:USERPROFILE = $tmpHome
+            $env:LOCALAPPDATA = $tmpHome
+            $env:XDG_CONFIG_HOME = $tmpHome
+            Remove-OldBackups *>$null
+            Test-Path -LiteralPath $linkBackup | Should -BeFalse
+            Get-Content -LiteralPath $targetFile | Should -Be 'repo'
+        }
+        finally
+        {
+            foreach ($name in $saved.Keys) { Set-Item -Path "Env:$name" -Value $saved[$name] }
+            $leftover = Get-Item -LiteralPath $linkBackup -Force -ErrorAction SilentlyContinue
+            if ($leftover)
+            {
+                $leftover.Attributes = $leftover.Attributes -band -bnot [IO.FileAttributes]::ReadOnly
+                [IO.Directory]::Delete($linkBackup)
+            }
+            [IO.Directory]::Delete($tmpHome, $true)
+        }
+    }
+
+    It 'keeps a OneDrive backup that carries the reparse-point flag but is not a link' {
+        # OneDrive marks synced files and folders as reparse points (LinkType is empty). They
+        # hold real content. The test cannot create one, so it feeds Remove-OldBackups a fake.
+        . $script:SetupScript -Module bogus *>$null
+        $tmpHome = Join-Path ([IO.Path]::GetTempPath()) ('setup-clean-onedrive-' + [guid]::NewGuid())
+        New-Item -ItemType Directory -Path $tmpHome -Force | Out-Null
+        $placeholder = [pscustomobject]@{
+            Name = 'Profile.bak.20260101_120000'
+            FullName = Join-Path $tmpHome 'Profile.bak.20260101_120000'
+            PSIsContainer = $true
+            Attributes = [IO.FileAttributes]::Directory -bor [IO.FileAttributes]::ReparsePoint
+            LinkType = $null
+        }
+        Mock Get-ChildItem { $placeholder }
+        Mock Remove-Item { }
+        $saved = @{ USERPROFILE = $env:USERPROFILE; LOCALAPPDATA = $env:LOCALAPPDATA; XDG_CONFIG_HOME = $env:XDG_CONFIG_HOME }
+        try
+        {
+            $env:USERPROFILE = $tmpHome
+            $env:LOCALAPPDATA = $tmpHome
+            $env:XDG_CONFIG_HOME = $tmpHome
+            Remove-OldBackups *>$null
+            Should -Invoke Remove-Item -Times 0 -Exactly
+        }
+        finally
+        {
+            foreach ($name in $saved.Keys) { Set-Item -Path "Env:$name" -Value $saved[$name] }
+            # Remove-Item is mocked in this test.
+            [IO.Directory]::Delete($tmpHome, $true)
+        }
+    }
 }
 
 Describe 'setup.ps1 Claude bootstrap boundary' {
@@ -66,7 +200,7 @@ Describe 'setup.ps1 Claude bootstrap boundary' {
         $installEnd = $source.IndexOf('function Install-Pi', $installStart)
         $installBody = $source.Substring($installStart, $installEnd - $installStart)
         $installBody.IndexOf('if (-not (Confirm-ClaudeCli))') | Should -BeGreaterOrEqual 0
-        $installBody.IndexOf('if (-not (Confirm-ClaudeCli))') | Should -BeLessThan $installBody.IndexOf('New-FileSymlink -Link (Join-Path $claudeDir ''settings.json'')')
+        $installBody.IndexOf('if (-not (Confirm-ClaudeCli))') | Should -BeLessThan $installBody.IndexOf('$fileLinks = [ordered]@{')
     }
 
     It 'previews the native bootstrap without mutating Claude state in dry-run' {
@@ -1835,6 +1969,82 @@ Describe 'setup.ps1 claude module AGENTS.d' {
     }
 }
 
+Describe 'setup.ps1 claude module obsolete file links (issue #292)' {
+    # Symlink creation needs Developer Mode or elevation. Probe in the Describe body so the
+    # result exists when Pester evaluates each It's -Skip during discovery.
+    $script:CanCreateSymlink = $false
+    $probeDir = Join-Path ([IO.Path]::GetTempPath()) ('setup-symlink-probe-' + [guid]::NewGuid())
+    New-Item -ItemType Directory -Path $probeDir -Force | Out-Null
+    try
+    {
+        New-Item -ItemType SymbolicLink -Path (Join-Path $probeDir 'link') -Target $probeDir -ErrorAction Stop | Out-Null
+        $script:CanCreateSymlink = $true
+    }
+    catch
+    {
+        $script:CanCreateSymlink = $false
+    }
+    finally
+    {
+        Remove-Item -Path $probeDir -Recurse -Force -ErrorAction SilentlyContinue
+    }
+
+    BeforeAll {
+        $script:RepoRoot = Split-Path $script:SetupScript -Parent
+    }
+
+    BeforeEach {
+        $script:TmpHome = Join-Path ([IO.Path]::GetTempPath()) ('setup-claude-obsolete-links-' + [guid]::NewGuid())
+        $script:ClaudeDir = Join-Path $script:TmpHome '.claude'
+        $script:Foreign = Join-Path $script:TmpHome 'foreign-hook.ps1'
+        New-Item -ItemType Directory -Path $script:ClaudeDir -Force | Out-Null
+        Set-Content -Path $script:Foreign -Value 'foreign' -Encoding UTF8
+        # A hook the repo no longer has: the link dangles, as ~/.claude/inject-handoff.ps1 did.
+        $script:RetiredLink = Join-Path $script:ClaudeDir 'retired-hook.ps1'
+        $script:ForeignLink = Join-Path $script:ClaudeDir 'foreign-hook.ps1'
+        $script:DirLink = Join-Path $script:ClaudeDir 'retired-dir'
+        # Runs only for the Its below, which are skipped when symlinks cannot be created.
+        New-Item -ItemType SymbolicLink -Path $script:RetiredLink -Target (Join-Path $script:RepoRoot 'claude\retired-hook.ps1') | Out-Null
+        New-Item -ItemType SymbolicLink -Path $script:ForeignLink -Target $script:Foreign | Out-Null
+        # Directory links into the repo (AGENTS.d, agents, output-styles) have their own handling.
+        # A directory symlink, since junctions exist only on Windows.
+        New-Item -ItemType SymbolicLink -Path $script:DirLink -Target (Join-Path $script:RepoRoot 'ai-agents' 'AGENTS.d') | Out-Null
+    }
+    AfterEach {
+        Remove-Item -Path $script:TmpHome -Recurse -Force -ErrorAction SilentlyContinue
+    }
+
+    It 'reports the obsolete repo link under -DryRun and leaves the rest' -Skip:(-not ($IsWindows -and $script:CanCreateSymlink)) {
+        $origUP = $env:USERPROFILE
+        try
+        {
+            $env:USERPROFILE = $script:TmpHome
+            $output = & pwsh -NoProfile -File $script:SetupScript -Module claude -DryRun 2>&1 | Out-String
+            $LASTEXITCODE | Should -Be 0 -Because $output
+            $output | Should -Match '\[DRY RUN\] remove obsolete Claude file link: .*\.claude\\retired-hook\.ps1'
+            $output | Should -Not -Match 'obsolete Claude file link: .*foreign-hook\.ps1'
+            $output | Should -Not -Match 'obsolete Claude file link: .*retired-dir'
+            $output | Should -Not -Match 'obsolete Claude file link: .*settings\.json'
+            (Get-Item -LiteralPath $script:RetiredLink -Force) | Should -Not -BeNullOrEmpty
+        }
+        finally
+        {
+            $env:USERPROFILE = $origUP
+        }
+    }
+
+    It 'removes only the obsolete repo file link' -Skip:(-not $script:CanCreateSymlink) {
+        . $script:SetupScript -Module bogus *>$null
+        $managedRoots = @((Join-Path $script:RepoRoot 'claude'), (Join-Path $script:RepoRoot 'ai-agents'))
+
+        Remove-ObsoleteManagedFileLinks -Dir $script:ClaudeDir -DesiredNames @('settings.json') -ManagedRoots $managedRoots -Runtime 'Claude' *>$null
+
+        (Get-Item -LiteralPath $script:RetiredLink -Force -ErrorAction SilentlyContinue) | Should -BeNullOrEmpty
+        (Get-Item -LiteralPath $script:ForeignLink -Force) | Should -Not -BeNullOrEmpty
+        (Get-Item -LiteralPath $script:DirLink -Force) | Should -Not -BeNullOrEmpty
+    }
+}
+
 Describe 'setup.ps1 pi module AGENTS.d (issue #218)' {
     It 'junctions ai-agents/AGENTS.d into ~/.pi/agent/AGENTS.d' -Skip:(-not $IsWindows) {
         $tmpHome = Join-Path ([IO.Path]::GetTempPath()) ('setup-pi-agentsd-' + [guid]::NewGuid())
@@ -2341,6 +2551,23 @@ Describe 'New-FileSymlink failure recovery' {
         (Get-Content -LiteralPath $script:Link -Raw).Trim() | Should -Be 'ORIGINAL CONTENT'
         # No stray .bak file should be left behind once restored.
         @(Get-ChildItem -Path $script:Tmp -Filter '*.bak.*') | Should -BeNullOrEmpty
+    }
+
+    It 'removes an existing link instead of renaming it to a backup' -Skip:(-not $IsWindows) {
+        # A symlink or junction holds no content of its own, so a .bak copy of it backs nothing up.
+        $targetDir = Join-Path $script:Tmp 'repo-dir'
+        $targetFile = Join-Path $targetDir 'keep.txt'
+        $liveLink = Join-Path $script:Tmp 'live-dir'
+        New-Item -ItemType Directory -Path $targetDir | Out-Null
+        Set-Content -Path $targetFile -Value 'repo'
+        New-Item -ItemType Junction -Path $liveLink -Target $targetDir | Out-Null
+
+        $result = Backup-Existing $liveLink
+
+        $result | Should -BeNullOrEmpty
+        Get-Item -LiteralPath $liveLink -Force -ErrorAction SilentlyContinue | Should -BeNullOrEmpty
+        @(Get-ChildItem -Path $script:Tmp -Filter 'live-dir.bak.*' -Force) | Should -BeNullOrEmpty
+        Get-Content -LiteralPath $targetFile | Should -Be 'repo'
     }
 
     It 'backs up a pre-existing plain file before migrating it to a symlink' -Skip:(-not $script:CanCreateSymlink) {

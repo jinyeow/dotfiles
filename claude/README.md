@@ -66,7 +66,9 @@ Mode** (Settings → For developers) — junctions don't need it but can't link 
 the live files are links to the repo, edits flow both ways and there is **no drift**: Claude
 Code writing `settings.json`, or `/memory` appending to `CLAUDE.md`, updates the repo file
 directly. Just `git diff` / commit when you want to capture the changes. (This replaces the
-old copy-based install + planned live→repo sync.)
+old copy-based install + planned live→repo sync.) When a file leaves this list, the next
+`setup.ps1 -Module claude` run removes its link from `~/.claude`. It removes only file links
+that point into the repo's `claude/` or `ai-agents/` folders.
 
 ## Settings
 
