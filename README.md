@@ -155,7 +155,7 @@ The table is written by hand. `tests/agent-skills.Tests.ps1` fails when a skill 
 | `cross-examine` | local | Explain each piece of a diff to a junior and defend it to its reviewer before the PR |
 | `to-pullrequest` | local | Open a GitHub or Azure DevOps PR with a body run through `write` |
 | `wrapup` | local | Two-question self-review before clearing or ending a session |
-| `retro` | mattpocock/skills | Session retrospective aimed at the agent's environment, not the code |
+| `retro` | mattpocock/skills | The correction loop: repeated mistakes become checks at the highest layer |
 | `setup-matt-pocock-skills` | mattpocock/skills | Write `docs/agents/` (issue tracker, triage labels, domain docs) for the engineering skills |
 | `triage` | mattpocock/skills | State-machine triage of issues/PRs you didn't create |
 | `diagnosing-bugs` | mattpocock/skills | Diagnosis loop for hard bugs and regressions |

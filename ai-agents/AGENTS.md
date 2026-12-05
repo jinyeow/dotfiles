@@ -106,7 +106,7 @@ labelled `Nit:` and never blocks, and a problem the change only exposes becomes 
 Each rule names its enforcer at the highest layer that can hold it: the codebase, static
 analysis, verification, prose, then human review. A rule held only by prose is a candidate for a
 check. When the same mistake shows up twice, add a check at the highest layer that can catch it,
-show it failing on the real mistake, and delete the prose rule it replaces.
+show it failing on the real mistake, and delete the prose rule it replaces. `/retro` runs this loop.
 
 | Rule | Enforcer | Layer |
 | --- | --- | --- |

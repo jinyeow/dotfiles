@@ -78,7 +78,7 @@ upstream's `ask-matt`.
 - **`refine-until-ready`** — Review a change and fix what blocks it, in small in-scope fixes, until nothing blocking is left.
 - **`requirements-gathering`** — Interview the user relentlessly about a plan, decision, or idea until every decision is settled and, for work to build, the spec contract is complete.
 - **`research`** — Investigate a question against high-trust primary sources and capture the findings as a Markdown file in the repo.
-- **`retro`** — Conduct a retrospective on a coding session.
+- **`retro`** — The correction loop: turns repeated mistakes into checks at the highest layer, one class per change.
 - **`rfc`** — Draft and create an Azure DevOps "Request for Change RFC" work item in the configured work project.
 - **`router`** — Ask which skill or flow fits your situation, or route a review to the right reviewer.
 - **`setup-home-repo`** — Set up or adopt a Home Repo (`gateroom`) for a workspace on any machine, in four steps with an approval gate before any change.
