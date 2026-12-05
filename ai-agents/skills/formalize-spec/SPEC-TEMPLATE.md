@@ -42,7 +42,10 @@ Each command run on the default branch before the change, with its captured resu
 
 | ID | Scenario | Command or surface | Pass condition |
 |---|---|---|---|
-| AC1 | <what happens> | `<command>`, or the surface a person checks | <the observable result that passes> |
+| AC1 | Given <the starting state>, when <the trigger> | `<command>`, or the surface a person checks | <the observable result that passes> |
+
+The scenario reads Given and when: the starting state and the trigger. The pass condition is the
+then.
 
 ## Health floor
 

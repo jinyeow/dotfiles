@@ -4,7 +4,8 @@
 .DESCRIPTION
     Reads a spec in Markdown (a file, or an issue body saved to one) and checks the rules that
     critique-spec step 1 lists: every template section present and filled in, every acceptance
-    criterion with an ID, scenario, command or surface and pass condition, a baseline with
+    criterion with an ID, a scenario that reads 'Given <state>, when <trigger>', a command or
+    surface and a pass condition, a baseline with
     captured results, a door type with a reason and a sign-off on a one-way door, and a risk tier
     of T0, T1 or T2 with a reason.
 
@@ -222,6 +223,10 @@ if ($criteria)
             {
                 $failures.Add("Acceptance criteria: $label has no $($columns[$column]).")
             }
+        }
+        if (-not (Test-Blank $cells[1]) -and $cells[1] -notmatch '(?i)^\s*given\b.+\bwhen\b\s*\S')
+        {
+            $failures.Add("Acceptance criteria: $label has a scenario that does not read 'Given <state>, when <trigger>': '$($cells[1])'.")
         }
         $pass = $cells[3].Trim().TrimEnd('.').Trim()
         if (-not (Test-Blank $pass) -and $pass -match $vague)
