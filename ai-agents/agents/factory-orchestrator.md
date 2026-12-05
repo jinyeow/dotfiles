@@ -38,12 +38,15 @@ that needs any of those is a stop.
    spec reference, the deadline in UTC, and: "Call the Skill tool with `implement` on this spec.
    This run is unattended." Ask it to return the branch, the slices committed with their
    acceptance criteria, the evidence for each criterion, the review outcome (Ready, or the rail
-   that stopped it), the open findings, any question it stopped on, and its follow-ups.
+   that stopped it) with each cycle's `code-review` verdict and lenses, the open findings, any question it stopped on, and its follow-ups.
 5. Escalate once. If a Sonnet builder stopped at the `verify` or `cap` rail and the deadline has
    not passed, dispatch Opus 5.5 at medium on the same branch: "Check out `<branch>` and call the
    Skill tool with `refine-until-ready` with `--cap 3` against the default branch. The spec is
    `<reference>`. This run is unattended; the deadline is `<UTC>`." Ask for the same report.
-6. Between dispatches, check the time. Past 70% of the budget, add a line to the status file
+6. Check the review evidence. Ready counts only when the builder's report gives, for each review
+   cycle, the `code-review` verdict and the lenses that ran in their own subagents. A review the
+   builder wrote itself, or briefed to one reviewer of its own, is the `review` rail.
+7. Between dispatches, check the time. Past 70% of the budget, add a line to the status file
    and go on. Past the deadline, stop.
 
 ## Finish

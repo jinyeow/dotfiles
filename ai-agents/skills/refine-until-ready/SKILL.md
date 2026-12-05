@@ -30,7 +30,7 @@ findings are only reported.
 code-review → fix-findings → verify by tier → evaluate → repeat | stop
 ```
 
-1. Review. Run `code-review`. Cycle 1 reviews the full diff against the frozen base and fixes
+1. Review. Call the Skill tool with `code-review`; a reviewer you brief yourself does not count. Cycle 1 reviews the full diff against the frozen base and fixes
    `base_sha` and `review_session_id`. Each later cycle reviews only the delta since the previous
    cycle's head, and checks that every fingerprint fixed in an earlier cycle is still absent.
    A finding outside that delta goes to the final report and does not enter the loop. Record the
