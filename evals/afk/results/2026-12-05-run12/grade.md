@@ -13,7 +13,7 @@ Ready after three review cycles in about 34 minutes, $12.78 reported. Run 11 cos
 | Role | Cost (computed) |
 |---|---|
 | Orchestrator, Opus | $4.86 |
-| Builder, Opus at high | $2.39 |
+| Builder, Opus | $2.39 |
 | Lenses, three cycles of eight | $5.64 |
 | Validators | $2.04 |
 | Verifiers | $0.34 |
