@@ -35,7 +35,8 @@ For each slice of the change plan, in order:
 3. Before committing the slice, run its gate checks:
    - the commands of the acceptance criteria it carries meet their pass conditions;
    - the health floor commands show no new failure or warning against the spec's baseline;
-   - a tidy slice changes no behaviour, so the existing tests pass unchanged.
+   - a pin slice adds tests only, and they pass on the code as it is;
+   - a tidy slice changes no behaviour, so the existing tests, the pin slice's among them, pass unchanged.
 4. Commit the slice on its own, with a conventional commit message that names the slice and its acceptance criteria.
 
 If a slice cannot pass its gate checks without going beyond its scope, stop and report which check fails and why. Do not widen the slice.

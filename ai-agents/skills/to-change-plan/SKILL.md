@@ -28,6 +28,7 @@ Look for opportunities to prefactor the code to make the implementation easier. 
 <slice-rules>
 
 - A slice does one thing. A tidy slice changes structure only, a behaviour slice changes behaviour only, and a cleanup slice removes what the behaviour slices made dead. Tidy slices come first.
+- When a tidy slice restructures code that no test covers, a pin slice comes right before it: tests only, which pass on the code as it is and fix the behaviour the tidy must keep. The tidy slice is then proven by them.
 - A slice ships its own tests and the checks of the acceptance criteria it carries, by ID.
 - A slice leaves the build and the health floor green, so it can be reverted alone.
 - A slice is cut for review and rollback. How much fits in one context window plays no part: one builder runs the whole stack, and compaction handles its context.
@@ -44,7 +45,7 @@ Order the stack so each slice depends only on the slices before it.
 
 Present the stack as a numbered list. For each slice, show:
 
-- its kind (`tidy`, `behaviour` or `cleanup`) and a short title;
+- its kind (`pin`, `tidy`, `behaviour` or `cleanup`) and a short title;
 - the acceptance criteria it carries;
 - its expected size, and the reason when it is over the default.
 

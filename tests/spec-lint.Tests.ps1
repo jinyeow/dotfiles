@@ -282,6 +282,23 @@ Describe 'Test-SpecContract.ps1 change plan coverage' {
         (Invoke-Lint (Set-Section $script:ValidSpec 'Change plan' $plan) -RequireChangePlan).ExitCode | Should -Be 0
     }
 
+    It 'passes a pin slice followed by its tidy slice' {
+        $plan = "1. [pin] Pin the formatter's output`n2. [tidy] Extract the name formatter`n3. [behaviour] Trim the name (AC1, AC2)"
+        (Invoke-Lint (Set-Section $script:ValidSpec 'Change plan' $plan) -RequireChangePlan).ExitCode | Should -Be 0
+    }
+
+    It 'fails a pin slice followed by a behaviour slice' {
+        $plan = "1. [pin] Pin the formatter's output`n2. [behaviour] Trim the name (AC1, AC2)"
+        (Invoke-Lint (Set-Section $script:ValidSpec 'Change plan' $plan)).Output |
+            Should -Match 'pin slice 1 is not followed by the tidy slice it pins'
+    }
+
+    It 'fails a pin slice at the end of the plan' {
+        $plan = "1. [behaviour] Trim the name (AC1, AC2)`n2. [pin] Pin the formatter's output"
+        (Invoke-Lint (Set-Section $script:ValidSpec 'Change plan' $plan)).Output |
+            Should -Match 'pin slice 2 is not followed by the tidy slice it pins'
+    }
+
     It 'fails a criterion that no slice carries' {
         $result = Invoke-Lint (Set-Section $script:ValidSpec 'Change plan' '1. [behaviour] Trim the name (AC1)')
         $result.ExitCode | Should -Be 1

@@ -40,8 +40,9 @@ text at fault:
 - The door type is neither `one-way` nor `two-way`, or gives no reason.
 - A one-way door has no `Sign-off:` line naming who signed it off and the date.
 - The risk tier is not `T0`, `T1` or `T2`, or gives no reason.
-- A Change plan line is not a slice in the form `N. [kind] title (AC IDs)` with kind `tidy`,
-  `behaviour` or `cleanup`, or the slices are not numbered 1 to N in order.
+- A Change plan line is not a slice in the form `N. [kind] title (AC IDs)` with kind `pin`,
+  `tidy`, `behaviour` or `cleanup`, or the slices are not numbered 1 to N in order.
+- A pin slice is not followed by the tidy slice it pins.
 - A slice names an acceptance criterion ID the spec does not have.
 - An acceptance criterion is carried by no slice.
 
