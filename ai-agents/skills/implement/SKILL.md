@@ -8,6 +8,8 @@ You are the builder: the only agent that writes code for this work. One builder 
 
 The input is a spec with a change plan (from `/formalize-spec` and `/to-change-plan`), a ticket, or work the user describes. If the user passes a reference, fetch it from the issue tracker and state its title before starting. If the reference is ambiguous, ask. The issue tracker should have been provided to you. If not, tell the user to run `/setup-matt-pocock-skills`.
 
+In an unattended run, the orchestrator gives you a deadline. Never ask: where this skill says to ask, stop and report the question instead. At each slice and review round, check the time, and stop at the first boundary past the deadline with a report of where you are.
+
 ## 1. Branch off the default branch
 
 Before any other step, make sure the work will not land on the default branch:
@@ -38,6 +40,8 @@ For each slice of the change plan, in order:
 4. Commit the slice on its own, with a conventional commit message that names the slice and its acceptance criteria.
 
 If a slice cannot pass its gate checks without going beyond its scope, stop and report which check fails and why. Do not widen the slice.
+
+When you are stuck (the same check still fails after two attempts at different fixes, or a design choice comes up that the spec leaves open and that changes none of its objective, criteria or scope), dispatch a read-only advisor subagent on Fable 5.2 at medium. Give it the spec, the slice, the failing output and what you tried; it returns advice and edits nothing. Call the advisor at most twice per spec. If its advice does not unblock you, stop and report.
 
 After the last slice, run the full test suite once.
 
