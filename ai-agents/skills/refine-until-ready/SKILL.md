@@ -109,5 +109,5 @@ pre-existing and non-blocking findings, and what was not covered.
   in-flight worker batch, let the orchestrator write the store and commit any fix-unit already
   verified green, then stop before the next review, fix or commit step. The worktree and the
   store stay consistent.
-- The working store lives under the runtime's own config home (`~/.claude/`, `~/.codex/`, or
-  `~/.pi/`), outside the repo, and is never committed.
+- The working store is `findings-store/` in the runtime's own config home (`~/.claude/`,
+  `~/.codex/` or `~/.pi/`), outside the repo, and is never committed.

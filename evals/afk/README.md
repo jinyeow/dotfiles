@@ -57,9 +57,10 @@ unattended run on one eval issue completes, or stops cleanly at a rail with an a
 | 11 | Ready after three review cycles on issue #177 at T2, with the guard parity test in the base commit; AC1 to AC7 pass when checked afterwards, and the escaped carriage return is blocked (`results/2026-12-05-run11/grade.md`) | $9.92 | The builder wrote the escape right on its first slice to keep the parity cases green. The run cost more than run 10, mostly in a third review cycle. |
 | 12 | Ready after three review cycles on issue #177 at T2, as run 11 but with the orchestrator in `~/.claude/agents/` and its lens hook active; AC1 to AC7 pass when checked afterwards (`results/2026-12-05-run12/grade.md`) | $12.78 | The hook ran on all 37 Agent calls and denied none: every cycle ran its eight lenses as eight subagents. One subagent per lens cost about $3 more than run 11. |
 | 13 | Ready after three review cycles on issue #177 at T2, as run 12 but with the recheck rule; AC1 to AC7 pass when checked afterwards (`results/2026-12-05-run13/grade.md`) | $13.40 | Cycle 2 reran the five test fixes' checks; the orchestrator never updated the findings store after cycle 1, so `fix_test` stayed in its context. |
+| 14 | Ready after one review cycle on issue #177 at T2, as run 13 but with the store write step; AC1 to AC7 pass when checked afterwards (`results/2026-12-05-run14/grade.md`) | $6.51 | No finding was blocking, so the store write step never ran. |
 
 Runs 1 to 3 and 6 met the verify row's second branch, a clean stop with an accurate `STATUS.md`,
-and runs 4, 5, 7, 8, 9, 10, 11, 12 and 13 met the first, a completed run. In runs 4 to 7, whichever Sonnet session ran the review
+and runs 4, 5, 7, 8, 9, 10, 11, 12, 13 and 14 met the first, a completed run. In runs 4 to 7, whichever Sonnet session ran the review
 shortened `code-review` each time, in a different way; run 8's Opus orchestrator did not. Two settings decide whether a run can complete:
 - Shell access without prompts. In `dontAsk` mode Claude Code denies any Bash command whose
   expansions it cannot match to the allowlist, and builders write such commands all the time, so

@@ -112,9 +112,10 @@ fingerprint = hash(file + scope + issue_kind + subject)
 
 ## Store location + keying
 
-- Central dir under the runtime's own config home (`~/.claude/`, `~/.codex/`, or `~/.pi/`;
-  machine-local; persists across sessions). On Codex it is `~/.codex/findings-store/`, the
-  one folder in `~/.codex/` that `codex/config.toml` lets the sandbox write.
+- `findings-store/` in the runtime's own config home (`~/.claude/findings-store/`,
+  `~/.codex/findings-store/` or `~/.pi/findings-store/`; machine-local; persists across
+  sessions). On Codex it is the one folder in `~/.codex/` that `codex/config.toml` lets the
+  sandbox write.
 - One snapshot per review session, keyed by a stable
   `review_session_id = repo + base_sha + initial_head_sha + worktree-path`. The id is frozen at
   cycle 1 and does not change as the loop's commits advance HEAD. This lets later cycles dedup
