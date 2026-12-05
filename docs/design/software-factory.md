@@ -665,3 +665,7 @@ Done for Codex. Pi is deferred as low-priority future work.
 - Roles (decided 2026-12-05): Claude Code is the main harness and Codex is the second-opinion reviewer. While Claude is the main harness, Codex reviews and hands over findings and does not fix or commit. The Codex `fixer` role in `codex/config.toml` stays for running Codex as the main harness; its sandbox keeps `.git` read-only, so a Codex commit needs approval.
 - Found on the way: the shared conventions file pushed Codex's instructions over `project_doc_max_bytes`, which is now 65,536. `code-review`'s second-opinion question stops an unattended Codex run unless the brief answers it.
 - Pi: deferred as low-priority future work. A live run needs a provider sign-in in Pi.
+
+## Phase 9 status (2026-12-05)
+
+In progress. [`../agents/harness-assumptions.md`](../agents/harness-assumptions.md) lists each factory part with its assumption, its evidence from the eval runs and the condition for deleting it. The ablation it proposes tests the review parts with review-only runs on one seeded branch, because every recent full run ends Ready with every criterion passing. It waits on the owner's approval of its cost.
