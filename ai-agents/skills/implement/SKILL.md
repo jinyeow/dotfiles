@@ -41,10 +41,12 @@ If a slice cannot pass its gate checks without going beyond its scope, stop and 
 
 After the last slice, run the full test suite once.
 
-## 4. Review and fix
+## 4. Review, verify and fix
 
 Call the Skill tool with "refine-until-ready" with `--cap 3`, on the branch against the default branch. You are its fixer: review and verify findings come back to you, and you fix them in this session, as `fix-findings` "Who fixes" says. Leave non-blocking findings unfixed and pre-existing ones for follow-up issues, as the review rubric says. If a rail stops the loop, stop and report it.
 
+The spec's risk tier sets how deep the loop verifies, as `prove-it` "Depth by risk tier" says. At T0 there is no separate verifier, so record each acceptance criterion's command and its result from your slice gate checks: that is the evidence. At T1 and T2, the verifiers' rows are the evidence.
+
 ## 5. Report
 
-Report the branch, the slices committed with their acceptance criteria, the review outcome, and the follow-ups you noted. Do not close the spec or its tickets: they close when the change merges.
+Report the branch, the slices committed with their acceptance criteria, the evidence for each criterion, the review outcome, and the follow-ups you noted. At T2, say that a human must review the evidence before merge, and open any PR as a draft. Do not close the spec or its tickets: they close when the change merges.
