@@ -1,0 +1,6 @@
+cd78102 style(pi): drop review-cycle narration comments from git-guardrails
+e8ac76f style(pi): drop narration comments from git-guardrails and its test
+9e89f4b test(pi): cover empty and missing commands and quoted flags in git-guardrails
+627d4d9 fix(pi): deny when either quote scrub matches in git-guardrails
+aca6374 fix(pi): name the Pi package by its @earendil-works scope
+e62cf45 fix(pi): scrub quotes and use the Claude guard's deny rules in git-guardrails

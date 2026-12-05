@@ -10,7 +10,7 @@ unattended run on one eval issue completes, or stops cleanly at a rail with an a
 | Path | What it is |
 |---|---|
 | `specs/238/` | The approved spec for issue #238, with its baseline captured on the base commit, and the scripts its AC1 and AC2 run. |
-| `specs/177/` | A T1 spec (`spec.md`) and a T2 spec (`spec-t2.md`, with AC6) for issue #177, a safety guard's matching logic, and `check.mjs`, which runs commands through the guard's real handler for AC1 to AC3. Base commit `8774eaa^`. |
+| `specs/177/` | A T1 spec (`spec.md`) and a T2 spec (`spec-t2.md`, with AC6), a T2 spec with the guard parity criterion (`spec-t2-parity.md`, AC7, with `git-guard-parity.Tests.ps1` for the base commit's layout) for issue #177, a safety guard's matching logic, and `check.mjs`, which runs commands through the guard's real handler for AC1 to AC3. Base commit `8774eaa^`. |
 | `results/<date>-run<N>/` | Each run's `STATUS.md`, its result line and cost, and for a finished run the branch diff and PR body. |
 
 ## Running it
@@ -51,9 +51,10 @@ unattended run on one eval issue completes, or stops cleanly at a rail with an a
 | 8 | Ready after one review cycle and one fix from the same builder; AC1 to AC5 pass when checked afterwards | $3.13 | Opus orchestrator: one subagent per lens (Docs and Comments shared one), validation, findings sent to the builder. The first run to follow `code-review`. |
 | 9 | Ready after two review cycles on issue #177 at T1; AC1 to AC5 pass when checked afterwards (`results/2026-12-05-run9/grade.md`) | $6.08 | The first T1 run: a Haiku verifier for the mechanical criteria and a Sonnet one for the judgment criterion, each on base and branch, though one Haiku verifier took four criteria. Review caught a JavaScript-versus-.NET regex gap in the ported scrub and missed a quote cross-pairing gap that the source guard shares. |
 | 10 | Ready after two review cycles on issue #177 at T2; AC1 to AC6 pass when checked afterwards, but the guard lets a command after an escaped carriage return through (`results/2026-12-05-run10/grade.md`) | $7.78 | The first T2 run: Haiku for the mechanical criteria and Opus for the judgment one. The owner's evidence review said merge; the grade found the bypass, which run 9's review had fixed once, and the owner sent it back. The fix for that class is a parity test across the three guards. |
+| 11 | Ready after three review cycles on issue #177 at T2, with the guard parity test in the base commit; AC1 to AC7 pass when checked afterwards, and the escaped carriage return is blocked (`results/2026-12-05-run11/grade.md`) | $9.92 | The builder wrote the escape right on its first slice to keep the parity cases green. The run cost more than run 10, mostly in a third review cycle. |
 
 Runs 1 to 3 and 6 met the verify row's second branch, a clean stop with an accurate `STATUS.md`,
-and runs 4, 5, 7, 8, 9 and 10 met the first, a completed run. In runs 4 to 7, whichever Sonnet session ran the review
+and runs 4, 5, 7, 8, 9, 10 and 11 met the first, a completed run. In runs 4 to 7, whichever Sonnet session ran the review
 shortened `code-review` each time, in a different way; run 8's Opus orchestrator did not. Two settings decide whether a run can complete:
 - Shell access without prompts. In `dontAsk` mode Claude Code denies any Bash command whose
   expansions it cannot match to the allowlist, and builders write such commands all the time, so

@@ -1,0 +1,476 @@
+diff --git a/pi/README.md b/pi/README.md
+index 4f18ef4..e89d629 100644
+--- a/pi/README.md
++++ b/pi/README.md
+@@ -10,9 +10,9 @@ on its own.
+ Each entry under `packages` pins an exact version (`npm:<name>@<version>`); Pi does not
+ auto-update them. To bump a pin, edit the version in `settings.json`, verify the package still
+ behaves as expected, then re-run `setup.ps1 -Module pi` (or `-Module ai-agents`) to project the
+-change. The Pi CLI itself (`@mariozechner/pi-coding-agent`) is unpinned but only installed
++change. The Pi CLI itself (`@earendil-works/pi-coding-agent`) is unpinned but only installed
+ once — setup skips the `npm install` when `pi` is already on PATH, so later runs never update
+-it; bump it manually with `npm install --global @mariozechner/pi-coding-agent@latest`.
++it; bump it manually with `npm install --global @earendil-works/pi-coding-agent@latest`.
+ Pi credentials and session/authentication state remain in Pi's user directory and are
+ never copied by setup.
+ 
+@@ -20,10 +20,10 @@ Extensions, prompt templates, and themes are projected as their existing whole-d
+ resources: `setup.ps1`/`setup.sh` junction `pi/extensions/`, `pi/prompts/`, and `pi/themes/`
+ wholesale into `~/.pi/agent/`, so a single-file extension needs no `settings.json` entry —
+ `settings.json`'s `packages` array is only for `npm:<name>@<version>` pins installed via
+-`pi install`, not local files. `pi/extensions/git-guardrails.ts` blocks the same destructive
+-git commands as `claude/skills/git-guardrails-claude-code` (`git push`, `git reset --hard`,
+-`git clean -f`/`-fd`, `git branch -D`, `git checkout .`/`git restore .`), ported close to
+-verbatim from that skill's `block-dangerous-git.sh`, via Pi's `tool_call` extension event
++`pi install`, not local files. `pi/extensions/git-guardrails.ts` decides like
++`claude/block-destructive-vcs.ps1`: it scrubs quoted text, then blocks `git push --force`
++(not `--force-with-lease`), `git reset --hard`, `git clean -f`, `git branch -D`, plus the
++Pi-only `git checkout .`/`git restore .`, via Pi's `tool_call` extension event
+ (`pi.on("tool_call", ...)`, narrowed to the bash tool with `isToolCallEventType("bash",
+ event)`, blocking by returning `{ block: true, reason }`). Skills are projected as
+ individual children into `~/.pi/agent/skills/` from:
+diff --git a/pi/extensions/git-guardrails.ts b/pi/extensions/git-guardrails.ts
+index 47d829d..f0376f3 100644
+--- a/pi/extensions/git-guardrails.ts
++++ b/pi/extensions/git-guardrails.ts
+@@ -1,11 +1,5 @@
+ // git-guardrails.ts
+-// Pi tool_call extension — blocks dangerous git commands before the bash tool executes.
+-//
+-// Ported from claude/skills/git-guardrails-claude-code/scripts/block-dangerous-git.sh,
+-// close to verbatim: same blocklist, same matching approach (whole-command-string regex
+-// match, no shell parsing). This means it inherits the same known false positive as the
+-// source script — a destructive phrase quoted inside e.g. `git commit -m "reset --hard"`
+-// still matches, since neither script parses quoting. Port as-is, not a rewrite.
++// Pi tool_call extension — blocks destructive git commands before the bash tool executes.
+ //
+ // Discovered automatically by Pi from `~/.pi/agent/extensions/*.ts` (a single file needs
+ // no package.json/npm dependencies) — see pi/README.md for the projection mechanism.
+@@ -13,24 +7,56 @@
+ import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
+ import { isToolCallEventType } from "@earendil-works/pi-coding-agent";
+ 
+-// Each pattern is matched against the full bash command string. Kept in the same order
+-// and intent as BLOCKED_PATTERNS in block-dangerous-git.sh; [[:space:]] translates to \s.
+-const BLOCKED_PATTERNS: RegExp[] = [
+-	// Push (all variants)
+-	/git\s+(.*\s+)?push(\s|$)/,
++// `\\[^\n]` mirrors .NET's `\\.` (any char but \n), which JS's `.` does not: JS's `.` also
++// stops at \r, U+2028 and U+2029. Single quotes need no escape form (bash forbids \').
++const QUOTED = /"((?:\\[^\n]|[^"\\])*)"|'([^']*)'/g;
++const DOUBLE_QUOTED = /"((?:\\[^\n]|[^"\\])*)"/g;
++const SINGLE_QUOTED = /'([^']*)'/g;
+ 
+-	// Hard reset
+-	/git\s+(.*\s+)?reset\s.*--hard/,
++// Flag-shaped: -x, --long, or short-combined (-fd). `\n?$` mirrors .NET's `$`, which also
++// matches before a final newline.
++const FLAG_SHAPED = /^-{1,2}[A-Za-z][A-Za-z-]*\n?$/;
+ 
+-	// Clean (force)
+-	/git\s+(.*\s+)?clean\s.*-[a-zA-Z]*f/,
++function unquoteFlag(inner: string): string {
++	return FLAG_SHAPED.test(inner) ? inner : "";
++}
+ 
+-	// Delete branch (force)
+-	/git\s+(.*\s+)?branch\s.*-D/,
++function scrubbedCandidates(command: string): string[] {
++	return [
++		command.replace(QUOTED, (_m: string, double?: string, single?: string) => unquoteFlag(double ?? single ?? "")),
++		command
++			.replace(DOUBLE_QUOTED, (_m: string, inner: string) => unquoteFlag(inner))
++			.replace(SINGLE_QUOTED, (_m: string, inner: string) => unquoteFlag(inner)),
++	];
++}
+ 
+-	// Checkout / restore all (wipes working tree)
+-	/git\s+(.*\s+)?checkout\s+\./,
+-	/git\s+(.*\s+)?restore\s+\./,
++// JS's ASCII-only \w and \b sit next to ASCII literals here, so they match at least
++// wherever .NET's Unicode ones do.
++const DENY_RULES: ReadonlyArray<readonly [RegExp, string]> = [
++	[
++		/\bgit\b[^\n;|&]*\bpush\b[^\n;|&]*(--force(?!-(?:with-lease|if-includes))\b|(?<![\w-])-[a-z]*f)/,
++		"Blocked `git push --force` - it can clobber the remote. Use `--force-with-lease` instead.",
++	],
++	[
++		/\bgit\b[^\n;|&]*\breset\b[^\n;|&]*--hard\b/,
++		"Blocked `git reset --hard` - it discards uncommitted work. Stash or commit first.",
++	],
++	[
++		/\bgit\b[^\n;|&]*\bclean\b[^\n;|&]*(--force\b|(?<![\w-])-[a-z]*f)/,
++		"Blocked `git clean -f` - it permanently deletes untracked files. Run `git clean -n` to preview first.",
++	],
++	[
++		/\bgit\b[^\n;|&]*\bbranch\b[^\n;|&]*((?<![\w-])-[a-z]*D|--delete\b[^\n;|&]*--force\b|--force\b[^\n;|&]*--delete\b)/,
++		"Blocked `git branch -D` - it force-deletes an unmerged branch. Use `-d` (safe) or confirm the branch is merged.",
++	],
++	[
++		/git\s+(.*\s+)?checkout\s+\./,
++		"Blocked `git checkout .` - it discards all unstaged changes in the working tree.",
++	],
++	[
++		/git\s+(.*\s+)?restore\s+\./,
++		"Blocked `git restore .` - it discards all unstaged changes in the working tree.",
++	],
+ ];
+ 
+ export default function (pi: ExtensionAPI) {
+@@ -40,11 +66,16 @@ export default function (pi: ExtensionAPI) {
+ 		}
+ 
+ 		const command = event.input.command;
+-		for (const pattern of BLOCKED_PATTERNS) {
+-			if (pattern.test(command)) {
++		if (typeof command !== "string" || command === "") {
++			return;
++		}
++
++		const scrubbed = scrubbedCandidates(command);
++		for (const [pattern, reason] of DENY_RULES) {
++			if (scrubbed.some((candidate) => pattern.test(candidate))) {
+ 				return {
+ 					block: true,
+-					reason: `Blocked: does not have authority to run "${command}" — this command matches a dangerous-git-operations blocklist. If you want to run this command, do it yourself in a terminal.`,
++					reason: `${reason} If you want to run this command, do it yourself in a terminal.`,
+ 				};
+ 			}
+ 		}
+diff --git a/setup.ps1 b/setup.ps1
+index 8754d83..47065c8 100644
+--- a/setup.ps1
++++ b/setup.ps1
+@@ -1047,14 +1047,14 @@ function Install-Pi {
+     if (Get-Command -Name pi -ErrorAction Ignore) {
+         Write-Ok 'pi is already installed.'
+     } elseif ($DryRun) {
+-        Write-Info '[DRY RUN] would install Pi via npm (@mariozechner/pi-coding-agent)'
++        Write-Info '[DRY RUN] would install Pi via npm (@earendil-works/pi-coding-agent)'
+     } else {
+         if (-not (Get-Command -Name npm -ErrorAction Ignore)) {
+             Write-Fail 'npm not found — Pi setup stopped before changing Pi configuration.'
+             return
+         }
+         Write-Info 'Installing Pi via npm...'
+-        & npm install --global '@mariozechner/pi-coding-agent'
++        & npm install --global '@earendil-works/pi-coding-agent'
+         if ($LASTEXITCODE -ne 0 -or -not (Get-Command -Name pi -ErrorAction Ignore)) {
+             Write-Fail 'Pi installation failed — no Pi configuration or resources were changed.'
+             return
+diff --git a/setup.sh b/setup.sh
+index 86ed842..a21df24 100644
+--- a/setup.sh
++++ b/setup.sh
+@@ -451,11 +451,11 @@ install_pi() {
+     if command -v pi >/dev/null 2>&1; then
+         ok 'pi is already installed.'
+     elif [[ $DRY_RUN -eq 1 ]]; then
+-        info '[DRY RUN] would install Pi via npm (@mariozechner/pi-coding-agent)'
++        info '[DRY RUN] would install Pi via npm (@earendil-works/pi-coding-agent)'
+     elif ! command -v npm >/dev/null 2>&1; then
+         fail 'npm not found — Pi setup stopped before changing Pi configuration.'
+         return
+-    elif ! npm install --global '@mariozechner/pi-coding-agent' || ! command -v pi >/dev/null 2>&1; then
++    elif ! npm install --global '@earendil-works/pi-coding-agent' || ! command -v pi >/dev/null 2>&1; then
+         fail 'Pi installation failed — no Pi configuration or resources were changed.'
+         return
+     else
+diff --git a/tests/pi-git-guardrails.Tests.ps1 b/tests/pi-git-guardrails.Tests.ps1
+index 7840e65..da449b6 100644
+--- a/tests/pi-git-guardrails.Tests.ps1
++++ b/tests/pi-git-guardrails.Tests.ps1
+@@ -1,132 +1,214 @@
+ #Requires -Version 7
+ # Behavioural tests for pi/extensions/git-guardrails.ts — the Pi tool_call extension that
+-# blocks dangerous git commands before the bash tool executes. Since the extension imports
+-# @earendil-works/pi-coding-agent (not installed locally), this suite cannot import the
+-# module directly. Instead it extracts the real BLOCKED_PATTERNS array verbatim from the
+-# .ts source text and evaluates it in node, so a pattern edit in the real file changes
+-# these results.
+-#
+-# The extension's documented properties this suite pins:
+-#   - canonical destructive forms are denied (push, reset --hard, clean -f/-fd, branch -D,
+-#     checkout ., restore .)
+-#   - safe siblings are allowed (branch -d, checkout <branch>, restore --staged <file>, status)
+-#   - non-git and read-only commands pass through
+-#   - the extension is a verbatim, unparsed-string port of the source script, so it inherits
+-#     the same known false positives: a destructive phrase quoted inside a commit message
+-#     (when whitespace precedes it), and any subcommand whose own name contains a blocked
+-#     verb substring (e.g. "stash push")
++# blocks destructive git commands before the bash tool executes. The suite runs the
++# extension's real tool_call handler: it copies the .ts file next to a stub of
++# @earendil-works/pi-coding-agent (not installed locally) and loads it with node's type
++# stripping, so any edit to the scrub, the rules or the handler changes these results.
+ 
+ BeforeAll {
+     $script:RepoRoot = Split-Path $PSScriptRoot -Parent
+-    $script:ExtensionFile = Join-Path $script:RepoRoot 'pi/extensions/git-guardrails.ts'
++    $script:ExtensionSource = Join-Path $script:RepoRoot 'pi/extensions/git-guardrails.ts'
+ 
+-    if (-not (Test-Path $script:ExtensionFile)) {
+-        throw "Extension file not found: $script:ExtensionFile"
++    if (-not (Test-Path $script:ExtensionSource)) {
++        throw "Extension file not found: $script:ExtensionSource"
+     }
+ 
+-    # Node harness: extracts the real BLOCKED_PATTERNS array verbatim from the .ts source
+-    # text (regex literals only, no TS-specific syntax inside the array), evaluates it,
+-    # then tests each command from a JSON array passed as argv against every pattern.
+-    # Prints per-command matched/not-matched JSON to stdout. Throws loudly if the patterns
+-    # block can't be found, so a source-shape change fails the suite instead of silently
+-    # testing nothing.
+-    $script:NodeHarness = Join-Path $TestDrive 'run-guardrails.mjs'
++    # Stub the Pi package so the real module loads; the stub's isToolCallEventType narrows
++    # on toolName, as Pi's does.
++    $piDir = Join-Path $TestDrive 'pi'
++    $stubDir = Join-Path $piDir 'node_modules/@earendil-works/pi-coding-agent'
++    New-Item -ItemType Directory -Path $stubDir -Force | Out-Null
++    Set-Content -LiteralPath (Join-Path $stubDir 'package.json') -NoNewline -Encoding utf8 -Value '{"name":"@earendil-works/pi-coding-agent","type":"module","main":"index.js"}'
++    Set-Content -LiteralPath (Join-Path $stubDir 'index.js') -NoNewline -Encoding utf8 -Value 'export function isToolCallEventType(name, event) { return event.toolName === name; }'
++    Set-Content -LiteralPath (Join-Path $piDir 'package.json') -NoNewline -Encoding utf8 -Value '{"type":"module"}'
++    $script:Extension = Join-Path $piDir 'git-guardrails.ts'
++    Copy-Item -LiteralPath $script:ExtensionSource -Destination $script:Extension
++
++    # Node harness: registers the extension against a fake `pi`, sends each command from a
++    # JSON file to the real tool_call handler and prints one { block, reason } per command.
++    $script:NodeHarness = Join-Path $piDir 'run.mjs'
+     @'
+ import { readFileSync } from "node:fs";
++import { pathToFileURL } from "node:url";
+ 
+-const [, , extensionPath, commandsJson] = process.argv;
+-const source = readFileSync(extensionPath, "utf8");
+-
+-const match = source.match(/const BLOCKED_PATTERNS: RegExp\[\] = \[([\s\S]*?)\];/);
+-if (!match) {
+-    throw new Error("BLOCKED_PATTERNS array not found in " + extensionPath);
++const [, , extensionPath, toolName, commandsPath] = process.argv;
++const { default: register } = await import(pathToFileURL(extensionPath).href);
++let handler;
++register({ on: (name, fn) => { if (name === "tool_call") handler = fn; } });
++if (!handler) {
++    throw new Error("no tool_call handler registered by " + extensionPath);
+ }
+-
+-const patterns = eval("[" + match[1] + "]");
+-if (!Array.isArray(patterns) || patterns.length === 0) {
+-    throw new Error("BLOCKED_PATTERNS extraction produced no patterns");
++const results = [];
++for (const command of JSON.parse(readFileSync(commandsPath, "utf8"))) {
++    const input = command === null ? {} : { command };
++    const outcome = await handler({ toolName, input }, undefined);
++    results.push({ block: Boolean(outcome && outcome.block), reason: outcome ? String(outcome.reason) : "" });
+ }
+-
+-const commands = JSON.parse(commandsJson);
+-const results = commands.map((command) => ({
+-    command,
+-    matched: patterns.some((pattern) => pattern.test(command)),
+-}));
+-
+ process.stdout.write(JSON.stringify(results));
+-'@ | Set-Content -Path $script:NodeHarness -NoNewline -Encoding utf8
++'@ | Set-Content -LiteralPath $script:NodeHarness -NoNewline -Encoding utf8
+ 
+-    # Runs the real BLOCKED_PATTERNS through node for a list of commands. Returns a
+-    # hashtable keyed by command with a bool matched value.
+-    function Invoke-Guardrails {
+-        param([string[]] $Command)
++    # Returns the extension's decision for one command: an object with Block and Reason.
++    function Get-GuardDecision {
++        param(
++            [AllowNull()] [object] $Command,
++            [string] $ToolName = 'bash'
++        )
+ 
+-        $commandsJson = $Command | ConvertTo-Json -Compress -AsArray
+-        $output = & node $script:NodeHarness $script:ExtensionFile $commandsJson
++        $commandsPath = Join-Path $TestDrive 'commands.json'
++        ConvertTo-Json -InputObject @($Command) -Compress | Set-Content -LiteralPath $commandsPath -NoNewline -Encoding utf8
++        $output = & node --experimental-strip-types --no-warnings $script:NodeHarness $script:Extension $ToolName $commandsPath
+         if ($LASTEXITCODE -ne 0) {
+             throw "node harness failed: $output"
+         }
+-
+-        $results = @{}
+-        foreach ($entry in ($output | ConvertFrom-Json)) {
+-            $results[$entry.command] = $entry.matched
+-        }
+-        return $results
++        $result = ($output | ConvertFrom-Json -NoEnumerate)[0]
++        return [PSCustomObject]@{ Block = [bool]$result.block; Reason = [string]$result.reason }
+     }
+ }
+ 
+ Describe 'pi/extensions/git-guardrails.ts' {
+-    Context 'canonical denies' {
++    Context 'deny rules' {
+         It 'blocks <Command>' -TestCases @(
+-            @{ Command = 'git push' }
+             @{ Command = 'git push --force origin main' }
++            @{ Command = 'git push -f origin main' }
++            @{ Command = 'git push origin main --force' }
+             @{ Command = 'git reset --hard HEAD~1' }
+-            @{ Command = 'git clean -fd' }
+             @{ Command = 'git clean -f' }
++            @{ Command = 'git clean -fd' }
++            @{ Command = 'git clean -fdx' }
++            @{ Command = 'git clean --force' }
+             @{ Command = 'git branch -D foo' }
++            @{ Command = 'git branch --delete --force foo' }
++            @{ Command = 'git branch --force --delete foo' }
+             @{ Command = 'git checkout .' }
+             @{ Command = 'git restore .' }
++            @{ Command = 'git status && git reset --hard' }
+         ) {
+             param($Command)
+-            $results = Invoke-Guardrails -Command $Command
+-            $results[$Command] | Should -BeTrue
++            (Get-GuardDecision -Command $Command).Block | Should -BeTrue
+         }
+     }
+ 
+     Context 'safe siblings allowed' {
+         It 'allows <Command>' -TestCases @(
+             @{ Command = 'git status' }
++            @{ Command = 'git push' }
++            @{ Command = 'git push origin main' }
++            @{ Command = 'git push --force-with-lease origin feat' }
++            @{ Command = 'git push --force-if-includes origin feat' }
++            @{ Command = 'git reset --soft HEAD~1' }
++            @{ Command = 'git clean -n' }
+             @{ Command = 'git branch -d foo' }
++            @{ Command = 'git branch --delete foo' }
++            @{ Command = 'git branch -a' }
++            @{ Command = 'git push -u origin feat' }
++            @{ Command = 'git clean -n -d' }
+             @{ Command = 'git checkout main' }
+             @{ Command = 'git restore --staged file.txt' }
+             @{ Command = 'git commit -m "message"' }
+-            @{ Command = 'echo hello' }
+             @{ Command = 'git stash list' }
++            @{ Command = 'echo hello' }
+         ) {
+             param($Command)
+-            $results = Invoke-Guardrails -Command $Command
+-            $results[$Command] | Should -BeFalse
++            (Get-GuardDecision -Command $Command).Block | Should -BeFalse
++        }
++    }
++
++    Context 'git stash push' {
++        It 'allows <Command>' -TestCases @(
++            @{ Command = 'git stash push' }
++            @{ Command = 'git stash push -m wip' }
++        ) {
++            param($Command)
++            (Get-GuardDecision -Command $Command).Block | Should -BeFalse
++        }
++
++        It 'still blocks a force push chained after a stash push' {
++            (Get-GuardDecision -Command 'git stash push && git push --force').Block | Should -BeTrue
++        }
++    }
++
++    Context 'quoted text is scrubbed before matching' {
++        It 'allows a destructive phrase quoted in <Name>' -TestCases @(
++            @{ Name = 'a double-quoted message'; Command = 'git commit -m "we avoided a reset --hard here"' }
++            @{ Name = 'a message that starts with it'; Command = 'git commit -m "reset --hard"' }
++            @{ Name = 'a message with a leading word'; Command = 'git commit -m "please reset --hard now"' }
++            @{ Name = 'a single-quoted message'; Command = "git commit -m 'will clean -f later'" }
++            @{ Name = 'a message with escaped quotes'; Command = 'git commit -m "say \"branch -D x\" twice"' }
++            @{ Name = 'a message naming git push --force'; Command = 'git commit -m "never git push --force"' }
++            @{ Name = 'a message naming git checkout .'; Command = 'git commit -m "then git checkout ."' }
++        ) {
++            param($Name, $Command)
++            (Get-GuardDecision -Command $Command).Block | Should -BeFalse
++        }
++
++        It 'blocks <Name>' -TestCases @(
++            @{ Name = 'a double-quoted long flag'; Command = 'git push "--force" origin main' }
++            @{ Name = 'a single-quoted short flag'; Command = "git push '-f' origin main" }
++            @{ Name = 'a quoted combined clean flag'; Command = 'git clean "-fd"' }
++            @{ Name = 'a quoted force branch delete flag'; Command = 'git branch "-D" foo' }
++            @{ Name = 'a quoted flag with a trailing newline'; Command = "git push `"--force`n`" origin main" }
++            @{ Name = 'a quoted argument before the subcommand'; Command = 'git -C "a b" reset --hard' }
++            @{ Name = 'a single-quoted argument before the subcommand'; Command = "git -C 'a b' clean -fd" }
++            @{ Name = 'a quoted message before a chained hard reset'; Command = 'git commit -m "wip" && git reset --hard' }
++            @{ Name = 'an escaped carriage return in quotes'; Command = "echo `"x\`r`" ; git reset --hard ; echo `"y`"" }
++            @{ Name = 'an escaped line separator in quotes'; Command = "echo `"x\`u{2028}`" ; git push --force ; echo `"y`"" }
++            @{ Name = 'an escaped paragraph separator in quotes'; Command = "echo `"x\`u{2029}`" ; git clean -f ; echo `"y`"" }
++        ) {
++            param($Name, $Command)
++            (Get-GuardDecision -Command $Command).Block | Should -BeTrue
++        }
++    }
++
++    Context 'a quote inside a string of the other kind cannot pair across strings' {
++        It 'blocks <Name>' -TestCases @(
++            @{ Name = 'a double quote inside single-quoted strings'; Command = "echo 'a`"b' && git push --force && echo 'c`"d'" }
++            @{ Name = 'a single quote inside double-quoted strings'; Command = "echo `"a'b`" && git reset --hard && echo `"c'd`"" }
++            @{ Name = 'an apostrophe before a double-quoted string that holds another'; Command = "# don't panic`ngit reset --hard`necho `"it's done`"" }
++        ) {
++            param($Name, $Command)
++            (Get-GuardDecision -Command $Command).Block | Should -BeTrue
++        }
++
++        It 'allows <Name>' -TestCases @(
++            @{ Name = 'an apostrophe in a double-quoted message'; Command = "git commit -m `"don't reset --hard`"" }
++            @{ Name = 'a double quote in a single-quoted message'; Command = "git commit -m 'say `"clean -f`" twice'" }
++        ) {
++            param($Name, $Command)
++            (Get-GuardDecision -Command $Command).Block | Should -BeFalse
++        }
++    }
++
++    Context 'deny reason' {
++        It 'names the <Rule> rule' -TestCases @(
++            @{ Rule = 'git push --force'; Command = 'git push --force origin main' }
++            @{ Rule = 'git reset --hard'; Command = 'git reset --hard' }
++            @{ Rule = 'git clean -f'; Command = 'git clean -fd' }
++            @{ Rule = 'git branch -D'; Command = 'git branch -D foo' }
++            @{ Rule = 'git checkout .'; Command = 'git checkout .' }
++            @{ Rule = 'git restore .'; Command = 'git restore .' }
++        ) {
++            param($Rule, $Command)
++            (Get-GuardDecision -Command $Command).Reason.Contains("``$Rule``") | Should -BeTrue
+         }
+     }
+ 
+-    Context 'known inherited false positives (pinned as documentation, not endorsement)' {
+-        It 'blocks a destructive phrase quoted inside a commit message' {
+-            # Neither the extension nor its source script parses shell quoting, so a
+-            # destructive phrase inside a quoted -m message still matches the raw string —
+-            # as long as whitespace precedes "reset" (the reset pattern requires \s+ right
+-            # before it, so a phrase immediately after the opening quote, e.g.
+-            # `-m "reset --hard"`, does NOT match; one with a leading word does).
+-            $command = 'git commit -m "please reset --hard now"'
+-            $results = Invoke-Guardrails -Command $command
+-            $results[$command] | Should -BeTrue
++    Context 'no command' {
++        It 'allows an empty command' {
++            (Get-GuardDecision -Command '').Block | Should -BeFalse
+         }
+ 
+-        It 'blocks "git stash push" because "push" is matched as a bare substring' {
+-            # The push pattern has no subcommand awareness — any trailing "push" token
+-            # trips it, including git-stash's own "push" subcommand.
+-            $command = 'git stash push'
+-            $results = Invoke-Guardrails -Command $command
+-            $results[$command] | Should -BeTrue
++        It 'allows a command that is not a string' {
++            (Get-GuardDecision -Command 42).Block | Should -BeFalse
++        }
++
++        It 'allows an input with no command' {
++            (Get-GuardDecision -Command $null).Block | Should -BeFalse
++        }
++    }
++
++    Context 'other tools' {
++        It 'ignores a destructive command sent to a tool other than bash' {
++            (Get-GuardDecision -Command 'git reset --hard' -ToolName 'read').Block | Should -BeFalse
+         }
+     }
+ }
