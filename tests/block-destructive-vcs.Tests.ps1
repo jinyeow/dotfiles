@@ -142,6 +142,38 @@ Describe 'claude/block-destructive-vcs.ps1' {
         }
     }
 
+    Context 'shell syntax bypasses are closed' {
+        It 'denies <Command>' -TestCases @(
+            @{ Command = "# don't panic`ngit reset --hard HEAD~3`n# that's it" }
+            @{ Command = 'bash -c "git reset --hard"' }
+            @{ Command = 'eval "git branch -D old"' }
+            @{ Command = 'ssh host "git reset --hard"' }
+            @{ Command = 'echo "$(git clean -fdx)"' }
+            @{ Command = 'echo \" ; git reset --hard ; echo "x"' }
+            @{ Command = 'git reset --"hard"' }
+            @{ Command = 'git push --"force" origin main' }
+            @{ Command = 'git push -4f origin main' }
+            @{ Command = 'git push --mirror' }
+            @{ Command = 'git push 2>&1 --force origin main' }
+            @{ Command = "git reset \`n--hard" }
+            @{ Command = "echo `$'it\'s' && git reset --hard && echo 'ok'" }
+            @{ Command = "cd C:\repo\`ngit reset --hard" }
+        ) {
+            param($Command)
+            Invoke-HookCmd -Command $Command | Should -Match '"permissionDecision":"deny"'
+        }
+
+        It 'allows <Command>' -TestCases @(
+            @{ Command = "git commit -m `"`$(cat <<'EOF'`nfix: avoid git reset --hard`nEOF`n)`"" }
+            @{ Command = "bash -c `"git commit -m 'avoid reset --hard'`"" }
+            @{ Command = 'git push origin main 2>&1' }
+            @{ Command = 'git status # not git reset --hard' }
+        ) {
+            param($Command)
+            (Invoke-HookCmd -Command $Command).Trim() | Should -BeNullOrEmpty
+        }
+    }
+
     Context 'shared rules file' {
         BeforeAll {
             $script:SharedRules = Join-Path $script:RepoRoot 'ai-agents/_shared/destructive-git-rules.json'

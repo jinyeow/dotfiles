@@ -119,4 +119,48 @@ Describe 'git guard parity across Claude, Codex and Pi' {
         $decision.Codex | Should -Be $decision.Claude -Because "Codex and Claude must decide $Name alike"
         $decision.Pi | Should -Be $decision.Claude -Because "Pi and Claude must decide $Name alike"
     }
+
+    It 'decides <Name> as <Expected> in all three guards' -TestCases @(
+        @{ Name = 'apostrophes in comments around a command'; Expected = 'reset-hard'; Command = "# don't panic`ngit reset --hard HEAD~3`n# that's it" }
+        @{ Name = 'a command inside bash -c'; Expected = 'reset-hard'; Command = 'bash -c "git reset --hard"' }
+        @{ Name = 'a command inside sh -c'; Expected = 'clean-force'; Command = "sh -c 'git clean -fdx'" }
+        @{ Name = 'a command inside eval'; Expected = 'branch-force-delete'; Command = 'eval "git branch -D old"' }
+        @{ Name = 'a command sent over ssh'; Expected = 'reset-hard'; Command = 'ssh host "git reset --hard"' }
+        @{ Name = 'a command substitution inside quotes'; Expected = 'clean-force'; Command = 'echo "$(git clean -fdx)"' }
+        @{ Name = 'backticks inside quotes'; Expected = 'reset-hard'; Command = 'echo "`git reset --hard`"' }
+        @{ Name = 'an escaped quote outside a string'; Expected = 'reset-hard'; Command = 'echo \" ; git reset --hard ; echo "x"' }
+        @{ Name = 'quoted text glued to a flag'; Expected = 'reset-hard'; Command = 'git reset --"hard"' }
+        @{ Name = 'a quoted subcommand'; Expected = 'reset-hard'; Command = 'git "reset" --hard' }
+        @{ Name = 'a glued force flag on push'; Expected = 'push-force'; Command = 'git push --"force" origin main' }
+        @{ Name = 'a digit in a push short-flag cluster'; Expected = 'push-force'; Command = 'git push -4f origin main' }
+        @{ Name = 'a mirror push'; Expected = 'push-force'; Command = 'git push --mirror' }
+        @{ Name = 'a redirect before the force flag'; Expected = 'push-force'; Command = 'git push 2>&1 --force origin main' }
+        @{ Name = 'a line continuation before the flag'; Expected = 'reset-hard'; Command = "git reset \`n--hard" }
+        @{ Name = 'ANSI-C quoting before the command'; Expected = 'reset-hard'; Command = "echo `$'it\'s' && git reset --hard && echo 'ok'" }
+        @{ Name = 'a destructive phrase in a heredoc commit message'; Expected = 'allow'; Command = "git commit -m `"`$(cat <<'EOF'`nfix: avoid git reset --hard (and git push --force)`nEOF`n)`"" }
+        @{ Name = 'a heredoc fed to bash'; Expected = 'reset-hard'; Command = "bash <<'EOF'`ngit reset --hard`nEOF" }
+        @{ Name = 'eval of a heredoc substitution'; Expected = 'reset-hard'; Command = "eval `"`$(cat <<'EOF'`ngit reset --hard`nEOF`n)`"" }
+        @{ Name = 'a path ending in a backslash before a command'; Expected = 'reset-hard'; Command = "cd C:\repo\`ngit reset --hard" }
+        @{ Name = 'a substitution beside a destructive phrase in a message'; Expected = 'allow'; Command = 'git commit -m "$(date) avoid git reset --hard"' }
+        @{ Name = 'a quoted message inside bash -c'; Expected = 'allow'; Command = "bash -c `"git commit -m 'avoid reset --hard'`"" }
+        @{ Name = 'escaped backticks in a message'; Expected = 'allow'; Command = 'git commit -m "never run \`git reset --hard\` here"' }
+        @{ Name = 'a comment naming a destructive command'; Expected = 'allow'; Command = "git status # not git reset --hard" }
+        @{ Name = 'a safe command over ssh'; Expected = 'allow'; Command = 'ssh host "git status"' }
+        @{ Name = 'a stash push'; Expected = 'allow'; Command = 'git stash push -m wip' }
+        @{ Name = 'a quoted one-word message that says push'; Expected = 'allow'; Command = 'git commit -m "push"' }
+        @{ Name = 'a stash push with a message that says push'; Expected = 'allow'; Command = 'git stash push -m "push"' }
+        @{ Name = 'a bare message that says push'; Expected = 'allow'; Command = 'git commit -m push' }
+        @{ Name = 'a push after -C with a quoted path'; Expected = 'push'; Command = 'git -C "a b" push origin main' }
+        @{ Name = 'a push after --git-dir'; Expected = 'push'; Command = 'git --git-dir .git push' }
+        @{ Name = 'a push after -c and --no-pager'; Expected = 'push'; Command = 'git --no-pager -c x=y push' }
+        @{ Name = 'a push through git.exe'; Expected = 'push'; Command = 'git.exe push origin main' }
+        @{ Name = 'a lease push'; Expected = 'push'; Command = 'git push --force-with-lease origin main' }
+        @{ Name = 'a safe branch delete'; Expected = 'allow'; Command = 'git branch -d old' }
+    ) {
+        param($Name, $Expected, $Command)
+        $decision = Get-Decision -Command $Command
+        $decision.Claude | Should -Be $Expected -Because "Claude must decide $Name as $Expected"
+        $decision.Codex | Should -Be $Expected -Because "Codex must decide $Name as $Expected"
+        $decision.Pi | Should -Be $Expected -Because "Pi must decide $Name as $Expected"
+    }
 }

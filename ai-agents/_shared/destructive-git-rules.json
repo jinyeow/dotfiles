@@ -6,30 +6,38 @@
     "Every pattern must stay within the common subset of those three dialects: no named groups,",
     "no variable-length lookbehind, no inline flags. Patterns are matched case-sensitively",
     "(git branch -d is safe, -D is not) against the command after quote scrubbing.",
-    "Quote scrubbing: each double-quoted (escape-aware) or single-quoted span, matched in one",
-    "alternation, is deleted unless its content matches keepQuoted, in which case it is unquoted",
-    "in place. keepQuoted covers shapes the shell expands identically to the bare token (flags,",
-    "+refspecs, whole-tree pathspecs), so quoting them cannot bypass a rule.",
+    "Shell scrubbing, the same in each guard: backslash-newline becomes a space; then one",
+    "alternation reads, left to right, a quoted argument handed to `bash -c`, `sh -c`, `zsh -c`,",
+    "`eval` or `ssh <host>` (scrubbed again as a command on its own line), a `#` comment",
+    "(dropped), a backslash escape (the escaped character), a $'...', double-quoted",
+    "(escape-aware) or single-quoted span, and a redirect such as 2>&1 (its & dropped). A quoted",
+    "span is deleted unless its content matches keepQuoted, in which case it is unquoted in place.",
+    "keepQuoted matches a span with no blank (a flag, a subcommand, a +refspec, a pathspec, or",
+    "text glued to a word as in --\"hard\"), so quoting one word cannot bypass a rule. A deleted",
+    "double-quoted span leaves each $(...) or backtick substitution in it on its own line, except",
+    "a $(cat <<'EOF' ... EOF) message body.",
     "runtimes: which guards apply the rule. Claude allows ordinary pushes; Codex and Pi have no",
-    "authority to push at all. Rules are tried in order and the first match's reason is reported.",
+    "authority to push at all. The push rule matches push only as the subcommand, after git's own",
+    "options, so a message or a stash push that says push is allowed. Rules are tried in order",
+    "and the first match's reason is reported.",
     "[^\\n;|&]* keeps a match inside one shell segment, so a phrase in a later command can't chain.",
     "defaultBranchGuard: after the rules, a scrubbed command matching its pattern (a commit or push",
     "subcommand) is checked against the hook's working directory. Unless `git config --type=bool",
     "--get <optOut>` prints true there, a commit or push on the default branch (origin/HEAD) is",
     "asked about on Claude and blocked on Codex and Pi. No cwd, a detached HEAD or no origin/HEAD allows."
   ],
-  "keepQuoted": "^(?:-{1,2}[A-Za-z][A-Za-z-]*|\\+[^\\s+]\\S*|\\.{1,2}/?|:/)$",
+  "keepQuoted": "^[^ \\t\\n]*$",
   "rules": [
     {
       "id": "push-force",
       "runtimes": ["claude", "codex", "pi"],
-      "pattern": "\\bgit\\b[^\\n;|&]*\\bpush\\b[^\\n;|&]*(?:--force(?!-(?:with-lease|if-includes))\\b|(?<![\\w-])-[a-z]*f|(?<!\\S)\\+[^\\s+])",
-      "reason": "Blocked `git push --force` (or a `+<refspec>` force push) - it can clobber the remote. Use `--force-with-lease` instead."
+      "pattern": "\\bgit\\b[^\\n;|&]*\\bpush\\b[^\\n;|&]*(?:--force(?!-(?:with-lease|if-includes))\\b|--mirror\\b|(?<![\\w-])-[a-z0-9]*f|(?<!\\S)\\+[^\\s+])",
+      "reason": "Blocked `git push --force` (or a `+<refspec>` or `--mirror` force push) - it can clobber the remote. Use `--force-with-lease` instead."
     },
     {
       "id": "push",
       "runtimes": ["codex", "pi"],
-      "pattern": "\\bgit\\b(?:[^\\n;|&]*\\S)?(?<!\\bstash)\\s+push(?:\\s|$)",
+      "pattern": "\\bgit(?:\\.exe)?(?:\\s+(?:-[Cc]\\s+\\S+|--(?:git-dir|work-tree|namespace|super-prefix|config-env)\\s+\\S+|--?[A-Za-z][\\w-]*(?:=\\S+)?))*\\s+push(?=\\s|$)",
       "reason": "Blocked `git push` - this agent has no authority to push to a remote."
     },
     {

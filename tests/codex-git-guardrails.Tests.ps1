@@ -41,7 +41,7 @@ BeforeAll {
     }
 
     # Stub bin dir prepended to PATH so both python3 and python fail deterministically,
-    # forcing the hook into its grep/sed fallback tier regardless of the host's real Python.
+    # forcing the hook into its perl fallback tier regardless of the host's real Python.
     $script:NoPythonStubDir = Join-Path ([System.IO.Path]::GetTempPath()) "codex-git-guardrails-nopython-$PID"
     New-Item -ItemType Directory -Path $script:NoPythonStubDir -Force | Out-Null
     foreach ($stubName in @('python3', 'python'))
@@ -51,12 +51,21 @@ BeforeAll {
         & $script:Bash -c 'chmod +x "$1"' _ ($stubPath -replace '\\', '/')
     }
 
+    # A Windows path's drive-letter colon splits bash's PATH, so the stub dir would not shadow
+    # anything. Git Bash takes the POSIX form from cygpath.
+    function ConvertTo-BashPath
+    {
+        param([string] $Path)
+        if ($IsWindows) { (& $script:Bash -c 'cygpath -u "$1"' _ $Path).Trim() } else { $Path }
+    }
+    $script:NoPythonStubDirPosix = ConvertTo-BashPath $script:NoPythonStubDir
+
     function Invoke-GuardrailHookNoPython
     {
         param([string] $Command)
         $payload = @{ tool_input = @{ command = $Command } } | ConvertTo-Json -Compress
         $stderr = $null
-        $output = $payload | & $script:Bash -c "PATH='$($script:NoPythonStubDir)':`"`$PATH`" bash '$($script:HookScript)'" 2>&1
+        $output = $payload | & $script:Bash -c "PATH='$($script:NoPythonStubDirPosix)':`"`$PATH`" bash '$($script:HookScript)'" 2>&1
         return [PSCustomObject]@{
             ExitCode = $LASTEXITCODE
             Output = ($output -join "`n")
@@ -67,7 +76,7 @@ BeforeAll {
     {
         param([string] $Payload)
         $stderr = $null
-        $output = $Payload | & $script:Bash -c "PATH='$($script:NoPythonStubDir)':`"`$PATH`" bash '$($script:HookScript)'" 2>&1
+        $output = $Payload | & $script:Bash -c "PATH='$($script:NoPythonStubDirPosix)':`"`$PATH`" bash '$($script:HookScript)'" 2>&1
         return [PSCustomObject]@{
             ExitCode = $LASTEXITCODE
             Output = ($output -join "`n")
@@ -294,10 +303,42 @@ Describe 'codex/block-dangerous-git.sh' {
         }
     }
 
-    Context 'grep/sed fallback tier (python unavailable)' {
+    Context 'shell syntax bypasses are closed' {
+        It 'blocks <Command>' -TestCases @(
+            @{ Command = "# don't panic`ngit reset --hard HEAD~3`n# that's it" }
+            @{ Command = "sh -c 'git clean -fdx'" }
+            @{ Command = 'ssh host "git reset --hard"' }
+            @{ Command = 'echo "$(git clean -fdx)"' }
+            @{ Command = 'echo \" ; git reset --hard ; echo "x"' }
+            @{ Command = 'git "reset" --hard' }
+            @{ Command = "git reset \`n--hard" }
+            @{ Command = "echo `$'it\'s' && git reset --hard && echo 'ok'" }
+        ) {
+            param($Command)
+            $result = Invoke-GuardrailHook -Command $Command
+            $result.ExitCode | Should -Be 2
+            $result.Output | Should -Match 'Reason: Blocked `git (reset|clean)'
+        }
+
+        It 'allows <Command>' -TestCases @(
+            @{ Command = "git commit -m `"`$(cat <<'EOF'`nfix: avoid git reset --hard`nEOF`n)`"" }
+            @{ Command = 'git status # not git reset --hard' }
+        ) {
+            param($Command)
+            (Invoke-GuardrailHook -Command $Command).ExitCode | Should -Be 0
+        }
+    }
+
+    Context 'perl fallback tier (python unavailable)' {
         It 'blocks git push via the fallback extraction' {
             $result = Invoke-GuardrailHookNoPython -Command 'git push origin main'
             $result.ExitCode | Should -Be 2
+        }
+
+        It 'blocks a command with escaped quotes and non-ASCII text via the fallback extraction' {
+            $result = Invoke-GuardrailHookNoPython -Command "git commit -m `"caf`u{e9} `u{2713}`" && git reset --hard"
+            $result.ExitCode | Should -Be 2
+            $result.Output | Should -Match 'reset --hard'
         }
 
         It 'allows git status via the fallback extraction' {
@@ -308,6 +349,44 @@ Describe 'codex/block-dangerous-git.sh' {
         It 'allows a command-less payload via the fallback extraction' {
             $result = Invoke-GuardrailHookNoPythonRawPayload -Payload '{"tool_input":{}}'
             $result.ExitCode | Should -Be 0
+        }
+
+        It 'allows unparseable input via the fallback extraction' {
+            $result = Invoke-GuardrailHookNoPythonRawPayload -Payload '{"tool_input":{"command":"git push'
+            $result.ExitCode | Should -Be 0
+        }
+    }
+
+    Context 'no working payload parser' {
+        BeforeAll {
+            $script:NoParserStubDir = Join-Path ([System.IO.Path]::GetTempPath()) "codex-git-guardrails-noparser-$PID"
+            New-Item -ItemType Directory -Path $script:NoParserStubDir -Force | Out-Null
+            foreach ($stubName in @('python3', 'python', 'perl'))
+            {
+                $stubPath = Join-Path $script:NoParserStubDir $stubName
+                Set-Content -Path $stubPath -Value "#!/bin/bash`nexit 1`n" -NoNewline
+                & $script:Bash -c 'chmod +x "$1"' _ ($stubPath -replace '\\', '/')
+            }
+
+            function Invoke-GuardrailHookNoParser
+            {
+                param([string] $Command)
+                $payload = @{ tool_input = @{ command = $Command } } | ConvertTo-Json -Compress
+                $output = $payload | & $script:Bash -c "PATH='$(ConvertTo-BashPath $script:NoParserStubDir)':`"`$PATH`" bash '$($script:HookScript)'" 2>&1
+                return [PSCustomObject]@{ ExitCode = $LASTEXITCODE; Output = ($output -join "`n") }
+            }
+        }
+
+        AfterAll {
+            Remove-Item -LiteralPath $script:NoParserStubDir -Recurse -Force -ErrorAction Ignore
+        }
+
+        It 'fails closed for a payload that mentions git' {
+            (Invoke-GuardrailHookNoParser -Command 'git status').ExitCode | Should -Be 2
+        }
+
+        It 'allows a payload that does not mention git' {
+            (Invoke-GuardrailHookNoParser -Command 'ls -la').ExitCode | Should -Be 0
         }
     }
 }

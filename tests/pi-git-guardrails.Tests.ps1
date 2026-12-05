@@ -15,11 +15,11 @@
 #   - non-git and read-only commands pass through
 #   - quote-scrubbing (ported from claude/block-destructive-vcs.ps1, see #177) means a
 #     destructive phrase quoted inside a commit message no longer false-matches, and
-#     "git stash push" is excluded from the push pattern by name
+#     the push rule matches "push" only as git's subcommand, so "git stash push" is allowed
 #   - a real command sitting between two single-quoted strings that each contain a double
 #     quote is not scrubbed away (double/single-quote spans are matched in one alternation,
 #     not two sequential passes, so quote kinds can't pair across each other)
-#   - extra whitespace between "stash" and "push" doesn't defeat the stash-push exclusion
+#   - extra whitespace between "stash" and "push" still reads as a stash push
 #   - rules come from the shared rules file (runtime-scoped), and a missing or malformed
 #     rules file fails closed for git commands only
 
@@ -164,6 +164,34 @@ Describe 'pi/extensions/git-guardrails.ts' {
             # A quoted flag expands identically in the shell, so the deny must still fire.
             $results = Invoke-Guardrails -Command $Command
             $results[$Command] | Should -BeTrue
+        }
+    }
+
+    Context 'shell syntax bypasses are closed' {
+        It 'blocks <Command>' -TestCases @(
+            @{ Command = "# don't panic`ngit reset --hard HEAD~3`n# that's it" }
+            @{ Command = 'bash -c "git reset --hard"' }
+            @{ Command = "sh -c 'git clean -fdx'" }
+            @{ Command = 'eval "git branch -D old"' }
+            @{ Command = 'ssh host "git reset --hard"' }
+            @{ Command = 'echo "$(git clean -fdx)"' }
+            @{ Command = 'echo \" ; git reset --hard ; echo "x"' }
+            @{ Command = 'git "reset" --hard' }
+            @{ Command = "git reset \`n--hard" }
+            @{ Command = "echo `$'it\'s' && git reset --hard && echo 'ok'" }
+        ) {
+            param($Command)
+            $results = Invoke-Guardrails -Command $Command
+            $results[$Command] | Should -BeTrue
+        }
+
+        It 'allows <Command>' -TestCases @(
+            @{ Command = "git commit -m `"`$(cat <<'EOF'`nfix: avoid git reset --hard`nEOF`n)`"" }
+            @{ Command = 'git status # not git reset --hard' }
+        ) {
+            param($Command)
+            $results = Invoke-Guardrails -Command $Command
+            $results[$Command] | Should -BeFalse
         }
     }
 }
