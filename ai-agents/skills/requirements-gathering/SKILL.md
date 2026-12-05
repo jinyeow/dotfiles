@@ -39,7 +39,8 @@ When the interview is about work to build, the design tree includes the spec con
 - the door type and why, with the user's sign-off for a one-way door;
 - the risk tier and why;
 - the commands that make up the baseline and the health floor;
-- each acceptance criterion's scenario, command or surface, and pass condition.
+- each acceptance criterion's scenario (its starting state and trigger), command or surface, and
+  pass condition.
 
 When the interview settles one decision for another skill (a triage, a wayfinder ticket, an architecture candidate), it is done when the frontier is empty.
 

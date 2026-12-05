@@ -18,7 +18,7 @@ Check with the user that these seams match their expectations.
 
 3. Capture the baseline: run each command the acceptance criteria and the health floor use on the default branch, and record what it printed. A criterion whose command cannot run yet (it tests a feature that doesn't exist) records the failure it gives today.
 
-4. Write the spec in [SPEC-TEMPLATE.md](SPEC-TEMPLATE.md). Every acceptance criterion has an ID, a scenario, a command or surface, and a pass condition. A one-way door needs the user's sign-off: ask for it and record it before you publish. If the conversation left a section open (no measurable objective, a criterion nobody can check), say which and ask: the spec is not done without it.
+4. Write the spec in [SPEC-TEMPLATE.md](SPEC-TEMPLATE.md). Every acceptance criterion has an ID, a scenario in the form "Given <state>, when <trigger>", a command or surface, and a pass condition (the then). A one-way door needs the user's sign-off: ask for it and record it before you publish. If the conversation left a section open (no measurable objective, a criterion nobody can check), say which and ask: the spec is not done without it.
 
 5. Lint the spec: save it to a file in the OS temp directory and run `pwsh -NoProfile -File <this skill>/scripts/Test-SpecContract.ps1 -Path <file>`. Fix each rule it reports, or ask the user for a gap only they can close, and run it again until it prints `Lint: pass.`. The Change plan section stays empty for `/to-change-plan`. If the script cannot run (no PowerShell 7, or an execution policy blocks it), check the rules in [critique-spec step 1](../critique-spec/SKILL.md#1-lint-the-spec) yourself and say so; do not bypass the policy.
 
