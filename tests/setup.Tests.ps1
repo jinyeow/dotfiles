@@ -123,6 +123,27 @@ Describe 'setup.ps1 Codex bootstrap boundary' {
     }
 }
 
+Describe 'setup.ps1 Codex findings store' {
+    It 'previews creating the findings store that the Codex sandbox may write' -Skip:(-not $IsWindows) {
+        $tmpHome = Join-Path ([IO.Path]::GetTempPath()) ('setup-codex-store-' + [guid]::NewGuid())
+        New-Item -ItemType Directory -Path $tmpHome -Force | Out-Null
+        $origUP = $env:USERPROFILE
+        try
+        {
+            $env:USERPROFILE = $tmpHome
+            $output = & pwsh -NoProfile -File $script:SetupScript -Module codex -DryRun 2>&1 | Out-String
+            $LASTEXITCODE | Should -Be 0
+            $output | Should -Match '\[DRY RUN\] would create: .*\.codex[\\/]findings-store'
+            Test-Path (Join-Path $tmpHome '.codex') | Should -BeFalse
+        }
+        finally
+        {
+            $env:USERPROFILE = $origUP
+            Remove-Item -Path $tmpHome -Recurse -Force -ErrorAction SilentlyContinue
+        }
+    }
+}
+
 Describe 'setup.ps1 Codex MCP registration gating' {
     BeforeAll {
         $script:ShimDir = Join-Path ([IO.Path]::GetTempPath()) ('setup-codex-mcp-shim-' + [guid]::NewGuid())

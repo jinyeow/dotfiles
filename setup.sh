@@ -933,6 +933,12 @@ install_codex() {
     # 2. Global config: standalone posture (workspace-write + on-request). Copied (not
     #    symlinked) so the live copy can drift — same choice the claude module makes on Windows.
     copy_dotfile "$DOTFILES/codex/config.toml" "$HOME/.codex/config.toml"
+    # The findings store that config.toml's writable_roots names; the sandbox needs it to exist.
+    if [[ $DRY_RUN -eq 1 ]]; then
+        info "[DRY RUN] would create: $HOME/.codex/findings-store"
+    else
+        mkdir -p "$HOME/.codex/findings-store"
+    fi
 
     # 3. Shared conventions — same source the claude module installs to ~/.claude/AGENTS.md.
     copy_dotfile "$DOTFILES/ai-agents/AGENTS.md" "$HOME/.codex/AGENTS.md"

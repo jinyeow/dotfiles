@@ -1540,6 +1540,14 @@ Describe 'setup.sh Codex guardrail hooks (issue #240)' -Skip:$IsWindows {
         if ($script:CodexHome) { Remove-Item -Path $script:CodexHome -Recurse -Force -ErrorAction SilentlyContinue }
     }
 
+    It 'creates the findings store that the Codex config lets the sandbox write' {
+        $script:CodexHome = Join-Path ([IO.Path]::GetTempPath()) ('setup-sh-codex-hooks-' + [guid]::NewGuid())
+        $null = Invoke-CodexModule -TmpHome $script:CodexHome
+        Test-Path -LiteralPath (Join-Path $script:CodexHome '.codex/findings-store') -PathType Container | Should -BeTrue
+        Get-Content -LiteralPath (Join-Path $script:CodexHome '.codex/config.toml') -Raw |
+            Should -Match '(?m)^\[sandbox_workspace_write\]\r?\nwritable_roots = \["~/\.codex/findings-store"\]'
+    }
+
     It 'copies both guardrail scripts with their data files' {
         $script:CodexHome = Join-Path ([IO.Path]::GetTempPath()) ('setup-sh-codex-hooks-' + [guid]::NewGuid())
         $null = Invoke-CodexModule -TmpHome $script:CodexHome

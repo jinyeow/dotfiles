@@ -208,13 +208,17 @@ orchestration contracts, not installed custom agents: the host must use a Codex 
 whose native delegation can isolate at least two workers, or report
 `unsupported-capability`. Quick mode is the default; debate and external Codex are opt-in.
 On a Codex host, `--codex` is rejected unless a separately configured adapter supplies a
-genuinely independent provider/context. The findings-store write path on a Codex host is an
-open gap. The store lives under `~/.codex/`, outside the workspace root. On Windows,
-`codex exec -s workspace-write` stays read-only (upstream
-[openai/codex#34961](https://github.com/openai/codex/issues/34961)), so a live probe could
-not test whether the orchestrator can write the store. Until a probe passes on a host where
-`workspace-write` works, `code-review`, `refine-until-ready` and `fix-findings` are not proven
-end-to-end on Codex.
+genuinely independent provider/context. The findings store is `~/.codex/findings-store/`,
+outside the workspace root, which `workspace-write` keeps read-only. `config.toml` lists the
+store in `[sandbox_workspace_write] writable_roots`, and setup creates the folder, because the
+sandbox does not create a missing writable root. The store cannot move into the workspace:
+Codex keeps `.agents/`, `.codex/` and `.git/` there read-only. In the Linux sandbox of
+`codex-cli 0.174.0` (`codex sandbox -c sandbox_mode="workspace-write"` with this config), a
+write to the store succeeds, and writes to the rest of `~/.codex/` and to `.agents/` fail. On
+Windows, `codex exec -s workspace-write` stayed read-only (upstream
+[openai/codex#34961](https://github.com/openai/codex/issues/34961)), and this setup is not yet
+tested there. `code-review`, `refine-until-ready` and `fix-findings` are not yet proven
+end-to-end on Codex: that needs a live run with an OpenAI credential.
 
 **Confirmed minimum version and invocation syntax** (smoke-tested 2026-08-12, closing the
 open item previously here): `codex-cli 0.147.0` is confirmed working — `codex features

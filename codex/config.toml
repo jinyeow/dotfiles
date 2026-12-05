@@ -22,6 +22,12 @@ sandbox_mode = "workspace-write"
 # full conventions file is always read.
 project_doc_max_bytes = 32768
 
+# The review skills' findings store lives outside the workspace, which workspace-write keeps
+# read-only. Codex also keeps .agents/ in the workspace read-only, so the store cannot move there.
+# The sandbox does not create a missing writable root: setup creates the folder.
+[sandbox_workspace_write]
+writable_roots = ["~/.codex/findings-store"]
+
 # Enable Codex's hook system. Two independent consumers share it:
 # - herdr's agent-state integration reports session activity to a running herdr server.
 #   `setup.ps1 -Module herdr` runs `herdr integration install codex`, which writes the hook

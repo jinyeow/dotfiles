@@ -1501,6 +1501,20 @@ function Install-Codex
         Source = Join-Path $Dotfiles 'codex\config.toml'
     }
     Copy-Dotfile @params
+    # The findings store that config.toml's writable_roots names; the sandbox needs it to exist.
+    $findingsStore = Join-Path $codexDir 'findings-store'
+    if (-not (Test-Path $findingsStore) -and -not $Backup)
+    {
+        if ($DryRun)
+        {
+            Write-Info "[DRY RUN] would create: $findingsStore"
+        }
+        else
+        {
+            New-Item -ItemType Directory -Path $findingsStore -Force | Out-Null
+            Write-Info "Created:    $findingsStore"
+        }
+    }
 
     # 3. Shared conventions — same source the claude module installs to ~/.claude/AGENTS.md.
     $params = @{
