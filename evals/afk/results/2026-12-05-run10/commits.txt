@@ -1,0 +1,5 @@
+e12c03e style(pi): drop git guard comments that restate the code
+e9751be test(pi): cover the git guard's remaining rule branches
+64f19e1 fix(pi): deny when either the two-pass or one-pass quote scrub matches
+b563b25 fix(pi): name the Pi package by its current @earendil-works scope
+a6857fb feat(pi): give git guard the Claude guard's quote scrub and deny rules
