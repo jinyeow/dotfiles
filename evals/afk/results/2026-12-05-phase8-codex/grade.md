@@ -44,9 +44,10 @@ minutes. It fixed the three blocking findings in three commits, each with a test
 
 ## Notes
 
-- Codex's role is review only: it hands over findings and the Claude builder fixes them. That
-  matches its sandbox, where `.git` is read-only; listing it in `writable_roots` still fails with
-  "failed to write commit object".
+- While Claude Code is the main harness, Codex only reviews: it hands over findings and the
+  Claude builder fixes them. Its sandbox keeps `.git` read-only; listing it in `writable_roots`
+  still fails with "failed to write commit object". The Codex `fixer` role is for running Codex
+  as the main harness, where it asks before a commit.
 - `code-review` asks about a second opinion when it finds another model's reviewer; an unattended
   run needs the brief to answer it, as the Claude orchestrator's does.
 

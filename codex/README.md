@@ -218,9 +218,10 @@ write to the store succeeds, and writes to the rest of `~/.codex/` and to `.agen
 Windows, `codex exec -s workspace-write` stayed read-only (upstream
 [openai/codex#34961](https://github.com/openai/codex/issues/34961)), and this setup is not yet
 tested there. A live run on Linux (`evals/afk/results/2026-12-05-phase8-codex/`) showed
-`code-review` on Codex writing the store, and `fix-findings` in Claude fixing from it. Codex
-reviews and hands over findings; it does not fix or commit, and its sandbox keeps `.git`
-read-only.
+`code-review` on Codex writing the store, and `fix-findings` in Claude fixing from it. While
+Claude Code is the main harness, Codex only reviews and hands over findings. The `fixer` role
+below is for running Codex as the main harness. Its sandbox keeps `.git` read-only, so a Codex
+fix or commit needs approval.
 
 **Confirmed minimum version and invocation syntax** (smoke-tested 2026-08-12, closing the
 open item previously here): `codex-cli 0.147.0` is confirmed working — `codex features
