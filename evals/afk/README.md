@@ -47,10 +47,11 @@ unattended run on one eval issue completes, or stops cleanly at a rail with an a
 | 5 | Ready, with subagent depth 3; every AC passes when checked afterwards | $0.43 | The builder skipped `code-review` and briefed one reviewer of its own. The orchestrator now counts Ready only with each cycle's `code-review` verdict and lenses. |
 | 6 | Stopped cleanly at the `review` rail, both slices committed and pushed | $0.62 | The builder called `code-review` but bundled the lenses into two subagents and skipped validation; the orchestrator refused the Ready, as it should. |
 | 7 | Ready, with the orchestrator running the review loop; AC1 to AC5 pass when checked afterwards | $0.92 | Validation ran, but the Sonnet orchestrator bundled the six lenses into three subagents. |
+| 8 | Ready after one review cycle and one fix from the same builder; AC1 to AC5 pass when checked afterwards | $3.13 | Opus orchestrator: one subagent per lens (Docs and Comments shared one), validation, findings sent to the builder. The first run to follow `code-review`. |
 
 Runs 1 to 3 and 6 met the verify row's second branch, a clean stop with an accurate `STATUS.md`,
-and runs 4, 5 and 7 met the first, a completed run. In runs 4 to 7, whichever Sonnet session ran the review
-shortened `code-review` each time, in a different way. Two settings decide whether a run can complete:
+and runs 4, 5, 7 and 8 met the first, a completed run. In runs 4 to 7, whichever Sonnet session ran the review
+shortened `code-review` each time, in a different way; run 8's Opus orchestrator did not. Two settings decide whether a run can complete:
 - Shell access without prompts. In `dontAsk` mode Claude Code denies any Bash command whose
   expansions it cannot match to the allowlist, and builders write such commands all the time, so
   an allowlist cannot carry an unattended build. On Linux, macOS or WSL 2, use Claude Code's

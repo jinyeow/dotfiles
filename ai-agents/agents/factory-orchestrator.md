@@ -7,7 +7,7 @@ description: >-
   `CLAUDE_CODE_EFFORT_LEVEL=medium claude --agent factory-orchestrator -p "<spec>"`.
   It dispatches the builder and edits no code. NOT for attended work: there,
   the main session runs /implement itself.
-model: sonnet
+model: opus
 color: purple
 tools: Agent, SendMessage, Skill, Read, Glob, Grep, Bash, Write
 ---
