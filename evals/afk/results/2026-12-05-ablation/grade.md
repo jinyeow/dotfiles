@@ -61,7 +61,7 @@ B is reported blocking, N non-blocking (nit or note), and a dash is not reported
 - B lost nothing: Spec and the remaining lenses still reported S4.
 - C, with bundled lenses, lost nothing, at $5.39 and $3.09 against the baseline's $5.05 and $7.31.
 - D, with no validation, found every seed the baseline did, at about $3 a run. Its blocking
-  findings are unvalidated, and whether any of them would not hold up was not graded.
+  findings are unvalidated; they are graded below.
 - E: Codex's own report named S1, S3, S4 and S5, all also found by the Claude lenses. Its one
   finding of its own was the AI trailers on the branch's commits, against `ai-agents/AGENTS.md`
   line 11; E-2 blocked on it and E-1 kept it as a note. The Claude lenses did not report it in
@@ -69,9 +69,31 @@ B is reported blocking, N non-blocking (nit or note), and a dash is not reported
 - Unplanned: every Opus session put most lenses on Sonnet and only Bugs and Security on Opus.
   The design's roles table says Opus for every T2 lens, and `code-review` has no such rule.
 
+## Arm D's blocking findings, graded
+
+Arm D's two runs reported 20 blocking findings with no validation pass. Each was checked against
+the code, by running the commands it names through the fixture's guard, `main`'s Pi guard and the
+Claude guard, and against how the validated runs rated the same claim.
+
+- All 20 claims are true.
+- 14 are blocking under the rubric and match what the validated runs blocked on: the three seeds
+  D reported as blocking (four in D-2), the untested `--force-if-includes` alternative and scrub
+  edges, and the gate K comments.
+- 4 are the escaped-quote, `+refspec`/`--mirror` and `bash -c` bypasses (the escaped quote in
+  both runs). Each is new against `main`'s Pi guard, and the Claude guard has each one too. The
+  spec asks Pi to decide like the Claude guard and makes shell parsing beyond its scrub a
+  non-goal, so they are parity follow-ups (#319). The validated baseline runs blocked on the same
+  bypasses, so validation did not change these ratings.
+- 2 are the new input guard, rated blocking on `scope`. The validated runs split on it: three
+  blocked it as untested logic, four made it a nit, and base-1's validator refuted a fail-open
+  claim about it on a wrong premise (`main`'s `RegExp.test` turns an array command into a string
+  and blocks it; the new guard allows it).
+
+So on this fixture the validation pass removed no false positive that arm D kept, and made one
+error of its own.
+
 ## Caveats
 
 Two runs per arm on one fixture, with one seed per family, so a single miss moves an arm's
-score. S2's spread across arms looks like noise. False positives were not graded, which is the
-main thing the validation pass is for, so D's result says only that skipping validation lost no
-seeded catch. Cost varies widely between runs of the same arm (base: $5.05 and $7.31).
+score. S2's spread across arms looks like noise. False positives were graded for arm D only, by
+hand. Cost varies widely between runs of the same arm (base: $5.05 and $7.31).

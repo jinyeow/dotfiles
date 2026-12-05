@@ -22,7 +22,7 @@ was not kept.
 | Comments lens (gate K) | Builders write narrating comments | 9 fixed blocking findings (runs 10, 11), all comment edits | Part of the lens cost | A check enforces gate K, or two releases with no confirmed finding |
 | Scope lens | Builders widen scope | 1 fixed blocking finding (run 8). Phase 4: builder 7 out-of-scope lines against the pipeline's 379 | Part of the lens cost | Two releases with no confirmed blocking Scope finding |
 | Standards, Spec, Docs and Architecture lenses | Each covers what the others miss | No blocking finding raised by one of them alone in the stored runs. Spec shared one with Docs (run 12). Ablation B: without Standards, Docs and Architecture no seed was lost; Spec still reported the wrong doc path | About $0.24 each per cycle | A second fixture repeats ablation B's result, with a seed only Standards should catch |
-| Validation pass | Lens findings carry false positives and wrong ratings | Of 79 stored findings, 5 refuted and 19 partly confirmed. Stores keep validated findings only, so the raw refutation rate is unknown. Ablation D: without it no seed was lost, at about $3 a run against $5 to $7; false positives were not graded | $1.45 to $2.25 | A grade of ablation D's unvalidated blocking findings shows none that would not hold up |
+| Validation pass | Lens findings carry false positives and wrong ratings | Of 79 stored findings, 5 refuted and 19 partly confirmed. Stores keep validated findings only, so the raw refutation rate is unknown. Ablation D: without it no seed was lost, at about $3 a run against $5 to $7. All 20 of D's unvalidated blocking findings were true, and the validated runs blocked on the same ones or split on them | $1.45 to $2.25 | A second fixture with seeded false claims shows validation removes none of them |
 | Same builder fixes findings | A fresh fixer loses context and widens scope | Phase 4: 21 of 21 criteria and $21.98, against 20 of 21 and $36.22 for fresh fixers | Saves | A fresh fixer matches it on scope and cost |
 | Fix blocking findings only | Fixing every finding causes regressions | Phase 0b: fixing every finding caused two of three losses | Saves | A full-fix arm loses nothing on the Phase 0b issues |
 | Recheck only changed fixes | Rechecking everything costs much and still misses reverts | Run 12's third cycle missed a reverted fix. Run 13 reran 5 checks. The store write it needs has not run live (run 14 had no blocking finding) | Small | Not a candidate until it has run live once |
@@ -42,7 +42,8 @@ the scope edit. No arm lost a seed that the baseline found.
 
 - A Sonnet session cost least ($1.85 and $4.20) and was less strict: it rated the gate K comment
   a nit twice and once ran every seat on Sonnet. The Opus orchestrator stays.
-- Bundled lenses, fewer lenses and no validation each lost nothing on this fixture. With two runs
+- Bundled lenses, fewer lenses and no validation each lost nothing on this fixture. Graded by hand,
+  every blocking finding from the runs without validation was true. With two runs
   on one fixture, none of them is deleted yet; each row names the check that would settle it.
 - `code-review` runs most lenses on Sonnet at T2, where the roles table says Opus. Either the
   skill gains the tier rule or the table changes.
