@@ -51,6 +51,9 @@ INPUT=$(cat)
 # pipeline itself succeeding (not just presence) so a broken stub falls through to
 # the next tier instead of silently producing an empty COMMAND (which would make
 # every blocked pattern below fail to match, disabling the guardrail).
+# Windows Python writes a pipe in the ANSI code page, which cannot encode characters such as
+# U+2028; the print then fails and the naive tier below truncates the command. UTF-8 both ways.
+export PYTHONIOENCODING=utf-8
 PYTHON_EXTRACT="import sys,json; d=json.load(sys.stdin); print(d.get('tool_input',{}).get('command',''))"
 PYTHON_CWD="import sys,json; d=json.load(sys.stdin); print(d.get('cwd') or '')"
 CWD=""
