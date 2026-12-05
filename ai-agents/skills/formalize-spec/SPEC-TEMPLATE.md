@@ -61,6 +61,12 @@ or code, except a snippet from a prototype that states a decision more precisely
 ## Change plan
 
 An ordered stack of slices. A tidy slice changes structure only and comes first, after a pin
-slice of tests when the code it changes has none; a behaviour slice changes behaviour. Each slice names the acceptance criteria it carries. One slice is one
-line. `/to-change-plan` writes this section.
+slice of tests when the code it changes has none; a behaviour slice changes behaviour. Each slice names the acceptance criteria it carries, and an indented
+`Files:` line under it names the files or globs it may touch. `/to-change-plan` writes this
+section:
+
+1. [tidy] <title>
+   Files: `<path>`, `<glob>`
+2. [behaviour] <title> (AC1)
+   Files: `<path>`
 ```

@@ -37,7 +37,8 @@ For each slice of the change plan, in order:
    - the health floor commands show no new failure or warning against the spec's baseline;
    - a pin slice adds tests only, and they pass on the code as it is;
    - a tidy slice changes no behaviour, so the existing tests, the pin slice's among them, pass unchanged.
-4. Commit the slice on its own, with a conventional commit message that names the slice and its acceptance criteria.
+4. Check the slice's diff touches only the files its `Files:` line names. A change outside them is a plan change: stop and report it, or in an attended session ask whether to amend the plan.
+5. Commit the slice on its own, with a conventional commit message that names the slice and its acceptance criteria.
 
 If a slice cannot pass its gate checks without going beyond its scope, stop and report which check fails and why. Do not widen the slice.
 

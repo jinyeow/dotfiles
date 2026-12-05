@@ -43,6 +43,7 @@ text at fault:
 - A Change plan line is not a slice in the form `N. [kind] title (AC IDs)` with kind `pin`,
   `tidy`, `behaviour` or `cleanup`, or the slices are not numbered 1 to N in order.
 - A pin slice is not followed by the tidy slice it pins.
+- A slice has no indented `Files:` line naming the files or globs it may touch.
 - A slice names an acceptance criterion ID the spec does not have.
 - An acceptance criterion is carried by no slice.
 

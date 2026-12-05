@@ -47,7 +47,8 @@ Present the stack as a numbered list. For each slice, show:
 
 - its kind (`pin`, `tidy`, `behaviour` or `cleanup`) and a short title;
 - the acceptance criteria it carries;
-- its expected size, and the reason when it is over the default.
+- its expected size, and the reason when it is over the default;
+- the files or globs it may touch.
 
 Ask the user:
 
@@ -59,7 +60,9 @@ Iterate until the user approves the stack.
 
 ### 5. Record the plan
 
-**From a spec:** write the approved stack into the spec's `## Change plan` section, one slice per line in the form `N. [kind] title (AC IDs)`, replacing what was there. Update the spec of record in place: the issue body on a real tracker, or the spec file for local files. Do not open a ticket per slice: one builder runs the stack with `/implement`.
+**From a spec:** write the approved stack into the spec's `## Change plan` section, one slice per line in the form `N. [kind] title (AC IDs)`, each followed by an indented `Files:` line naming the files or globs it may touch, replacing what was there. Update the spec of record in place: the issue body on a real tracker, or the spec file for local files. Do not open a ticket per slice: one builder runs the stack with `/implement`.
+
+**After a spec change:** when `/formalize-spec` amends a spec that already has a change plan, run this skill again on that plan. Keep the slices already committed as they are, renumber nothing before them, and redraw the rest against the amended spec. Then run `/critique-spec` again, so its lint checks that the plan still carries every criterion.
 
 **With no spec** (a plan, a `techdebt` finding set, a conversation): publish one ticket per slice to the configured tracker, so `/implement` can pick each one up. Each ticket names the slices that **block** it: the ones before it in the stack that it truly depends on.
 

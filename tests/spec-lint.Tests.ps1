@@ -56,6 +56,7 @@ PSScriptAnalyzer reports nothing new; every Pester test passes.
 ## Change plan
 
 1. [behaviour] Trim the name in `Get-Greeting` (AC1, AC2)
+   Files: `src/Greeting.ps1`, `tests/greeting.Tests.ps1`
 '@
     # A Windows checkout gives this file CRLF line endings; Set-Section matches LF.
     $script:ValidSpec = $script:ValidSpec -replace "`r`n", "`n"
@@ -72,6 +73,17 @@ PSScriptAnalyzer reports nothing new; every Pester test passes.
         if ($RequireChangePlan) { $lintArgs += '-RequireChangePlan' }
         $output = & pwsh @lintArgs 2>&1
         [pscustomobject]@{ ExitCode = $LASTEXITCODE; Output = ($output -join "`n") }
+    }
+
+    function Add-SliceFiles
+    {
+        param([string] $Plan)
+        $lines = foreach ($line in $Plan -split "`n")
+        {
+            $line
+            if ($line -match '^\d+\.\s') { '   Files: `src/Greeting.ps1`' }
+        }
+        return $lines -join "`n"
     }
 
     function Set-Section
@@ -122,11 +134,11 @@ Describe 'Test-SpecContract.ps1' {
         }
 
         It 'allows an empty change plan by default' {
-            (Invoke-Lint (Set-Section $script:ValidSpec 'Change plan' '')).ExitCode | Should -Be 0
+            (Invoke-Lint (Set-Section $script:ValidSpec 'Change plan' (Add-SliceFiles ''))).ExitCode | Should -Be 0
         }
 
         It 'fails an empty change plan with -RequireChangePlan' {
-            $result = Invoke-Lint (Set-Section $script:ValidSpec 'Change plan' '') -RequireChangePlan
+            $result = Invoke-Lint (Set-Section $script:ValidSpec 'Change plan' (Add-SliceFiles '')) -RequireChangePlan
             $result.ExitCode | Should -Be 1
             $result.Output | Should -Match 'Change plan: the section is empty'
         }
@@ -279,61 +291,72 @@ Describe 'Test-SpecContract.ps1' {
 Describe 'Test-SpecContract.ps1 change plan coverage' {
     It 'passes a plan that carries every criterion' {
         $plan = "1. [tidy] Extract the name formatter ()`n2. [behaviour] Trim the name (AC1)`n3. [cleanup] Drop the old formatter (AC2)"
-        (Invoke-Lint (Set-Section $script:ValidSpec 'Change plan' $plan) -RequireChangePlan).ExitCode | Should -Be 0
+        (Invoke-Lint (Set-Section $script:ValidSpec 'Change plan' (Add-SliceFiles $plan)) -RequireChangePlan).ExitCode | Should -Be 0
     }
 
     It 'passes a pin slice followed by its tidy slice' {
         $plan = "1. [pin] Pin the formatter's output`n2. [tidy] Extract the name formatter`n3. [behaviour] Trim the name (AC1, AC2)"
-        (Invoke-Lint (Set-Section $script:ValidSpec 'Change plan' $plan) -RequireChangePlan).ExitCode | Should -Be 0
+        (Invoke-Lint (Set-Section $script:ValidSpec 'Change plan' (Add-SliceFiles $plan)) -RequireChangePlan).ExitCode | Should -Be 0
     }
 
     It 'fails a pin slice followed by a behaviour slice' {
         $plan = "1. [pin] Pin the formatter's output`n2. [behaviour] Trim the name (AC1, AC2)"
-        (Invoke-Lint (Set-Section $script:ValidSpec 'Change plan' $plan)).Output |
+        (Invoke-Lint (Set-Section $script:ValidSpec 'Change plan' (Add-SliceFiles $plan))).Output |
             Should -Match 'pin slice 1 is not followed by the tidy slice it pins'
     }
 
     It 'fails a pin slice at the end of the plan' {
         $plan = "1. [behaviour] Trim the name (AC1, AC2)`n2. [pin] Pin the formatter's output"
-        (Invoke-Lint (Set-Section $script:ValidSpec 'Change plan' $plan)).Output |
+        (Invoke-Lint (Set-Section $script:ValidSpec 'Change plan' (Add-SliceFiles $plan))).Output |
             Should -Match 'pin slice 2 is not followed by the tidy slice it pins'
     }
 
     It 'fails a criterion that no slice carries' {
-        $result = Invoke-Lint (Set-Section $script:ValidSpec 'Change plan' '1. [behaviour] Trim the name (AC1)')
+        $result = Invoke-Lint (Set-Section $script:ValidSpec 'Change plan' (Add-SliceFiles '1. [behaviour] Trim the name (AC1)'))
         $result.ExitCode | Should -Be 1
         $result.Output | Should -Match 'Change plan: AC2 is carried by no slice'
     }
 
     It 'fails a slice that names a criterion the spec does not have' {
         $plan = "1. [behaviour] Trim the name (AC1, AC2, AC9)"
-        (Invoke-Lint (Set-Section $script:ValidSpec 'Change plan' $plan)).Output |
+        (Invoke-Lint (Set-Section $script:ValidSpec 'Change plan' (Add-SliceFiles $plan))).Output |
             Should -Match 'slice 1 names AC9, which is not an acceptance criterion'
     }
 
     It 'fails slices that are out of order' {
         $plan = "1. [tidy] Extract the name formatter`n3. [behaviour] Trim the name (AC1, AC2)"
-        (Invoke-Lint (Set-Section $script:ValidSpec 'Change plan' $plan)).Output |
+        (Invoke-Lint (Set-Section $script:ValidSpec 'Change plan' (Add-SliceFiles $plan))).Output |
             Should -Match 'slice 3 is out of order; slice 2 comes next'
     }
 
     It 'fails a slice with an unknown kind' {
-        (Invoke-Lint (Set-Section $script:ValidSpec 'Change plan' '1. [feature] Trim the name (AC1, AC2)')).Output |
+        (Invoke-Lint (Set-Section $script:ValidSpec 'Change plan' (Add-SliceFiles '1. [feature] Trim the name (AC1, AC2)'))).Output |
             Should -Match "slice 1 has kind 'feature'"
     }
 
     It 'fails a numbered line with no kind' {
-        (Invoke-Lint (Set-Section $script:ValidSpec 'Change plan' '1. Trim the name (AC1, AC2)')).Output |
+        (Invoke-Lint (Set-Section $script:ValidSpec 'Change plan' (Add-SliceFiles '1. Trim the name (AC1, AC2)'))).Output |
             Should -Match "'1. Trim the name \(AC1, AC2\)' is not a slice"
     }
 
     It 'fails a plan with no slices under -RequireChangePlan' {
-        (Invoke-Lint (Set-Section $script:ValidSpec 'Change plan' 'To be written.') -RequireChangePlan).Output |
+        (Invoke-Lint (Set-Section $script:ValidSpec 'Change plan' (Add-SliceFiles 'To be written.')) -RequireChangePlan).Output |
             Should -Match 'Change plan: lists no slice'
     }
 
+    It 'fails a slice with no Files line' {
+        (Invoke-Lint (Set-Section $script:ValidSpec 'Change plan' '1. [behaviour] Trim the name (AC1, AC2)')).Output |
+            Should -Match "slice 1 has no indented 'Files:' line"
+    }
+
+    It 'fails a slice whose Files line is empty' {
+        $plan = "1. [behaviour] Trim the name (AC1, AC2)`n   Files:"
+        (Invoke-Lint (Set-Section $script:ValidSpec 'Change plan' $plan)).Output |
+            Should -Match "slice 1 has no indented 'Files:' line"
+    }
+
     It 'skips coverage while the plan is empty' {
-        (Invoke-Lint (Set-Section $script:ValidSpec 'Change plan' '')).ExitCode | Should -Be 0
+        (Invoke-Lint (Set-Section $script:ValidSpec 'Change plan' (Add-SliceFiles ''))).ExitCode | Should -Be 0
     }
 }
 

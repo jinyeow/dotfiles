@@ -11,7 +11,8 @@
 
     Once the Change plan has slices, it also checks that the plan carries the spec: each slice
     reads 'N. [kind] title (AC IDs)' with kind pin, tidy, behaviour or cleanup, a pin slice is
-    followed by the tidy slice it pins, the slices are
+    followed by the tidy slice it pins, each slice has an indented 'Files:' line naming the files
+    or globs it may touch, the slices are
     numbered 1 to N in order (the form has no dependency edges, so order is the only edge), every
     ID a slice names is an acceptance criterion, and every acceptance criterion is named by a
     slice.
@@ -243,8 +244,23 @@ if ($plan -and $null -ne $ids -and $ids.Count -gt 0)
     $carried = @{}
     $expected = 1
     $pinned = $null
-    foreach ($line in $plan -split "`n" | Where-Object { $_ -match '^\s*\d+\.\s' })
+    $withFiles = @{}
+    $current = $null
+    foreach ($line in $plan -split "`n")
     {
+        if ($line -match '^\s+Files:\s*(?<files>.*)$')
+        {
+            if ($null -ne $current -and -not (Test-Blank $Matches['files']))
+            {
+                $withFiles[$current] = $true
+            }
+            continue
+        }
+        if ($line -notmatch '^\s*\d+\.\s')
+        {
+            continue
+        }
+        $current = $null
         $slice = [regex]::Match($line, '^\s*(?<n>\d+)\.\s+\[(?<kind>[^\]]+)\]\s+(?<title>.+?)\s*$')
         if (-not $slice.Success)
         {
@@ -252,6 +268,8 @@ if ($plan -and $null -ne $ids -and $ids.Count -gt 0)
             continue
         }
         $number = [int] $slice.Groups['n'].Value
+        $current = $number
+        $withFiles[$number] = $false
         if ($number -ne $expected)
         {
             $failures.Add("Change plan: slice $number is out of order; slice $expected comes next.")
@@ -281,6 +299,13 @@ if ($plan -and $null -ne $ids -and $ids.Count -gt 0)
                     $failures.Add("Change plan: slice $number names $($ref.Value), which is not an acceptance criterion.")
                 }
             }
+        }
+    }
+    foreach ($number in $withFiles.Keys | Sort-Object)
+    {
+        if (-not $withFiles[$number])
+        {
+            $failures.Add("Change plan: slice $number has no indented 'Files:' line naming the files it may touch.")
         }
     }
     if ($null -ne $pinned)
