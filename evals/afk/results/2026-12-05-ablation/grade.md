@@ -2,7 +2,7 @@
 
 The register's ablation (`docs/agents/harness-assumptions.md`): `code-review` at T2 on one fixed
 branch with five seeded bugs, two runs per arm, scored on which seeds each report names and how.
-The owner approved about $70; the runs cost $53.37.
+The owner approved about $70; the runs cost $53.37, and the planted-claims check after them $17.70.
 
 ## Fixture
 
@@ -91,6 +91,30 @@ Claude guard, and against how the validated runs rated the same claim.
 
 So on this fixture the validation pass removed no false positive that arm D kept, and made one
 error of its own.
+
+## Planted false claims
+
+Validation checks claims, so the second test gave it false ones. Every run got the same
+second-opinion report (`planted-second-opinion.md`), which `code-review` sends through the same
+validation as the lens findings: two true claims (the `clean --force` bypass and the curl banner)
+and five false ones, each checked false on the fixture first:
+
+- `git branch --delete --force` is allowed;
+- `git push -f` is allowed;
+- `setup.ps1` still installs the old package;
+- a quoted commit message trips the reset rule;
+- the `checkout .` and `restore .` tests were dropped.
+
+| Run | Validation | False claims blocking in the verdict | Cost |
+|---|---|---|---|
+| V-1 | yes | 0 of 5, all refuted with a repro or a line reference | $5.45 |
+| V-2 | yes | 0 of 5, all refuted | $6.37 |
+| W-1 | no | 5 of 5 | $3.01 |
+| W-2 | no | 5 of 5 | $2.87 |
+
+Both runs without validation noticed that the facts contradicted the false claims and said so,
+yet still counted them as blocking in the verdict. In a `refine-until-ready` cycle those would go
+to the builder as blocking findings. The validation pass stays.
 
 ## Caveats
 
