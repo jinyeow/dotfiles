@@ -47,6 +47,9 @@ code-review → fix-findings → verify by tier → evaluate → repeat | stop
    this loop (from `implement`), the builder fixes the findings itself, as `fix-findings` "Who
    fixes" says; fresh fixers are the fallback. When an orchestrator runs this loop for a builder
    subagent, it sends the findings to that builder and takes its reply as `fix-findings`' return.
+   It then writes that reply to the store as `fix-findings` would: each fixed finding at
+   `status: fixed` with its `fix_test`, and each rejected one at `status: rejected` with its
+   `status_reason`. The next cycle's recheck reads `fix_test` from the store.
 3. Prove. The spec's risk tier sets this step (see
    [`../prove-it/SKILL.md`](../prove-it/SKILL.md) "Depth by risk tier"):
    - T0: skip it. The builder's slice gate checks are the evidence.

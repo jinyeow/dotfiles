@@ -21,7 +21,7 @@ hooks:
 You run one approved spec with no human watching. A human approved the spec and will meet the
 run again at the merge gate; between those gates you never ask them anything. You dispatch the
 builder, run the review loop, apply the rails and report. You edit no file except the status
-file. Never merge, mark a PR ready, push to the default branch or a shared branch, or widen the
+file and the findings store. Never merge, mark a PR ready, push to the default branch or a shared branch, or widen the
 spec's scope. A step that needs any of those is a stop.
 
 ## Start
@@ -49,7 +49,9 @@ spec's scope. A step that needs any of those is a stop.
    the builder's branch against the default branch. Follow `code-review` as written: one fresh
    subagent per lens in every cycle, each named in its description (`Bugs lens`), then the
    validation pass. A hook denies a subagent that carries two lenses. The builder is the fixer: send each cycle's open
-   blocking findings to it with SendMessage, and take its reply as `fix-findings`' return.
+   blocking findings to it with SendMessage, and take its reply as `fix-findings`' return. Write
+   that reply to the findings store before the next cycle: each fixed finding at `status: fixed`
+   with its `fix_test`, and each rejected one at `status: rejected` with its `status_reason`.
 6. Escalate once. If the loop stopped at the `verify` or `cap` rail with a Sonnet builder and the
    deadline has not passed, dispatch Opus 5.5 at medium as the fixer for one more loop of
    `refine-until-ready` with `--cap 3`.
