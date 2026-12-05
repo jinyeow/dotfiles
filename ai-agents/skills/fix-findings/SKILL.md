@@ -148,8 +148,9 @@ fix(<Scope>): <imperative summary> [#<finding-id>]
 ```
 
 Set each committed finding to `status: fixed` (only after Step 5's gate passed and the commit landed),
-and record its fingerprint in this cycle's ledger `fixed_this_cycle`. Add the commit's changed lines
-(added plus removed) to the ledger's `fix_lines_added`. Conventional commits; no `--no-verify`; no
+set its `fix_test` to the test that proves the fix when `fix_verification` is `test`, and record its
+fingerprint in this cycle's ledger `fixed_this_cycle`. Add the commit's changed lines (added plus
+removed) to the ledger's `fix_lines_added`. Conventional commits; no `--no-verify`; no
 AI/Co-Authored-By attribution.
 
 **Done when:** every fixed finding is committed, at `status: fixed`, and in `fixed_this_cycle`; the

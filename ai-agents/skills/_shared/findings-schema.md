@@ -37,6 +37,7 @@ Quality bar and severity matrix: [`review-rubric.md`](review-rubric.md). Lenses:
 | `origin` | enum | `introduced` \| `pre-existing` |
 | `origin_reason` | enum | `changed_hunk` \| `new_call_path` \| `new_config_exposure` \| `new_dependency` (required when `origin=introduced`) |
 | `fix_verification` | enum | `test` \| `lint` \| `manual-static` \| `not-applicable`: how the fix is validated; `test` means TDD |
+| `fix_test` | string \| null | the test that proves the fix, as `<file>: <test name>`; set when `fix-findings` commits a `test` fix, null otherwise |
 | `validation_verdict` | enum \| null | `CONFIRMED` \| `PARTIAL` \| `REFUTED` \| `UNVERIFIABLE`, from the validation pass (see `lenses.md`); null while `candidate` |
 | `validated` | bool | true once the validation pass confirmed the finding against the code (`CONFIRMED` or `PARTIAL`) |
 | `intended_files` | string[] \| null | files the fix will touch; may be null at review time, resolved before fix-scheduling |
@@ -139,7 +140,7 @@ A standalone `code-review` writes one entry.
 | `confirmed_introduced` | the open set after this cycle's review: fingerprints at `confirmed`, `introduced` and `blocking` |
 | `fixed_this_cycle` | fingerprints `fix-findings` marked `fixed` this cycle |
 | `rejected_this_cycle` | fingerprints `fix-findings` marked `rejected` this cycle |
-| `verified_absent` | fingerprints fixed in an earlier cycle, whose code the previous cycle's fix commits changed, that this cycle's check found still absent |
+| `verified_absent` | fingerprints fixed in an earlier cycle, whose code or `fix_test` the previous cycle's fix commits changed, that this cycle's check found still absent |
 | `fix_lines_added` | cumulative changed lines (added plus removed) from fix commits, across all cycles so far |
 
 ### Cross-session resume

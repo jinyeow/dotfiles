@@ -34,8 +34,9 @@ code-review → fix-findings → verify by tier → evaluate → repeat | stop
    `base_sha` and `review_session_id`. Each later cycle reviews only the delta since the previous
    cycle's head. For each fingerprint fixed in an earlier cycle, it runs that finding's
    `fix_verification` again on the new head only when the previous cycle's fix commits changed the
-   finding's `file` and `scope`. A pass goes in `verified_absent`, a failure reopens the finding.
-   A fixed finding whose code those commits did not change keeps its status without a check.
+   finding's `file` and `scope`, or its `fix_test`. A pass goes in `verified_absent`, a failure reopens the finding.
+   A fixed finding whose code and `fix_test` those commits did not change keeps its status without
+   a check.
    A finding outside that delta goes to the final report and does not enter the loop. Record the
    range in the ledger's `reviewed_range`.
    The review runs in fresh subagent contexts. When this session cannot start subagents (no
