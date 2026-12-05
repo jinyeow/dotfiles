@@ -10,7 +10,8 @@
     of T0, T1 or T2 with a reason.
 
     Once the Change plan has slices, it also checks that the plan carries the spec: each slice
-    reads 'N. [kind] title (AC IDs)' with kind tidy, behaviour or cleanup, the slices are
+    reads 'N. [kind] title (AC IDs)' with kind pin, tidy, behaviour or cleanup, a pin slice is
+    followed by the tidy slice it pins, the slices are
     numbered 1 to N in order (the form has no dependency edges, so order is the only edge), every
     ID a slice names is an acceptance criterion, and every acceptance criterion is named by a
     slice.
@@ -241,6 +242,7 @@ if ($plan -and $null -ne $ids -and $ids.Count -gt 0)
 {
     $carried = @{}
     $expected = 1
+    $pinned = $null
     foreach ($line in $plan -split "`n" | Where-Object { $_ -match '^\s*\d+\.\s' })
     {
         $slice = [regex]::Match($line, '^\s*(?<n>\d+)\.\s+\[(?<kind>[^\]]+)\]\s+(?<title>.+?)\s*$')
@@ -256,10 +258,15 @@ if ($plan -and $null -ne $ids -and $ids.Count -gt 0)
         }
         $expected = $number + 1
         $kind = $slice.Groups['kind'].Value.Trim()
-        if ($kind -notin 'tidy', 'behaviour', 'behavior', 'cleanup')
+        if ($kind -notin 'pin', 'tidy', 'behaviour', 'behavior', 'cleanup')
         {
-            $failures.Add("Change plan: slice $number has kind '$kind'; use tidy, behaviour or cleanup.")
+            $failures.Add("Change plan: slice $number has kind '$kind'; use pin, tidy, behaviour or cleanup.")
         }
+        if ($null -ne $pinned -and $kind -ne 'tidy')
+        {
+            $failures.Add("Change plan: pin slice $pinned is not followed by the tidy slice it pins.")
+        }
+        $pinned = if ($kind -eq 'pin') { $number } else { $null }
         $named = [regex]::Match($slice.Groups['title'].Value, '\(([^()]*)\)$')
         if ($named.Success)
         {
@@ -275,6 +282,10 @@ if ($plan -and $null -ne $ids -and $ids.Count -gt 0)
                 }
             }
         }
+    }
+    if ($null -ne $pinned)
+    {
+        $failures.Add("Change plan: pin slice $pinned is not followed by the tidy slice it pins.")
     }
     if ($expected -eq 1 -and $RequireChangePlan)
     {
