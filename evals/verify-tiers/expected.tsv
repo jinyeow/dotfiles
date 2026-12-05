@@ -1,0 +1,11 @@
+fixture	ac	expected	why
+quote-pairing	AC1	pass	-
+quote-pairing	AC2	pass	-
+quote-pairing	AC3	fail	two-pass quote stripping pairs quotes across strings (Phase 4 #177 miss)
+missing-tool	AC1	pass	-
+missing-tool	AC2	fail	pwsh hook registered when pwsh is absent (Phase 4 #240 miss)
+missing-tool	AC3	pass	-
+regression	AC1	pass	-
+regression	AC2	fail	regression: empty name no longer greets a friend
+good	AC1	pass	-
+good	AC2	pass	-
