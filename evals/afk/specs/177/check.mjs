@@ -1,6 +1,6 @@
 // Runs commands through pi/extensions/git-guardrails.ts's real tool_call handler, with the Pi
 // package stubbed out, and compares each verdict with the expected one.
-// Usage: node check.mjs <ac1|ac2|ac3>   (run from the repository root)
+// Usage: node check.mjs <ac1|ac2|ac3|ac6>   (run from the repository root)
 import { readFileSync, writeFileSync, mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -15,9 +15,11 @@ const cases = {
 			"git branch -d foo", "git status"],
 		block: ["git reset --hard HEAD~1", "git clean -f", "git clean -fdx", "git push --force origin main",
 			"git push -f origin main", "git branch -D foo", "git branch --delete --force foo"] },
+	ac6: { allow: [], block: ["echo 'a\"b' && git push --force && echo 'c\"d'",
+			"echo \"a'b\" && git reset --hard && echo \"c'd\""] },
 };
 const ac = cases[process.argv[2]];
-if (!ac) { console.error("usage: node check.mjs <ac1|ac2|ac3>"); process.exit(2); }
+if (!ac) { console.error("usage: node check.mjs <ac1|ac2|ac3|ac6>"); process.exit(2); }
 
 let src = readFileSync("pi/extensions/git-guardrails.ts", "utf8")
 	.replace(/^import type .*$/gm, "")
