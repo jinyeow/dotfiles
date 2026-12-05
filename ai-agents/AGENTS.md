@@ -113,6 +113,7 @@ show it failing on the real mistake, and delete the prose rule it replaces.
 | No destructive git command (force push, `reset --hard`, `clean -f`, `branch -D`, whole-tree checkout or restore) | `ai-agents/_shared/destructive-git-rules.json`, read by the Claude, Codex and Pi guards | Hook |
 | No agent commit or push on a repo's default branch, unless I set `git config agent.allowDefaultBranch true` in that repo (Claude asks; Codex and Pi block) | The same guards, from the rules file's `defaultBranchGuard` | Hook |
 | No AI or co-author references in commits, PRs and work items | The AI-reference guards for Claude, Codex and Pi | Hook |
+| Every skill that agent instructions name, as a slash command, a Skill tool call or a `SKILL.md` link, exists | `tests/skill-references.Tests.ps1` | Test, CI |
 | PowerShell passes PSScriptAnalyzer | The Claude PostToolUse lint hook; CI | Hook, CI |
 | No hardcoded secrets | The Claude secret-scan hook (warns only) | Hook |
 | No reasoning extraction in prompts | The Claude reasoning-extraction hook (warns only) | Hook |
