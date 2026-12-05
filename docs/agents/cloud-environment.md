@@ -17,8 +17,8 @@ Access is limited. Package registries and MCP servers are reachable. These hosts
 
 ## Codex sign-in
 
-The setup script installs Codex and registers it as the read-only reviewer MCP server, as
-`setup.sh -m codex` does on a Linux machine. It does not sign Codex in. In a session, run
+The setup script installs Codex, which reviews read-only through `codex exec` when `code-review`
+asks for a second opinion. It does not sign Codex in. In a session, run
 `codex login --device-auth`, open the address it prints and enter its code. The sign-in is kept in
 `~/.codex/auth.json` and ends with the container.
 
@@ -98,10 +98,7 @@ if [ ! -x /opt/nvim/bin/nvim ]; then
   else warn "Neovim build (log: /opt/nvim-build/build.log)"; fi
 fi
 
-# Codex CLI as a read-only MCP reviewer for Claude Code second opinions, registered as setup.sh does.
-{ npm install -g -q @openai/codex@0.174.0 >/dev/null && command -v claude >/dev/null \
-  && claude mcp add --scope user --transport stdio codex -- codex mcp-server \
-     -c sandbox_mode=read-only -c approval_policy=never -c model_reasoning_effort=medium >/dev/null; } \
-  || warn "Codex CLI and its MCP registration"
+# Codex CLI for Claude Code second opinions, called read-only with `codex exec`.
+npm install -g -q @openai/codex@0.174.0 >/dev/null || warn "Codex CLI"
 exit 0
 ```

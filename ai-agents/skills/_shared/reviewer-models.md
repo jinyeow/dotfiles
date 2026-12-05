@@ -5,8 +5,8 @@ and fixer subagents run on, and how a review calls Codex read-only. When a secon
 another model runs, and how its approval works, is set in `AGENTS.md` → "Second opinions from
 another model".
 
-Scope: the model aliases below are Claude Code's subagent aliases, and the call shape is for its
-`mcp__codex__codex` MCP tool. Codex CLI and Pi select models through their own defaults; no
+Scope: the model aliases below are Claude Code's subagent aliases, and the call shape is a shell
+call to the `codex` CLI. Codex CLI and Pi select models through their own defaults; no
 equivalent pin is defined for them yet. A Codex CLI host has no external Codex to call, so it
 skips the Codex second opinion.
 
@@ -44,17 +44,14 @@ commits code rather than only reviewing (for example a council seat asked to imp
 
 ## Codex call shape
 
-Every Codex call from a review passes the read-only posture explicitly, as defence in depth over
-the MCP registration's `-c sandbox_mode=read-only -c approval_policy=never` (`setup.ps1`):
+Codex 0.174.0 has no MCP server mode, so a review calls the `codex` CLI through the shell. Run it in
+the background, in parallel with the lenses, with the read-only posture on the command line:
 
 ```
-mcp__codex__codex
-  approval-policy: never
-  sandbox: read-only
-  prompt: <lens briefs + rubric + diff command>
+codex exec --sandbox read-only -c approval_policy=never -c model_reasoning_effort=medium \
+  --ephemeral -o <report file> - < <prompt file>
 ```
 
-The tool's own parameters are hyphenated (`approval-policy`, `sandbox`). Config keys are
-underscored (`model_reasoning_effort`). The `-c sandbox_mode=…` form belongs to the server
-registration, not to a call. Without a `config: { model_reasoning_effort: "<effort>" }` override
-on the call, the registration's pinned `medium` effort applies.
+The prompt file holds the lens briefs, the rubric and the diff command. `-o` writes Codex's last
+message, its findings, to the report file. `-` reads the prompt from stdin, which keeps a long
+brief off the command line. Raise `model_reasoning_effort` only when the user asks.

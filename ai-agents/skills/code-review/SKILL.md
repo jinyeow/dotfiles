@@ -100,9 +100,9 @@ Each lens returns its findings, one short entry per finding. Each finding has `f
 
 ### 6. Second opinion
 
-Check whether a reviewer from another model family is available in this session: an MCP server for another coding agent (such as `codex`), or another agent's CLI on `PATH`. If none is found, skip this step and do not mention it.
+Check whether a reviewer from another model family is available in this session: another coding agent's CLI on `PATH` (such as `codex`), or an MCP server for one. If none is found, skip this step and do not mention it.
 
-If one is found, ask the user once before step 5 whether to add a second opinion, as AGENTS.md "Second opinions from another model" says, and name what you found. On yes, run it read-only, in parallel with the lenses. Give it the diff command, the commit list, the spec and the lens briefs. For the `codex` MCP server, use the read-only call shape in `reviewer-models.md`. Its findings go through the same validation as the lenses' findings.
+If one is found, ask the user once before step 5 whether to add a second opinion, as AGENTS.md "Second opinions from another model" says, and name what you found. On yes, run it read-only, in parallel with the lenses. Give it the diff command, the commit list, the spec and the lens briefs. For Codex, use the read-only call shape in `reviewer-models.md`. Its findings go through the same validation as the lenses' findings.
 
 ### 7. Dedup, then validate
 

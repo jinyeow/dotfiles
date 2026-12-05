@@ -3,7 +3,7 @@
 #
 # This is the STANDALONE posture (when you run `codex` directly): it can edit files in the
 # workspace but asks before edits/commands. The read-only REVIEWER posture used when Claude
-# Code calls Codex is set separately, as -c overrides on the MCP registration — see
+# Code calls Codex is set separately, as flags on each `codex exec` call — see
 # codex/README.md. Do not relax this to danger-full-access.
 
 model = "gpt-5.6-sol"

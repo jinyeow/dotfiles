@@ -35,8 +35,8 @@ See `AGENTS.md` → "Subagent Orchestration" for the tool-agnostic parallel-disp
 ## Second opinion: Claude Code mechanics
 
 The rule is in `AGENTS.md` → "Second opinions from another model". On Claude Code the usual
-second opinion is Codex CLI through the read-only `codex` MCP server. `code-review` offers it
-when the MCP server is present, including when `refine-until-ready` runs `code-review`. Council
+second opinion is Codex CLI, called read-only with `codex exec` (`reviewer-models.md`).
+`code-review` offers it when `codex` is on `PATH`, including when `refine-until-ready` runs `code-review`. Council
 includes Codex only with explicit `--codex`. When a run uses Codex,
 report it visibly in the run summary.
 

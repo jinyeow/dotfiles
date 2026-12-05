@@ -5,18 +5,19 @@ read-only second-opinion reviewer for Claude Code.
 
 ## How it fits with Claude Code
 
-Claude Code is the primary driver. Codex is registered as the `codex` MCP server so Claude
-can ask it for a cross-model review on demand: `code-review` offers it as a second opinion
+Claude Code is the primary driver. It asks Codex for a cross-model review on demand by calling
+`codex exec` read-only: `code-review` offers it as a second opinion when `codex` is on `PATH`
 (see the "Second opinion: Claude Code mechanics" section in `claude/CLAUDE.md`). The
-integration is one-way: Claude → Codex. The MCP registration below is currently Claude-only
-(`claude mcp add`). Pi has no Codex MCP registration. From Pi, `code-review`'s second-opinion
-step uses the `codex` CLI when it is on `PATH`, and skips the step when it finds no reviewer.
+integration is one-way: Claude → Codex. Codex 0.174.0 has no MCP server mode, so nothing is
+registered in Claude Code; setup removes the `codex` MCP entry that earlier setups added. From
+Pi, `code-review`'s second-opinion step uses the same CLI call, and skips the step when it finds
+no reviewer.
 
 Two permission postures, one config file:
 
 | Path | Posture | Where set |
 |---|---|---|
-| **Reviewer** (Claude calls Codex) | read-only, non-interactive, medium effort | `-c` overrides on the MCP registration: `codex mcp-server -c sandbox_mode="read-only" -c approval_policy="never" -c model_reasoning_effort="medium"` |
+| **Reviewer** (Claude calls Codex) | read-only, non-interactive, medium effort | flags on each call: `codex exec --sandbox read-only -c approval_policy=never -c model_reasoning_effort=medium` (`ai-agents/skills/_shared/reviewer-models.md`) |
 | **Standalone** (you run `codex`) | workspace-write, asks first | `config.toml` (`approval_policy = "on-request"`, `sandbox_mode = "workspace-write"`) |
 
 ## Shared conventions (single source)
@@ -281,22 +282,23 @@ re-run `setup.ps1 -Module codex`.
 
 1. `setup.ps1 -Module codex` (Windows) or `./setup.sh -m codex` (Linux/WSL) — installs the
    Codex CLI (native installer), copies `config.toml` + `AGENTS.md` into `~/.codex/`, projects
-   portable skills plus any `codex/skills/` variants into `~/.codex/skills/`, and registers
-   the read-only MCP reviewer at user scope in Claude Code. MCP registration only happens when
-   both the `claude` CLI is on PATH and `~/.claude/settings.json` already exists (i.e. the
-   claude module has run first); otherwise it is skipped with no changes to `~/.claude.json`.
+   portable skills plus any `codex/skills/` variants into `~/.codex/skills/`, and removes the
+   user-scope `codex` MCP entry that earlier setups registered in Claude Code. The removal only
+   happens when both the `claude` CLI is on PATH and `~/.claude/settings.json` already exists
+   (i.e. the claude module has run first); otherwise it is skipped with no changes to
+   `~/.claude.json`.
 2. `codex login` — interactive ChatGPT-account OAuth (run this yourself; one-time).
 
 `-Module ai-agents` (`-m ai-agents` on Linux) runs Claude, then Codex, then Pi in one
-invocation — Claude first satisfies the MCP-registration gate above — but `codex` remains
+invocation — Claude first satisfies the MCP-cleanup gate above — but `codex` remains
 independently invocable on its own.
 
 Verify:
 
 ```powershell
 codex --version
-claude mcp list                 # codex should be listed
 codex exec "reply with: ok"     # standalone smoke test (after login)
+codex exec --sandbox read-only -c approval_policy=never "reply with: ok"   # reviewer posture
 ```
 
 ## Model

@@ -1790,41 +1790,35 @@ function Install-Codex
         }
     }
 
-    # 5. Register Codex as a user-scope, read-only MCP reviewer in Claude Code. User-scope MCP
-    #    config lives in ~/.claude.json (settings.json does not support mcpServers), so this is
-    #    a CLI registration, not a tracked file. The -c overrides pin the reviewer read-only and
-    #    non-interactive regardless of ~/.codex/config.toml. Idempotent: remove any prior entry first.
-    #    Requires the Claude settings file too — its absence means the claude module has not run
-    #    yet, so registering now would write ahead of any other Claude-module setup.
+    # 5. Remove the user-scope `codex` MCP entry that earlier setups registered. Codex 0.174.0 has
+    #    no MCP server mode (`codex mcp-server` starts the interactive CLI and fails without a
+    #    terminal), so the entry only fails at each Claude Code start. Second opinions call
+    #    `codex exec` read-only instead (ai-agents/skills/_shared/reviewer-models.md). Requires the
+    #    Claude settings file too: its absence means the claude module has not run yet.
     $claudeSettingsPath = Join-Path $env:USERPROFILE '.claude\settings.json'
     if ($Backup)
     {
-        Write-Info 'Backup mode — skipping MCP registration.'
+        Write-Info 'Backup mode — skipping the Codex MCP cleanup.'
     }
     elseif (-not (Get-Command -Name claude -ErrorAction Ignore))
     {
-        Write-Warn 'claude CLI not found — skipping MCP registration. Install the claude module first.'
+        Write-Warn 'claude CLI not found — skipping the Codex MCP cleanup. Install the claude module first.'
     }
     elseif (-not (Test-Path -LiteralPath $claudeSettingsPath))
     {
-        Write-Warn 'Claude settings file not found — skipping MCP registration. Install the claude module first.'
+        Write-Warn 'Claude settings file not found — skipping the Codex MCP cleanup. Install the claude module first.'
     }
     elseif ($DryRun)
     {
-        Write-Info '[DRY RUN] would register user-scope MCP: claude mcp add --scope user codex -- codex mcp-server -c sandbox_mode=read-only -c approval_policy=never -c model_reasoning_effort=medium'
+        Write-Info '[DRY RUN] would remove the stale user-scope MCP entry: claude mcp remove --scope user codex'
     }
     else
     {
-        # Native command: a non-zero exit when no prior entry exists is benign and does not throw.
+        # Native command: a non-zero exit when no entry exists is benign and does not throw.
         & claude mcp remove --scope user codex 2>$null | Out-Null
-        & claude mcp add --scope user --transport stdio codex -- codex mcp-server -c sandbox_mode=read-only -c approval_policy=never -c model_reasoning_effort=medium
         if ($LASTEXITCODE -eq 0)
         {
-            Write-Ok 'Registered read-only Codex MCP reviewer (user scope).'
-        }
-        else
-        {
-            Write-Fail "claude mcp add failed (exit $LASTEXITCODE)."
+            Write-Ok 'Removed the stale user-scope Codex MCP entry.'
         }
     }
 
@@ -1898,7 +1892,7 @@ function Install-AiAgents
     Write-Host ''
     Write-Info '=== AI Agents (composite: Claude, Codex, Pi) ==='
     # Orchestrates the existing claude/codex/pi modules without duplicating their projection
-    # logic. Order matters: Install-Codex's MCP registration (step 4) gates on
+    # logic. Order matters: Install-Codex's Codex MCP cleanup (step 5) gates on
     # ~/.claude/settings.json already existing, so Claude must project first.
     Install-Claude
     Install-Codex

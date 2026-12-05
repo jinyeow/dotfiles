@@ -44,7 +44,7 @@ Portable review support resources — `lenses.md`, `findings-schema.md`, `review
 `reviewer-models.md`, `review-comments.md` — live here, projected alongside the skills above into every runtime's
 skills directory (`code-review` and the other review skills reach it via `../_shared/<file>`,
 resolved at the installed destination). Not a standalone skill (no `SKILL.md`).
-`reviewer-models.md` documents only the Claude Code / Codex-MCP dispatch surfaces today — see
+`reviewer-models.md` documents only the Claude Code / Codex CLI dispatch surfaces today — see
 its own scope note.
 
 A separate, unrelated `ai-agents/_shared/` (no `skills/` in the path) holds

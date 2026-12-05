@@ -172,6 +172,6 @@ fingerprints, and any scope breach.
   A diff confined to one file correctly serializes all its fixers; parallelism only kicks in across
   multiple files.
 - Never suppress a linter rule to pass; fix the underlying issue.
-- **Codex (when an external adapter is available — its MCP, on Claude Code)** may be consulted
+- **Codex (when an external adapter is available — its CLI, on Claude Code)** may be consulted
   read-only for a fix approach on a hard finding before editing; you apply the fix (Codex never
   edits). If unavailable, proceed on the host runtime alone — never fail.
