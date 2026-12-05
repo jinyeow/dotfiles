@@ -219,7 +219,8 @@ Windows, `codex exec -s workspace-write` stayed read-only (upstream
 [openai/codex#34961](https://github.com/openai/codex/issues/34961)), and this setup is not yet
 tested there. A live run on Linux (`evals/afk/results/2026-12-05-phase8-codex/`) showed
 `code-review` on Codex writing the store, and `fix-findings` in Claude fixing from it. Codex
-cannot commit in the sandbox, so an unattended `fix-findings` on Codex does not work yet.
+reviews and hands over findings; it does not fix or commit, and its sandbox keeps `.git`
+read-only.
 
 **Confirmed minimum version and invocation syntax** (smoke-tested 2026-08-12, closing the
 open item previously here): `codex-cli 0.147.0` is confirmed working — `codex features

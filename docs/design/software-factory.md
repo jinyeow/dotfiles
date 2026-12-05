@@ -659,8 +659,9 @@ The eval (`evals/afk/`) ran issue #238 four times. Runs 1 to 3 stopped cleanly w
 
 ## Phase 8 status (2026-12-05)
 
-Codex part done; Pi not yet run live.
+Done for Codex. Pi is deferred as low-priority future work.
 - Store write path: the Codex findings store is `~/.codex/findings-store/`, listed in `codex/config.toml`'s `[sandbox_workspace_write] writable_roots`, and setup creates it. Codex keeps `.agents/`, `.codex/` and `.git/` in the workspace read-only, so the store cannot live there.
 - Live check (`evals/afk/results/2026-12-05-phase8-codex/`): on run 14's branch with a seeded bug, a Codex `code-review` in the `workspace-write` sandbox wrote ten findings to its store and found the bug as blocking. `fix-findings` in Claude fixed the three blocking findings from that store, for $1.28, and wrote the results back.
-- Found on the way: the shared conventions file pushed Codex's instructions over `project_doc_max_bytes`, which is now 65,536. Codex cannot commit in its sandbox, so it cannot be the unattended fixer, and `code-review`'s second-opinion question stops an unattended Codex run unless the brief answers it.
-- Pi: not run live. It needs a provider sign-in in Pi.
+- Roles (decided 2026-12-05): Claude Code is the main harness and Codex is the second-opinion reviewer. Codex reviews and hands over findings; it does not fix or commit, and its sandbox keeps `.git` read-only.
+- Found on the way: the shared conventions file pushed Codex's instructions over `project_doc_max_bytes`, which is now 65,536. `code-review`'s second-opinion question stops an unattended Codex run unless the brief answers it.
+- Pi: deferred as low-priority future work. A live run needs a provider sign-in in Pi.

@@ -42,15 +42,16 @@ minutes. It fixed the three blocking findings in three commits, each with a test
   `git diff --check` is clean.
 - The seeded comment is still there, as its finding was non-blocking.
 
-## Gaps for an unattended Codex run
+## Notes
 
-- Codex cannot commit in the `workspace-write` sandbox: `.git` is read-only, and listing it in
-  `writable_roots` still fails with "failed to write commit object". Attended, Codex asks before
-  the commit. Codex cannot be the unattended fixer yet.
+- Codex's role is review only: it hands over findings and the Claude builder fixes them. That
+  matches its sandbox, where `.git` is read-only; listing it in `writable_roots` still fails with
+  "failed to write commit object".
 - `code-review` asks about a second opinion when it finds another model's reviewer; an unattended
   run needs the brief to answer it, as the Claude orchestrator's does.
 
 ## Verdict
 
 The Phase 8 check passes for Codex: a Codex review wrote findings to its store, and the builder
-fixed every blocking one from that store. The Pi review path has not run live.
+fixed every blocking one from that store. The Pi review path is deferred as low-priority future
+work.
