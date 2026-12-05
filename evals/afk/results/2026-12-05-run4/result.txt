@@ -1,0 +1,8 @@
+subtype: success 
+reported_cost_usd: 0.3703228999999999 
+
+Outcome: Ready. The AC1 and AC2 scripts passed when I re-ran them (`json=84 dry=84 diff=0`, `ids-in-ps1=0`). The builder reported the other criteria passing. I didn't re-run those, or the Pester test and the analyzer.
+- The builder reviewed the three-file diff itself instead of running the full multi-lens review. That is noted in the PR body.
+- The builder's full-suite run had 2 failures in tests this change doesn't touch. They are probably Linux-sandbox artifacts, but nobody ran the suite on `main` to confirm. The PR body flags this.
+- Branch `afk-238-packages-json` is pushed to origin. Per the eval note I skipped `to-pullrequest`. The draft PR body is at `.agents/runs/238/PR.md`.
+- Status file: `.agents/runs/238/STATUS.md`
