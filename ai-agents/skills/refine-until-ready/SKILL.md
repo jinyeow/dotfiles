@@ -1,6 +1,6 @@
 ---
 name: refine-until-ready
-description: Review a change and fix what blocks it, in small in-scope fixes, until nothing blocking is left. Each cycle runs code-review, then fix-findings, re-runs prove-it's case when there is one, and stops when the change is ready or a rail trips (cap, scope, size budget, reappearance, oscillation, no progress). Use when the user wants a change reviewed and fixed, repeatedly, until nothing blocking is left.
+description: Review a change and fix what blocks it, in small in-scope fixes, until nothing blocking is left. Each cycle runs code-review, then fix-findings, then verification as deep as the spec's risk tier asks, and stops when the change is ready or a rail trips (cap, scope, size budget, reappearance, oscillation, no progress, verify). Use when the user wants a change reviewed and fixed, repeatedly, until nothing blocking is left.
 ---
 
 # Refine Until Ready
@@ -27,7 +27,7 @@ findings are only reported.
 ## Cycle
 
 ```
-code-review → fix-findings → prove-it case → evaluate → repeat | stop
+code-review → fix-findings → verify by tier → evaluate → repeat | stop
 ```
 
 1. Review. Run `code-review`. Cycle 1 reviews the full diff against the frozen base and fixes
@@ -39,10 +39,16 @@ code-review → fix-findings → prove-it case → evaluate → repeat | stop
    `lint_clean`, the fixed and rejected fingerprints, and any scope breach. When the builder runs
    this loop (from `implement`), the builder fixes the findings itself, as `fix-findings` "Who
    fixes" says; fresh fixers are the fallback.
-3. Prove. When `prove-it` established a base-versus-branch case for this change (see
-   [`../prove-it/SKILL.md`](../prove-it/SKILL.md)), run that case again on the new head. A
-   behaviour regression is a blocking finding (lens `bugs`, origin `introduced`) for the next
-   cycle, and goes to the same fixer as the review's findings.
+3. Prove. The spec's risk tier sets this step (see
+   [`../prove-it/SKILL.md`](../prove-it/SKILL.md) "Depth by risk tier"):
+   - T0: skip it. The builder's slice gate checks are the evidence.
+   - T1 and T2: on cycle 1, start the verifiers that `prove-it` "As the verifier" describes, one
+     per acceptance criterion. On later cycles, run each criterion's case again on the new head.
+   - No spec: when `prove-it` established a base-versus-branch case for this change, run that case
+     again on the new head.
+
+   A failing criterion or a behaviour regression is a blocking finding (lens `bugs`, origin
+   `introduced`) for the next cycle, and goes to the same fixer as the review's findings.
 4. Evaluate the ready gate, then the rails. Go again or stop.
 
 ### Ready gate
@@ -52,7 +58,8 @@ Stop and report "Ready" when all of these hold:
 - No confirmed, introduced, blocking finding is left unfixed. Rejected, parked and accepted
   (`wontfix`) findings do not count.
 - `fix-findings` returned `suite_green: true` and `lint_clean: true` for this cycle.
-- The `prove-it` case, when there is one, shows no regression.
+- At T1 and T2, every acceptance criterion passes its verifier's case. Otherwise, the `prove-it`
+  case, when there is one, shows no regression.
 
 The loop uses the signals `fix-findings` returns. It does not run the tests or the linter again.
 
@@ -69,6 +76,7 @@ When a rail trips, stop. Set each open blocking finding to `parked` with the rai
 | reappearance | a fingerprint that an earlier cycle fixed comes back |
 | oscillation | the open set returns to a state seen in an earlier cycle, for example A fixed, then B, then A again |
 | no progress | a cycle fixes nothing and rejects nothing |
+| verify | an acceptance criterion still fails its case after 2 cycles that tried to fix it |
 
 All rails work on fingerprints, never on line numbers (findings-schema.md).
 
