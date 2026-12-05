@@ -1,0 +1,2 @@
+47c7f83 test(winget): dry-run test for packages.json; README names one list (#238 slice 2, AC4 AC5)
+1f5f873 refactor(winget): read package IDs from packages.json (#238 slice 1, AC1 AC2 AC3)
