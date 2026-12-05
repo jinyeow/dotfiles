@@ -259,6 +259,50 @@ Describe 'Test-SpecContract.ps1' {
     }
 }
 
+Describe 'Test-SpecContract.ps1 change plan coverage' {
+    It 'passes a plan that carries every criterion' {
+        $plan = "1. [tidy] Extract the name formatter ()`n2. [behaviour] Trim the name (AC1)`n3. [cleanup] Drop the old formatter (AC2)"
+        (Invoke-Lint (Set-Section $script:ValidSpec 'Change plan' $plan) -RequireChangePlan).ExitCode | Should -Be 0
+    }
+
+    It 'fails a criterion that no slice carries' {
+        $result = Invoke-Lint (Set-Section $script:ValidSpec 'Change plan' '1. [behaviour] Trim the name (AC1)')
+        $result.ExitCode | Should -Be 1
+        $result.Output | Should -Match 'Change plan: AC2 is carried by no slice'
+    }
+
+    It 'fails a slice that names a criterion the spec does not have' {
+        $plan = "1. [behaviour] Trim the name (AC1, AC2, AC9)"
+        (Invoke-Lint (Set-Section $script:ValidSpec 'Change plan' $plan)).Output |
+            Should -Match 'slice 1 names AC9, which is not an acceptance criterion'
+    }
+
+    It 'fails slices that are out of order' {
+        $plan = "1. [tidy] Extract the name formatter`n3. [behaviour] Trim the name (AC1, AC2)"
+        (Invoke-Lint (Set-Section $script:ValidSpec 'Change plan' $plan)).Output |
+            Should -Match 'slice 3 is out of order; slice 2 comes next'
+    }
+
+    It 'fails a slice with an unknown kind' {
+        (Invoke-Lint (Set-Section $script:ValidSpec 'Change plan' '1. [feature] Trim the name (AC1, AC2)')).Output |
+            Should -Match "slice 1 has kind 'feature'"
+    }
+
+    It 'fails a numbered line with no kind' {
+        (Invoke-Lint (Set-Section $script:ValidSpec 'Change plan' '1. Trim the name (AC1, AC2)')).Output |
+            Should -Match "'1. Trim the name \(AC1, AC2\)' is not a slice"
+    }
+
+    It 'fails a plan with no slices under -RequireChangePlan' {
+        (Invoke-Lint (Set-Section $script:ValidSpec 'Change plan' 'To be written.') -RequireChangePlan).Output |
+            Should -Match 'Change plan: lists no slice'
+    }
+
+    It 'skips coverage while the plan is empty' {
+        (Invoke-Lint (Set-Section $script:ValidSpec 'Change plan' '')).ExitCode | Should -Be 0
+    }
+}
+
 Describe 'spec lint wiring' {
     It 'is run by <Skill>' -TestCases @(
         @{ Skill = 'formalize-spec' }

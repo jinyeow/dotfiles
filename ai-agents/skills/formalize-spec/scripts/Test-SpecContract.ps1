@@ -8,6 +8,12 @@
     captured results, a door type with a reason and a sign-off on a one-way door, and a risk tier
     of T0, T1 or T2 with a reason.
 
+    Once the Change plan has slices, it also checks that the plan carries the spec: each slice
+    reads 'N. [kind] title (AC IDs)' with kind tidy, behaviour or cleanup, the slices are
+    numbered 1 to N in order (the form has no dependency edges, so order is the only edge), every
+    ID a slice names is an acceptance criterion, and every acceptance criterion is named by a
+    slice.
+
     Prints one line per broken rule, naming the section and the text at fault, and exits 1. A
     spec that breaks no rule prints "Lint: pass." and exits 0. A file that cannot be read exits 2.
 
@@ -221,6 +227,62 @@ if ($criteria)
         if (-not (Test-Blank $pass) -and $pass -match $vague)
         {
             $failures.Add("Acceptance criteria: $label has a pass condition that names no observable result: '$($cells[3])'.")
+        }
+    }
+}
+
+$plan = Get-Body 'Change plan'
+if ($plan -and $null -ne $ids -and $ids.Count -gt 0)
+{
+    $carried = @{}
+    $expected = 1
+    foreach ($line in $plan -split "`n" | Where-Object { $_ -match '^\s*\d+\.\s' })
+    {
+        $slice = [regex]::Match($line, '^\s*(?<n>\d+)\.\s+\[(?<kind>[^\]]+)\]\s+(?<title>.+?)\s*$')
+        if (-not $slice.Success)
+        {
+            $failures.Add("Change plan: '$($line.Trim())' is not a slice in the form 'N. [kind] title (AC IDs)'.")
+            continue
+        }
+        $number = [int] $slice.Groups['n'].Value
+        if ($number -ne $expected)
+        {
+            $failures.Add("Change plan: slice $number is out of order; slice $expected comes next.")
+        }
+        $expected = $number + 1
+        $kind = $slice.Groups['kind'].Value.Trim()
+        if ($kind -notin 'tidy', 'behaviour', 'behavior', 'cleanup')
+        {
+            $failures.Add("Change plan: slice $number has kind '$kind'; use tidy, behaviour or cleanup.")
+        }
+        $named = [regex]::Match($slice.Groups['title'].Value, '\(([^()]*)\)$')
+        if ($named.Success)
+        {
+            foreach ($ref in [regex]::Matches($named.Groups[1].Value, '\b[A-Za-z]+\d+\b'))
+            {
+                if ($ids.ContainsKey($ref.Value))
+                {
+                    $carried[$ref.Value] = $true
+                }
+                else
+                {
+                    $failures.Add("Change plan: slice $number names $($ref.Value), which is not an acceptance criterion.")
+                }
+            }
+        }
+    }
+    if ($expected -eq 1 -and $RequireChangePlan)
+    {
+        $failures.Add("Change plan: lists no slice in the form 'N. [kind] title (AC IDs)'.")
+    }
+    if ($expected -gt 1)
+    {
+        foreach ($id in $ids.Keys | Sort-Object)
+        {
+            if (-not $carried.ContainsKey($id))
+            {
+                $failures.Add("Change plan: $id is carried by no slice.")
+            }
         }
     }
 }
