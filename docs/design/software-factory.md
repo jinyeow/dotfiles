@@ -1,6 +1,6 @@
 # Software Factory: design and plan
 
-Date: 2026-12-03 · Status: accepted design; Phases 0a to 6 implemented. Decisions: [ADR](../adr/software-factory-principles-and-gates.md).
+Date: 2026-12-03 · Status: accepted design; Phases 0a to 7 implemented; Phase 7's completing run is pending. Decisions: [ADR](../adr/software-factory-principles-and-gates.md).
 
 ---
 
@@ -644,3 +644,15 @@ Phase 6 is done. `retro` is now the correction loop: it mines reverts, fix commi
 The run on this repo found one class to land first: instructions that name a skill that does not exist. Renames left such references behind more than once (the `ultracode` references in 3c769c5, and the Phase 4 rename 0f24fa5, which left `/to-tickets` in the router). `tests/skill-references.Tests.ps1` checks every slash command, Skill tool call and `SKILL.md` link in the agent instructions. It fails at 0f24fa5 and passes at its parent; it also failed on the branch head until the router fix in the same commit. It catches slash references only, so the bare `ultracode` mentions 3c769c5 removed would not have tripped it.
 
 The second class, stale repository paths in Markdown, landed as `tests/doc-paths.Tests.ps1`. It fails at the parents of cbf260a and 9965d1b on exactly the paths those commits fixed, and passes on the branch head. A path in a runtime home folder, such as the `~/.codex` claim #149 fixed, is outside what a repository check can see.
+
+## Phase 7 status (2026-12-05)
+
+Phase 7 is built; its verify row is met only by clean stops.
+- Seams: `tdd` treats the test seams in an approved spec's Decisions section as agreed, and a missing seam is a spec change.
+- Budget: the spec's Risk tier section may set `Budget:` in minutes; the defaults are 60 for T0, 120 for T1 and 240 for T2, a little over 2x, 5x and 15x the median single-agent time in the Phase 0b eval (about 14 minutes). Wall time is the budget, because a run cannot read plan usage while it runs.
+- Rails: the `refine-until-ready` rails stand; its `verify` and `no progress` rails act as the stall detector. The orchestrator adds the deadline, with a note at 70%, and stops on any rail, question or spec change, writing `STATUS.md` and, for a GitHub spec, an issue comment and the `ready-for-human` label (`docs/agents/issue-tracker.md`).
+- Advisor: the builder consults a read-only Fable 5.2 advisor at most twice per spec, and a Sonnet builder stopped at the `verify` or `cap` rail is escalated once to Opus 5.5.
+- Orchestrator: `ai-agents/agents/factory-orchestrator.md`, run as `claude --agent factory-orchestrator -p`. It edits no code and ends with a draft PR or a clean stop. `chief-orchestrator` and the `implementer` agent stay for attended multi-domain work.
+- `implement` and `prove-it` no longer set `disable-model-invocation`: Claude Code bars such skills from the Skill tool and from a subagent's preload, so an unattended builder could not start.
+
+The eval (`evals/afk/`) ran issue #238 three times. Each run stopped cleanly with an accurate `STATUS.md`, at under $0.30 each; none completed. Run 1 found the invocation flag. Runs 2 and 3 found that a `dontAsk` allowlist denies any Bash command with a shell expansion, so unattended runs need Claude Code's OS sandbox with auto-allowed Bash, which does not switch on in the cloud container. A completing run is pending on a machine where the sandbox runs.

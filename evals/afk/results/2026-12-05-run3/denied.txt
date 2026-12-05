@@ -1,0 +1,4 @@
+cd /home/user/eval-runs/afk-238; ls .agents/runs/238; DL=$(date -u -d @1796434965 '+%Y-%m-%d %H:%M:%SZ'); echo $DL
+cd /home/user/eval-runs/afk-238; f=winget/packages.ps1
+cd /home/user/eval-runs/afk-238; pwsh -NoProfile -File .agents/runs/238/ac1.ps1; echo $?; pwsh -NoProfile -File .agents/runs/238/ac2.ps1; echo $?; grep -c -- '-
+grep -c -- '--silent --accept-package-agreements --accept-source-agreements' winget/packages.ps1; git diff --check; echo rc=$?

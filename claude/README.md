@@ -318,7 +318,9 @@ Seeded agents:
 - **`factory-orchestrator`**: runs one approved spec unattended, as its own session
   (`claude --agent factory-orchestrator -p "<spec>"`). It dispatches the builder by risk tier,
   escalates a stuck Sonnet builder to Opus once, enforces the spec's time budget, and ends with
-  a draft PR or a clean stop recorded in `STATUS.md` and on the issue. `model: sonnet`.
+  a draft PR or a clean stop recorded in `STATUS.md` and on the issue. `model: sonnet`. A
+  headless run cannot answer prompts, and a `dontAsk` allowlist denies commands with shell
+  expansions, so run it with the sandbox on and `autoAllowBashIfSandboxed` (see `evals/afk/`).
 
 ## Install
 

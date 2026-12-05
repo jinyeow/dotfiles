@@ -1,0 +1,15 @@
+subtype: success 
+cost_usd: 0.20144040000000002 
+duration_ms: 11817 
+
+The builder is running in the background. I'll wait for its report before I push or write the PR body.
+subtype: success 
+cost_usd: 0.20144040000000002 
+duration_ms: 8008 
+
+Stopped: the builder asked a question. The harness denied Bash partway through slice 1, and my own Bash call was denied the same way. The spec is not Ready.
+
+- Branch: `factory/238-packages-json-single-list`, with no commits and no push. The `winget/packages.ps1` rewrite is uncommitted and unverified. I wrote no `PR.md`.
+- Status file: `/home/user/eval-runs/afk-238/.agents/runs/238/STATUS.md`
+
+The rewrite meets AC3 (the grep found 1 match), but AC1, AC2, ScriptAnalyzer and `git diff --check` were not run. Slice 2 (the test replacement and README update) was not started. To continue, allow Bash for `pwsh`, `git add`, `git commit`, `git push` and `grep`, then re-run. Or finish slice 2 and the checks on the branch yourself.

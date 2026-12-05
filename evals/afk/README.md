@@ -35,3 +35,19 @@ unattended run on one eval issue completes, or stops cleanly at a rail with an a
 
    The run gets an allowlist of tools, never `bypassPermissions`. The prompt tells it that
    `origin` has no pull-request host, so it writes the PR body to `.agents/runs/238/PR.md`.
+
+## Results (2026-12-05)
+
+| Run | Outcome | Cost (reported) | Cause |
+|---|---|---|---|
+| 1 | Stopped cleanly, accurate `STATUS.md`, nothing built | $0.24 | `implement` had `disable-model-invocation`, which bars the Skill tool and a subagent's `skills` preload. Fixed in 4763dfa. |
+| 2 | Stopped cleanly, accurate `STATUS.md`, slice 1 written but not committed | $0.26 | The allowlist denied the AC1 check, a `pwsh -c` one-liner with a subexpression. The long checks moved to scripts. |
+| 3 | Stopped cleanly, accurate `STATUS.md`, slice 1 written but not committed | $0.20 | The allowlist denied every command with a shell expansion (`$?`, `$(...)`, `$f`); see `results/2026-12-05-run3/denied.txt`. |
+
+Each run met the verify row's second branch: a clean stop with an accurate `STATUS.md`. None
+completed. In `dontAsk` mode Claude Code denies any Bash command whose expansions it cannot
+match to the allowlist, and builders write such commands all the time, so an allowlist cannot
+carry an unattended build. Claude Code's OS sandbox with `autoAllowBashIfSandboxed` is the
+intended fix, but it stays off in this cloud container (`IS_SANDBOX` and `CLAUDE_CODE_REMOTE`
+are set), and `bypassPermissions` is refused here. A completing run needs a machine where the
+sandbox runs, or a throwaway container where the owner allows `bypassPermissions`.
