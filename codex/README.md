@@ -67,7 +67,9 @@ as the Claude and Pi guards, as the rules file's `_comment` describes. See
 `python3`/`python` command-extraction tier now checks the pipeline actually succeeds, not just
 that an executable exists on PATH — a bare `command -v python3` check is also true for
 Windows's WindowsApps "app execution alias" stub, which exists on PATH but fails when run,
-which would otherwise leave every command silently unmatched and disable the guardrail).
+which would otherwise leave every command silently unmatched and disable the guardrail). After
+the python tiers it parses the payload with perl's `JSON::PP`; when no parser works, a payload
+that mentions git is blocked.
 
 Blocked via the standard Codex hook contract: exit 2 with a reason on stderr. Registered
 user-scope (`~/.codex/hooks.json`), matching this repo's own Claude Code guardrail scope

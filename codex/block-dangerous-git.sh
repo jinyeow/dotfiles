@@ -43,7 +43,7 @@ set -euo pipefail
 INPUT=$(cat)
 
 # Extract the command string from the JSON payload.
-# Use python if available (most reliable); fall back to basic sed.
+# Use python if available; fall back to perl's JSON::PP, which the rules check needs anyway.
 #
 # `command -v` only proves an executable exists on PATH — on Windows this is also
 # true for the WindowsApps python3/python "app execution alias" stubs that exist on
@@ -52,21 +52,30 @@ INPUT=$(cat)
 # the next tier instead of silently producing an empty COMMAND (which would make
 # every blocked pattern below fail to match, disabling the guardrail).
 # Windows Python writes a pipe in the ANSI code page, which cannot encode characters such as
-# U+2028; the print then fails and the naive tier below truncates the command. UTF-8 both ways.
+# U+2028; the print then fails and the command falls through to the next tier. UTF-8 both ways.
 export PYTHONIOENCODING=utf-8
 PYTHON_EXTRACT="import sys,json; d=json.load(sys.stdin); print(d.get('tool_input',{}).get('command',''))"
 PYTHON_CWD="import sys,json; d=json.load(sys.stdin); print(d.get('cwd') or '')"
+# shellcheck disable=SC2016 # Perl source, not shell expansions.
+PERL_EXTRACT='
+use strict; use warnings; use JSON::PP;
+binmode STDOUT, ":encoding(UTF-8)";
+my $d = eval { decode_json(do { local $/; <STDIN> }) };
+exit 0 unless ref $d eq "HASH";
+my $value = $ARGV[0] eq "cwd" ? $d->{cwd} : ref $d->{tool_input} eq "HASH" ? $d->{tool_input}{command} : undef;
+print defined $value ? $value : "";
+'
 CWD=""
 if command -v python3 &>/dev/null && COMMAND=$(echo "$INPUT" | python3 -c "$PYTHON_EXTRACT" 2>/dev/null); then
   CWD=$(echo "$INPUT" | python3 -c "$PYTHON_CWD" 2>/dev/null || echo "")
 elif command -v python &>/dev/null && COMMAND=$(echo "$INPUT" | python -c "$PYTHON_EXTRACT" 2>/dev/null); then
   CWD=$(echo "$INPUT" | python -c "$PYTHON_CWD" 2>/dev/null || echo "")
+elif command -v perl &>/dev/null && COMMAND=$(echo "$INPUT" | perl -e "$PERL_EXTRACT" command 2>/dev/null); then
+  CWD=$(echo "$INPUT" | perl -e "$PERL_EXTRACT" cwd 2>/dev/null || echo "")
 else
-  # Naive extraction — good enough for single-line commands. `|| echo ""` keeps
-  # this non-fatal under `set -euo pipefail` when no "command" key matches
-  # (malformed JSON or a command-less payload), so the hook falls through to
-  # allow rather than crashing.
-  COMMAND=$(echo "$INPUT" | grep -o '"command"[[:space:]]*:[[:space:]]*"[^"]*"' | head -1 | sed 's/.*"command"[[:space:]]*:[[:space:]]*"\(.*\)"/\1/' || echo "")
+  # No parser works, so the checks below get the whole payload: without a working perl they
+  # block it when it mentions git.
+  COMMAND=$INPUT
 fi
 
 if [ -z "$COMMAND" ]; then
