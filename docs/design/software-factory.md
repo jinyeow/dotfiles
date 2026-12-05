@@ -233,7 +233,7 @@ Where each role runs (Claude Code):
 
 #### Running unattended: a walkthrough
 
-An unattended run is a second Claude Code session with no chat window. One command starts it after the spec gate, and it works through the approved spec on its own. Phase 7 builds and tests this; nothing below exists yet.
+An unattended run is a second Claude Code session with no chat window. One command starts it after the spec gate, and it works through the approved spec on its own. The diagram is the design sketch: Phase 7 built it and ran it as a headless `claude -p` session, and the background `--bg` form is untested.
 
 ```
  ATTENDED (human at the keyboard)          UNATTENDED
@@ -259,37 +259,7 @@ An unattended run is a second Claude Code session with no chat window. One comma
                                claude agents / logs / attach → merge gate
 ```
 
-Scenario: issue #400, a T1 change.
-
-1. Spec, attended, on Opus. In the main session:
-   ```
-   claude
-   > /requirements-gathering      # interview; research goes to subagents
-   > /formalize-spec              # writes the spec onto issue #400
-   > /critique-spec               # spec lint
-   ```
-   The human approves the spec on the tracker (on GitHub, the `ready-for-agent` label). That is the spec gate, and the session can end.
-2. Start the run, in the repo:
-   ```
-   CLAUDE_CODE_EFFORT_LEVEL=medium claude --bg --name spec-400 \
-     --agent factory-orchestrator "Run the factory on issue #400"
-   ```
-   `--agent` makes the whole session that agent, whose definition sets `model: sonnet` and has no edit tools. `--bg` starts it as a background session and returns at once. The variable sets effort because frontmatter `effort` is documented for subagents only.
-3. The run. The orchestrator reads #400 and sees T1, so the builder is Opus 5.5 at medium. The builder works the change plan slice by slice on a branch. Reviewer subagents (Codex, plus Claude lenses on Sonnet) return findings to the same builder, up to 3 rounds. The verifier runs the acceptance checks on base and branch (Haiku for mechanical checks, Sonnet for judgment) and saves the evidence. The orchestrator opens a draft PR with the evidence and keeps `STATUS.md` and the tracker item current. If a stop rail fires, it stops and reports as §5.8 says.
-4. Checking in, optional:
-   ```
-   claude agents        # background sessions and their state
-   claude logs <id>     # what the run has done so far
-   claude attach <id>   # open it as a chat; the run becomes attended
-   claude stop <id>     # end it
-   ```
-5. Merge gate. The human reads the draft PR and its evidence, then merges it or sends it back.
-
-Limits:
-- `--bg` runs on the local machine, so the run stops if the machine sleeps or shuts down. A run that must survive that goes to a cloud session instead. Phase 7 decides which.
-- Phase 7 confirms that `--bg`, `--agent` and the effort variable combine in one command, and that the background session can run Codex for review.
-- The `factory-orchestrator` agent is `chief-orchestrator`, slimmed (Phase 7). Today's version still dispatches the retired `implementer`.
-- On a locked-down machine the background session is Claude Code itself, so it adds no script.
+How to run it, attended or unattended, with the exact commands and what each needs, is in [`../agents/software-factory.md`](../agents/software-factory.md).
 
 Explicitly no extra personas such as designer, ops, security lead or PM. The Minecraft run, the recap author's own persona trial and Anthropic's research all show persona proliferation turning into bureaucracy. Security and performance stay as reviewer lenses that switch on by trigger, as they do today.
 

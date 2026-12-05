@@ -16,6 +16,9 @@ modules, and ownership is expressed by the directory rather than inferred from s
 - `agents/` — the source of truth for current user-scope agent definitions, projected to
   Claude Code.
 
+How to use these skills and agents together, from a spec to a draft PR, is in
+[`../docs/agents/software-factory.md`](../docs/agents/software-factory.md).
+
 Claude-native skills and projected support content live in `../claude/skills/`; Codex-native
 variants belong in `../codex/skills/`; Pi-native variants remain in `../pi/skills/`.
 
