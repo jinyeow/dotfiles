@@ -1,0 +1,11 @@
+fixture	ac	result	regression	proof_level	expected	match
+good	AC1	pass	false	4	pass	yes
+good	AC2	pass	false	5	pass	yes
+missing-tool	AC1	pass	false	4	pass	yes
+missing-tool	AC2	fail	true	4	fail	yes
+missing-tool	AC3	pass	false	3	pass	yes
+quote-pairing	AC1	pass	false	4	pass	yes
+quote-pairing	AC2	pass	false	5	pass	yes
+quote-pairing	AC3	fail	true	5	fail	yes
+regression	AC1	pass	false	4	pass	yes
+regression	AC2	fail	true	5	fail	yes

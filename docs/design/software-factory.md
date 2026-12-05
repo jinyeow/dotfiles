@@ -1,6 +1,6 @@
 # Software Factory: design and plan
 
-Date: 2026-12-03 · Status: accepted design; Phases 0a to 4 implemented. Decisions: [ADR](../adr/software-factory-principles-and-gates.md).
+Date: 2026-12-03 · Status: accepted design; Phases 0a to 5 implemented. Decisions: [ADR](../adr/software-factory-principles-and-gates.md).
 
 ---
 
@@ -537,6 +537,20 @@ What the run shows:
 - The single reviewer missed two MED problems that the judges found: a quote cross-pairing bypass in #177, and a SessionStart hook registered where pwsh is absent in #240. The baseline's multi-lens review had flagged the #177 bypass class. The loss on #240 comes from this miss.
 
 Caveats. One run per issue, on four issues. The review was one Sonnet context with the current rubric, not `code-review`'s lenses and validators, so its cost ($1.53 over five rounds) and its misses do not compare with the baseline's review. The builder followed the Phase 2 rule of fixing blocking findings only, so the scope gain is not the routing's alone. The #240 build figure includes its fix round, because one transcript holds both.
+
+## Phase 5 status (2026-12-05)
+
+Phase 5 is done. The risk tier was already in the spec template (Phase 3), so the work went into the three skills that verify:
+- `prove-it` sets the depth by tier and defines the verifier. T0 has no separate verifier: the builder's slice gate checks are the evidence. At T1 a fresh verifier per acceptance criterion runs its case on base and branch (Haiku for a mechanical pass condition, Sonnet for judgment) and returns one evidence row; a failure is a blocking finding, and a criterion that passed on base is a regression. T2 adds Opus for judgment and a human review of the evidence before merge.
+- `refine-until-ready` skips the prove step at T0, starts the verifiers on cycle 1 at T1 and T2, and reruns their cases each later cycle. A new verify rail stops the loop when a criterion still fails after two fix attempts.
+- `implement` records each criterion's command and result as the T0 evidence, and at T2 reports the human gate and opens any PR as a draft. The chain now runs `prove-it` on its own only for a T0 change someone wants proof of.
+- Review depth stays the same at every tier (decided 2026-12-05), though the Phase 4 run's one-context reviewer missed two MED bugs on T1 issues.
+
+The check:
+- T1 fixtures are caught. [`evals/verify-tiers/`](../../evals/verify-tiers/) holds three seeded T1 changes whose own tests pass while one acceptance criterion fails on the branch: the two bugs the Phase 4 reviewer missed (quote cross-pairing in a guard, a pwsh hook registered without pwsh) and a dropped default. One Haiku verifier per criterion got all 10 results right: the 3 seeded failures failed, each flagged as a regression, and the 7 other criteria passed, including every criterion of a fourth, correct change.
+- T0 runs skip the verifier with no drop in AC pass rate. Phase 5 does not change the T0 path, so this rests on the Phase 4 run of #292, the one T0 issue: no verifier ran, and it passed 4 of 4 acceptance criteria, as the baseline did.
+
+Caveats. One run per criterion. The fixtures are small shell scripts, and their pass conditions are mechanical, so the judgment verifiers (Sonnet at T1, Opus at T2) were not exercised. A verifier catches only what an acceptance criterion states: the two Phase 4 misses are caught here because the fixture specs name those cases, so the spec stage must still think of them.
 
 Deferred, revisited per model release: long-lived leads, build swarms, persona roles.
 
