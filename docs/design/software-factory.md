@@ -643,4 +643,4 @@ Phase 6 is done. `retro` is now the correction loop: it mines reverts, fix commi
 
 The run on this repo found one class to land first: instructions that name a skill that does not exist. Renames left such references behind more than once (the `ultracode` references in 3c769c5, and the Phase 4 rename 0f24fa5, which left `/to-tickets` in the router). `tests/skill-references.Tests.ps1` checks every slash command, Skill tool call and `SKILL.md` link in the agent instructions. It fails at 0f24fa5 and passes at its parent; it also failed on the branch head until the router fix in the same commit. It catches slash references only, so the bare `ultracode` mentions 3c769c5 removed would not have tripped it.
 
-Candidate for the next run: stale repository paths in instruction and README text (#149, the `shared/agents/` fix, #242).
+The second class, stale repository paths in Markdown, landed as `tests/doc-paths.Tests.ps1`. It fails at the parents of cbf260a and 9965d1b on exactly the paths those commits fixed, and passes on the branch head. A path in a runtime home folder, such as the `~/.codex` claim #149 fixed, is outside what a repository check can see.
