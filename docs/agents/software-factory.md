@@ -101,7 +101,7 @@ opinion in an unattended run has not been tested.
 ## When something goes wrong
 
 - A run stopped at a rail: `STATUS.md` says what to decide. A change to the objective, criteria,
-  non-goals or scope is a spec change: amend the spec through `/formalize-spec` and approve it
-  again.
+  non-goals or scope is a spec change: amend the spec through `/formalize-spec`, bring the plan
+  back in line with `/to-change-plan`, and approve it again.
 - A rule the agents keep breaking: `/retro` mines the history for repeated mistakes and turns
   each class into a check.

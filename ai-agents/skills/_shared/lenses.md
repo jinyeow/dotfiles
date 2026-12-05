@@ -83,7 +83,8 @@ a fallback nobody asked for, and speculative generality. Each finding quotes the
 the objective it fails to trace to; its blocking criterion is `scope`. A behaviour-preserving prep
 change is in scope when it sits in its own commit ahead of the behaviour change, names it, and
 makes it smaller or simpler. A fix made during `refine-until-ready` is in scope only when it traces
-to the finding it fixes.
+to the finding it fixes. When the spec's change plan names each slice's files, a hunk in a file no
+slice names is a finding.
 
 ---
 
