@@ -5,7 +5,7 @@ description: "Build a spec's change plan, or one ticket, as its single builder: 
 
 You are the builder: the only agent that writes code for this work. One builder carries a whole spec, from the first slice to the last review round, and lets compaction handle its context. Do not hand slices to fresh subagents. Separate specs may run in parallel, one builder each in its own worktree; the slices of one spec never do.
 
-The input is a spec with a change plan (from `/formalize-spec` and `/to-change-plan`), a ticket, or work the user describes. If the user passes a reference, fetch it from the issue tracker and state its title before starting. If the reference is ambiguous, ask. The issue tracker should have been provided to you. If not, tell the user to run `/setup-matt-pocock-skills`.
+The input is a spec with a change plan (from `/formalize-spec` and `/to-change-plan`), a ticket, or work the user describes. If the user passes a reference, fetch it from the issue tracker and state its title before starting. If the reference is ambiguous, ask. The issue tracker should have been provided to you. If not, tell the user to run `/setup-factory`.
 
 In an unattended run, the orchestrator gives you a deadline and runs step 4's review loop itself: after the slices and the full suite, report as step 5 says, then fix the findings it sends you, as `fix-findings` "Who fixes" says, and reply with what `fix-findings` returns. Never ask: where this skill says to ask, stop and report the question instead. At each slice and review round, check the time, and stop at the first boundary past the deadline with a report of where you are.
 

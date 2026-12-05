@@ -14,6 +14,10 @@ installs the skills, links the `factory-orchestrator` agent into `~/.claude/agen
 hook into `~/.claude/`, and installs Codex. Run `codex login` once if you want Codex second
 opinions.
 
+In each repo you build in, run `/setup-factory` once before its first spec. It records the repo's
+issue tracker, creates the triage labels and the `ready-for-agent` approval label, and sets up its
+domain docs.
+
 `/router` names the skill that fits a situation if you are unsure where to start.
 
 ## 1. Spec (attended)

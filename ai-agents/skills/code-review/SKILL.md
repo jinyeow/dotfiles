@@ -14,7 +14,7 @@ Read these contracts before you start:
 - [`../_shared/findings-schema.md`](../_shared/findings-schema.md) has the record schema and the store rules.
 - [`../_shared/reviewer-models.md`](../_shared/reviewer-models.md) has the reviewer models, when to escalate, and the read-only Codex call shape.
 
-The issue tracker should have been provided to you. If not, tell the user to run `/setup-matt-pocock-skills`.
+The issue tracker should have been provided to you. If not, tell the user to run `/setup-factory`.
 
 ```
 /code-review [ref-or-range | --pr <n-or-url>]

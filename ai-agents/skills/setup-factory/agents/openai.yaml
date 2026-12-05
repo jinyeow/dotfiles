@@ -1,0 +1,5 @@
+interface:
+  display_name: "Setup Factory"
+  short_description: "Configure a repo for the software factory"
+policy:
+  allow_implicit_invocation: false

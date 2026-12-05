@@ -156,7 +156,7 @@ The table is written by hand. `tests/agent-skills.Tests.ps1` fails when a skill 
 | `to-pullrequest` | local | Open a GitHub or Azure DevOps PR with a body run through `write` |
 | `wrapup` | local | Two-question self-review before clearing or ending a session |
 | `retro` | mattpocock/skills | The correction loop: repeated mistakes become checks at the highest layer |
-| `setup-matt-pocock-skills` | mattpocock/skills | Write `docs/agents/` (issue tracker, triage labels, domain docs) for the engineering skills |
+| `setup-factory` | local | Write `docs/agents/` (issue tracker, triage and approval labels, domain docs) for the factory and the engineering skills |
 | `triage` | mattpocock/skills | State-machine triage of issues/PRs you didn't create |
 | `diagnosing-bugs` | mattpocock/skills | Diagnosis loop for hard bugs and regressions |
 | `wayfinder` | mattpocock/skills | Chart a huge, foggy effort as a map of investigation tickets |

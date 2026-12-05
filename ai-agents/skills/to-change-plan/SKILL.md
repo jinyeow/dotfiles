@@ -9,7 +9,7 @@ disable-model-invocation: true
 Break a spec, plan, or conversation into a **change plan**: an ordered stack of slices that one
 builder works through in order, each small enough to review and revert on its own.
 
-The issue tracker and triage label vocabulary should have been provided to you. If not, tell the user to run `/setup-matt-pocock-skills`.
+The issue tracker and triage label vocabulary should have been provided to you. If not, tell the user to run `/setup-factory`.
 
 ## Process
 

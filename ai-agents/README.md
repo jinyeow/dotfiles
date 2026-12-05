@@ -84,8 +84,8 @@ upstream's `ask-matt`.
 - **`retro`** — The correction loop: turns repeated mistakes into checks at the highest layer, one class per change.
 - **`rfc`** — Draft and create an Azure DevOps "Request for Change RFC" work item in the configured work project.
 - **`router`** — Ask which skill or flow fits your situation, or route a review to the right reviewer.
+- **`setup-factory`** — Configure this repo for the software factory and the engineering skills: set up its issue tracker, its triage and approval labels, and its domain doc layout.
 - **`setup-home-repo`** — Set up or adopt a Home Repo (`gateroom`) for a workspace on any machine, in four steps with an approval gate before any change.
-- **`setup-matt-pocock-skills`** — Configure this repo for the engineering skills: set up its issue tracker, triage label vocabulary, and domain doc layout.
 - **`tdd`**: Test-driven development. `references/` holds the PowerShell, C# and Azure Bicep mechanics; the Bicep gates need the **Bicep CLI** on PATH and the **PSRule.Rules.Azure** module (`Install-Module PSRule.Rules.Azure -Scope CurrentUser`) and run offline.
 - **`teach`** — Teach the user a new skill or concept, within this workspace.
 - **`techdebt`** — Inventory non-architectural tech debt and hand approved findings to to-change-plan.

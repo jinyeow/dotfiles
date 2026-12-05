@@ -164,4 +164,4 @@ Off the flows entirely.
 
 ## Precondition
 
-`/setup-matt-pocock-skills`: run before your first engineering flow to configure the issue tracker, triage labels, and doc layout the other skills assume. Custom issue trackers also work.
+`/setup-factory`: run before your first spec in a repo to configure the issue tracker, the triage and approval labels, and the doc layout the other skills assume. Custom issue trackers also work.
