@@ -25,7 +25,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "printf '%s\\n' '{\"systemMessage\":\"Skill chain: /requirements-gathering → [/council] → /formalize-spec → [/to-hld] → /to-change-plan → /critique-spec → /implement → [/prove-it] → [/cross-examine] → /to-pullrequest. Type /i-have-adhd for ADHD mode.\"}'",
+            "command": "printf '%s\\n' '{\"systemMessage\":\"Spec: /requirements-gathering → [/council] → /formalize-spec → [/to-hld] → /to-change-plan → /critique-spec → your approval adds ready-for-agent. Build: /implement → [/prove-it] → [/cross-examine] → /to-pullrequest, or unattended: claude --agent factory-orchestrator. Guide: docs/agents/software-factory.md. Type /i-have-adhd for ADHD mode.\"}'",
             "shell": "bash"
           }
         ]

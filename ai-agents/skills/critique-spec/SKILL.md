@@ -1,6 +1,6 @@
 ---
 name: critique-spec
-description: Lint a spec against the spec contract (acceptance criteria with commands and pass conditions, a baseline, sign-off for a one-way door, a change plan that carries every criterion), then stress-test the spec and its change plan against the project's domain model before any code is written — terminology drift, wrong bounded context, ADR contradictions, bad dependency edges, reinvented concepts, workarounds a reshape would remove. Use after to-change-plan and before implement, on a spec and its change plan or a ticket set, or when the user asks to critique, lint, pressure-test, or sanity-check a spec or plan.
+description: Lint a spec against the spec contract (acceptance criteria with commands and pass conditions, a baseline, sign-off for a one-way door, a change plan that carries every criterion), then stress-test the spec and its change plan against the project's domain model before any code is written — terminology drift, wrong bounded context, ADR contradictions, bad dependency edges, reinvented concepts, workarounds a reshape would remove. Then asks the user to approve the spec, and labels it `ready-for-agent` on their yes. Use after to-change-plan and before implement, on a spec and its change plan or a ticket set, or when the user asks to critique, lint, pressure-test, or sanity-check a spec or plan.
 metadata:
   status: trial
 ---
@@ -126,6 +126,15 @@ When a resolution sharpens a term, update `GLOSSARY.md` inline using
 [domain-modeling's GLOSSARY-FORMAT.md](../domain-modeling/GLOSSARY-FORMAT.md).
 
 If the critic returned "No objections," say so in one line and move on. Don't pad it.
+
+### 5. Ask for approval
+
+For a spec on the issue tracker, once the lint passes and every pushback is resolved, ask the
+user to approve the spec for building: name its objective, risk tier and number of slices, and
+say that approval lets an unattended run build it. On their yes, add the `ready-for-agent` label
+to the spec's issue, as `docs/agents/issue-tracker.md` says. Without a yes, add no label. For a
+ticket set or a spec file, skip this step: `to-change-plan` labels tickets, and a spec file the
+user names to a run is approved by naming it.
 
 `requirements-gathering` is a full interactive re-grill of the design; `critique-spec` is a
 single-pass, silent-by-default gate — one critic, real conflicts only, then straight back to the
