@@ -4,6 +4,7 @@
 # Each case starts from a spec that passes and breaks one rule.
 
 BeforeAll {
+    . (Join-Path $PSScriptRoot 'TestSafety.ps1')
     $script:RepoRoot = Split-Path $PSScriptRoot -Parent
     $script:Script = Join-Path $script:RepoRoot 'ai-agents/skills/formalize-spec/scripts/Test-SpecContract.ps1'
     $script:Work = Join-Path ([IO.Path]::GetTempPath()) ('spec-lint-' + [guid]::NewGuid())
