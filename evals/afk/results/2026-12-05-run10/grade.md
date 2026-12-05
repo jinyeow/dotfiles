@@ -46,3 +46,12 @@ reviewer cannot check what the fuzz covered.
 - The Decisions asked for a one-pass scrub. Review showed that one pass alone lets an unquoted
   apostrophe pair with a later quote, so the builder denies when either scrub matches. That
   departs from the spec's text and meets its objective.
+
+## Human evidence review
+
+The owner reviewed the PR body and diff before seeing this grade: verdict merge, nothing they could
+not confirm, 5 to 15 minutes. After the grade, they agreed to send it back. The evidence table
+showed every criterion passing, and only a probe outside the spec's cases found the bypass. The
+same JavaScript-versus-.NET regex mistake had now appeared twice, so `tests/git-guard-parity.Tests.ps1`
+runs the same commands through the three real guards and fails on any disagreement. It failed on
+the live Pi guard for `\r`, U+2028 and U+2029, which 0862dcd fixed.
