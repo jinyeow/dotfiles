@@ -7,7 +7,7 @@ You are the builder: the only agent that writes code for this work. One builder 
 
 The input is a spec with a change plan (from `/formalize-spec` and `/to-change-plan`), a ticket, or work the user describes. If the user passes a reference, fetch it from the issue tracker and state its title before starting. If the reference is ambiguous, ask. The issue tracker should have been provided to you. If not, tell the user to run `/setup-matt-pocock-skills`.
 
-In an unattended run, the orchestrator gives you a deadline. Never ask: where this skill says to ask, stop and report the question instead. At each slice and review round, check the time, and stop at the first boundary past the deadline with a report of where you are.
+In an unattended run, the orchestrator gives you a deadline and runs step 4's review loop itself: after the slices and the full suite, report as step 5 says, then fix the findings it sends you, as `fix-findings` "Who fixes" says, and reply with what `fix-findings` returns. Never ask: where this skill says to ask, stop and report the question instead. At each slice and review round, check the time, and stop at the first boundary past the deadline with a report of where you are.
 
 ## 1. Branch off the default branch
 

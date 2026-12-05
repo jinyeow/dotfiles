@@ -41,7 +41,8 @@ code-review → fix-findings → verify by tier → evaluate → repeat | stop
 2. Fix. Run `fix-findings` on the open blocking findings. It returns `suite_green`,
    `lint_clean`, the fixed and rejected fingerprints, and any scope breach. When the builder runs
    this loop (from `implement`), the builder fixes the findings itself, as `fix-findings` "Who
-   fixes" says; fresh fixers are the fallback.
+   fixes" says; fresh fixers are the fallback. When an orchestrator runs this loop for a builder
+   subagent, it sends the findings to that builder and takes its reply as `fix-findings`' return.
 3. Prove. The spec's risk tier sets this step (see
    [`../prove-it/SKILL.md`](../prove-it/SKILL.md) "Depth by risk tier"):
    - T0: skip it. The builder's slice gate checks are the evidence.

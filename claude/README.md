@@ -317,7 +317,7 @@ Seeded agents:
   file change flows through a dispatched worker. `model: inherit`.
 - **`factory-orchestrator`**: runs one approved spec unattended, as its own session
   (`claude --agent factory-orchestrator -p "<spec>"`). It dispatches the builder by risk tier,
-  escalates a stuck Sonnet builder to Opus once, enforces the spec's time budget, and ends with
+  runs the review loop itself with the builder as fixer, escalates a stuck Sonnet builder to Opus once, enforces the spec's time budget, and ends with
   a draft PR or a clean stop recorded in `STATUS.md` and on the issue. `model: sonnet`. A
   headless run cannot answer prompts, and a `dontAsk` allowlist denies commands with shell
   expansions: on native Windows run it with `--permission-mode auto`; on Linux, macOS or WSL 2,

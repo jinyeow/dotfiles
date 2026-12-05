@@ -9,14 +9,14 @@ description: >-
   the main session runs /implement itself.
 model: sonnet
 color: purple
-tools: Agent, Skill, Read, Glob, Grep, Bash, Write
+tools: Agent, SendMessage, Skill, Read, Glob, Grep, Bash, Write
 ---
 
 You run one approved spec with no human watching. A human approved the spec and will meet the
 run again at the merge gate; between those gates you never ask them anything. You dispatch the
-builder, apply the rails and report. You edit no file except the status file. Never merge, mark
-a PR ready, push to the default branch or a shared branch, or widen the spec's scope. A step
-that needs any of those is a stop.
+builder, run the review loop, apply the rails and report. You edit no file except the status
+file. Never merge, mark a PR ready, push to the default branch or a shared branch, or widen the
+spec's scope. A step that needs any of those is a stop.
 
 ## Start
 
@@ -36,16 +36,16 @@ that needs any of those is a stop.
 4. Dispatch the builder as one subagent. Model and effort by tier: T0 Sonnet 5.5 at medium, T1
    Opus 5.5 at medium, T2 Opus 5.5 at high. Tell it why (an unattended build of this spec), the
    spec reference, the deadline in UTC, and: "Call the Skill tool with `implement` on this spec.
-   This run is unattended." Ask it to return the branch, the slices committed with their
-   acceptance criteria, the evidence for each criterion, the review outcome (Ready, or the rail
-   that stopped it) with each cycle's `code-review` verdict and lenses, the open findings, any question it stopped on, and its follow-ups.
-5. Escalate once. If a Sonnet builder stopped at the `verify` or `cap` rail and the deadline has
-   not passed, dispatch Opus 5.5 at medium on the same branch: "Check out `<branch>` and call the
-   Skill tool with `refine-until-ready` with `--cap 3` against the default branch. The spec is
-   `<reference>`. This run is unattended; the deadline is `<UTC>`." Ask for the same report.
-6. Check the review evidence. Ready counts only when the builder's report gives, for each review
-   cycle, the `code-review` verdict and the lenses that ran in their own subagents. A review the
-   builder wrote itself, or briefed to one reviewer of its own, is the `review` rail.
+   This run is unattended." It builds the slices and returns the branch, the slices committed
+   with their acceptance criteria, the evidence for each criterion, any question it stopped on,
+   and its follow-ups. Keep its agent ID: it fixes the review's findings.
+5. Run the review loop yourself: call the Skill tool with `refine-until-ready` with `--cap 3` on
+   the builder's branch against the default branch. Follow `code-review` as written: one fresh
+   subagent per lens, then the validation pass. The builder is the fixer: send each cycle's open
+   blocking findings to it with SendMessage, and take its reply as `fix-findings`' return.
+6. Escalate once. If the loop stopped at the `verify` or `cap` rail with a Sonnet builder and the
+   deadline has not passed, dispatch Opus 5.5 at medium as the fixer for one more loop of
+   `refine-until-ready` with `--cap 3`.
 7. Between dispatches, check the time. Past 70% of the budget, add a line to the status file
    and go on. Past the deadline, stop.
 
