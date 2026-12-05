@@ -1,6 +1,6 @@
 # Software Factory: design and plan
 
-Date: 2026-12-03 · Status: accepted design; Phases 0a to 5 implemented. Decisions: [ADR](../adr/software-factory-principles-and-gates.md).
+Date: 2026-12-03 · Status: accepted design; Phases 0a to 6 implemented. Decisions: [ADR](../adr/software-factory-principles-and-gates.md).
 
 ---
 
@@ -636,3 +636,11 @@ Engineering practices
 - Amazon 2016 shareholder letter (one-way and two-way doors): https://www.aboutamazon.com/news/company-news/2016-letter-to-shareholders
 
 Caveat: the OpenAI pages, the Minecraft report, cognition.ai and the GitHub blog were read from search snippets only.
+
+## Phase 6 status (2026-12-05)
+
+Phase 6 is done. `retro` is now the correction loop: it mines reverts, fix commits, findings-store findings, repeated user corrections and workaround comments; groups mistakes seen twice into classes; picks the highest layer for each; and lands one class per change, with the check failing on the commit that made the mistake and passing on its parent. It deletes the prose rule the check replaces and updates the rule-to-enforcer table.
+
+The run on this repo found one class to land first: instructions that name a skill that does not exist. Renames left such references behind more than once (the `ultracode` references in 3c769c5, and the Phase 4 rename 0f24fa5, which left `/to-tickets` in the router). `tests/skill-references.Tests.ps1` checks every slash command, Skill tool call and `SKILL.md` link in the agent instructions. It fails at 0f24fa5 and passes at its parent; it also failed on the branch head until the router fix in the same commit. It catches slash references only, so the bare `ultracode` mentions 3c769c5 removed would not have tripped it.
+
+Candidate for the next run: stale repository paths in instruction and README text (#149, the `shared/agents/` fix, #242).
