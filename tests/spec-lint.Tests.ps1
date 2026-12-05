@@ -57,6 +57,8 @@ PSScriptAnalyzer reports nothing new; every Pester test passes.
 
 1. [behaviour] Trim the name in `Get-Greeting` (AC1, AC2)
 '@
+    # A Windows checkout gives this file CRLF line endings; Set-Section matches LF.
+    $script:ValidSpec = $script:ValidSpec -replace "`r`n", "`n"
 
     function Invoke-Lint
     {
