@@ -135,9 +135,11 @@ function onDefaultBranch(cwd: string, optOut: string): boolean {
 	return Boolean(branch && defaultRef && branch === defaultRef.replace(/^origin\//, ""));
 }
 
+// The escape takes any character but \n, as .NET's and Perl's `.` do in the other two guards:
+// JavaScript's `.` also refuses \r, U+2028 and U+2029.
 function scrubQuoted(command: string, keepQuoted: RegExp): string {
 	return command.replace(
-		/"((?:\\.|[^"\\])*)"|'([^']*)'/g,
+		/"((?:\\[^\n]|[^"\\])*)"|'([^']*)'/g,
 		(_match: string, doubleQuoted: string | undefined, singleQuoted: string | undefined) => {
 			const inner = doubleQuoted !== undefined ? doubleQuoted : singleQuoted ?? "";
 			return keepQuoted.test(inner) ? inner : "";

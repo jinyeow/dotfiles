@@ -111,6 +111,7 @@ show it failing on the real mistake, and delete the prose rule it replaces. `/re
 | Rule | Enforcer | Layer |
 | --- | --- | --- |
 | No destructive git command (force push, `reset --hard`, `clean -f`, `branch -D`, whole-tree checkout or restore) | `ai-agents/_shared/destructive-git-rules.json`, read by the Claude, Codex and Pi guards | Hook |
+| The Claude, Codex and Pi git guards decide every command alike, whatever their regex dialects | `tests/git-guard-parity.Tests.ps1` | Test, CI |
 | No agent commit or push on a repo's default branch, unless I set `git config agent.allowDefaultBranch true` in that repo (Claude asks; Codex and Pi block) | The same guards, from the rules file's `defaultBranchGuard` | Hook |
 | No AI or co-author references in commits, PRs and work items | The AI-reference guards for Claude, Codex and Pi | Hook |
 | Every skill that agent instructions name, as a slash command, a Skill tool call or a `SKILL.md` link, exists | `tests/skill-references.Tests.ps1` | Test, CI |
