@@ -1,6 +1,6 @@
 ---
 name: critique-spec
-description: Lint a spec against the spec contract (acceptance criteria with commands and pass conditions, a baseline, sign-off for a one-way door), then stress-test the spec and its change plan against the project's domain model before any code is written — terminology drift, wrong bounded context, ADR contradictions, bad dependency edges, reinvented concepts, workarounds a reshape would remove. Use after to-change-plan and before implement, on a spec and its change plan or a ticket set, or when the user asks to critique, lint, pressure-test, or sanity-check a spec or plan.
+description: Lint a spec against the spec contract (acceptance criteria with commands and pass conditions, a baseline, sign-off for a one-way door, a change plan that carries every criterion), then stress-test the spec and its change plan against the project's domain model before any code is written — terminology drift, wrong bounded context, ADR contradictions, bad dependency edges, reinvented concepts, workarounds a reshape would remove. Use after to-change-plan and before implement, on a spec and its change plan or a ticket set, or when the user asks to critique, lint, pressure-test, or sanity-check a spec or plan.
 metadata:
   status: trial
 ---
@@ -39,8 +39,13 @@ text at fault:
 - The door type is neither `one-way` nor `two-way`, or gives no reason.
 - A one-way door has no `Sign-off:` line naming who signed it off and the date.
 - The risk tier is not `T0`, `T1` or `T2`, or gives no reason.
+- A Change plan line is not a slice in the form `N. [kind] title (AC IDs)` with kind `tidy`,
+  `behaviour` or `cleanup`, or the slices are not numbered 1 to N in order.
+- A slice names an acceptance criterion ID the spec does not have.
+- An acceptance criterion is carried by no slice.
 
-A rejected spec goes back to `formalize-spec` to fill the gaps; for a gap only the user can close
+A spec that breaks a Change plan rule goes back to `to-change-plan`. Any other rejected spec goes
+back to `formalize-spec` to fill the gaps; for a gap only the user can close
 (a sign-off, a pass condition nobody agreed), ask them. Do not run the critic on a rejected spec.
 A spec that passes every rule gets one line: `Lint: pass.`
 
