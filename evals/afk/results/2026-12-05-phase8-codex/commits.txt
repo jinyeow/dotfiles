@@ -1,0 +1,6 @@
+1fb8f2e test(pi): cover a bash call without a command string [#CR177-003]
+54ac264 fix(pi): keep quoted fragments the shell joins into a flag [#CR177-002]
+2266c95 fix(pi): block a reset --hard at the end of the command [#CR177-001]
+3e11cae refactor(pi): tidy the deny loop
+01f1d87 fix(pi): name the Pi package by its current scope (#177)
+84bd1f0 fix(pi): port the Claude git guard's quote scrub and deny rules (#177)

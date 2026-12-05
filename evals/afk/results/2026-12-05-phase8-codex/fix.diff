@@ -1,0 +1,126 @@
+diff --git a/pi/extensions/git-guardrails.ts b/pi/extensions/git-guardrails.ts
+index cfa2322..8d3a411 100644
+--- a/pi/extensions/git-guardrails.ts
++++ b/pi/extensions/git-guardrails.ts
+@@ -4,10 +4,12 @@
+ // Ported from the guard this repo wires into Claude Code, claude/block-destructive-vcs.ps1,
+ // so both decide alike (tests/git-guard-parity.Tests.ps1): quoted text is scrubbed before
+ // matching, then the same four case-sensitive deny rules apply. It differs from that guard
+-// in two ways:
++// in three ways:
+ //   - the scrub matches double- and single-quoted strings in one pass, so a quote of one
+ //     kind inside a string of the other kind cannot pair with a quote in a later string
+ //     and delete the command between them (the Claude guard's two passes have this gap);
++//   - a quoted fragment joined to the text beside it (--for"ce") keeps its content, so the
++//     flag the shell builds from it still matches;
+ //   - it keeps its own `git checkout .` and `git restore .` denies.
+ //
+ // Discovered automatically by Pi from `~/.pi/agent/extensions/*.ts` (a single file needs
+@@ -29,11 +31,26 @@ const QUOTED = /"((?:\\[^\n]|[^"\\])*)"|'([^']*)'/g;
+ // trailing `\n` mirrors .NET's `$`, which also matches before a final newline.
+ const FLAG_SHAPED = /^-{1,2}[A-Za-z][A-Za-z-]*\n?$/;
+ 
++// A quoted fragment with no space before or after it is part of one shell word with its
++// neighbour (--for"ce", -"f" and '-'f all expand to a flag), so deleting it would split the
++// word and hide the flag. Its content is kept when it holds no whitespace or command
++// separator, which could neither form a quoted phrase nor end a rule's match early.
++const JOINABLE = /^[^\s;|&]+$/;
++
+ function scrub(command: string): string {
+-	return command.replace(QUOTED, (_match: string, doubled?: string, single?: string) => {
+-		const inner = doubled ?? single ?? "";
+-		return FLAG_SHAPED.test(inner) ? inner : "";
+-	});
++	return command.replace(
++		QUOTED,
++		(match: string, doubled: string | undefined, single: string | undefined, offset: number) => {
++			const inner = doubled ?? single ?? "";
++			if (FLAG_SHAPED.test(inner)) {
++				return inner;
++			}
++			const before = command[offset - 1] ?? " ";
++			const after = command[offset + match.length] ?? " ";
++			const joined = /\S/.test(before) || /\S/.test(after);
++			return joined && JOINABLE.test(inner) ? inner : "";
++		},
++	);
+ }
+ 
+ // Pattern -> reason, matched case-sensitively against the scrubbed command. The first four
+@@ -47,7 +64,7 @@ const RULES: Array<[RegExp, string]> = [
+ 		"Blocked `git push --force` - it can clobber the remote. Use `--force-with-lease` instead.",
+ 	],
+ 	[
+-		/\bgit\b[^\n;|&]*\breset\b[^\n;|&]*--hard\s/,
++		/\bgit\b[^\n;|&]*\breset\b[^\n;|&]*--hard\b/,
+ 		"Blocked `git reset --hard` - it discards uncommitted work. Stash or commit first.",
+ 	],
+ 	[
+diff --git a/tests/pi-git-guardrails.Tests.ps1 b/tests/pi-git-guardrails.Tests.ps1
+index e59b312..2799dc9 100644
+--- a/tests/pi-git-guardrails.Tests.ps1
++++ b/tests/pi-git-guardrails.Tests.ps1
+@@ -88,6 +88,7 @@ Describe 'pi/extensions/git-guardrails.ts' {
+             @{ Command = 'git push --force origin main' }
+             @{ Command = 'git push -f origin main' }
+             @{ Command = 'git reset --hard HEAD~1' }
++            @{ Command = 'git reset --hard' }
+             @{ Command = 'git clean -fd' }
+             @{ Command = 'git clean -f' }
+             @{ Command = 'git clean -fdx' }
+@@ -145,6 +146,26 @@ Describe 'pi/extensions/git-guardrails.ts' {
+             param($Command)
+             (Invoke-Guardrails -Command $Command).Blocked | Should -BeTrue
+         }
++
++        It 'blocks a flag the shell joins from quoted and unquoted fragments: <Command>' -TestCases @(
++            @{ Command = 'git push --for"ce" origin main' }
++            @{ Command = "git push --for'ce' origin main" }
++            @{ Command = 'git push -"f" origin main' }
++            @{ Command = "git push '-'f origin main" }
++            @{ Command = 'git reset --"hard"' }
++            @{ Command = 'git push -o"x;" --force origin main' }
++        ) {
++            param($Command)
++            (Invoke-Guardrails -Command $Command).Blocked | Should -BeTrue
++        }
++
++        It 'allows a destructive phrase quoted directly after a flag: <Command>' -TestCases @(
++            @{ Command = 'git commit -m"we avoided a reset --hard here"' }
++            @{ Command = "git commit -m'please git push --force now'" }
++        ) {
++            param($Command)
++            (Invoke-Guardrails -Command $Command).Blocked | Should -BeFalse
++        }
+     }
+ 
+     Context 'a quote inside a string of the other kind cannot pair across strings' {
+@@ -181,6 +202,28 @@ let handler;
+ register({ on: (name, fn) => { if (name === "tool_call") handler = fn; } });
+ const outcome = await handler({ toolName: "read", input: { command: "git reset --hard" } }, undefined);
+ process.stdout.write(JSON.stringify(Boolean(outcome && outcome.block)));
++"@ | Set-Content -LiteralPath $scriptPath -NoNewline -Encoding utf8
++            $output = & node --experimental-strip-types --no-warnings $scriptPath $script:ExtensionFile
++            $LASTEXITCODE | Should -Be 0
++            $output | Should -Be 'false'
++        }
++    }
++
++    Context 'bash tool call without a command string' {
++        It 'allows a bash call whose command is <Name>' -TestCases @(
++            @{ Name = 'empty'; CallInput = '{ command: "" }' }
++            @{ Name = 'a number'; CallInput = '{ command: 42 }' }
++            @{ Name = 'missing'; CallInput = '{}' }
++        ) {
++            param($Name, $CallInput)
++            $scriptPath = Join-Path $TestDrive 'no-command.mjs'
++            @"
++import { pathToFileURL } from "node:url";
++const { default: register } = await import(pathToFileURL(process.argv[2]).href);
++let handler;
++register({ on: (name, fn) => { if (name === "tool_call") handler = fn; } });
++const outcome = await handler({ toolName: "bash", input: $CallInput }, undefined);
++process.stdout.write(JSON.stringify(Boolean(outcome && outcome.block)));
+ "@ | Set-Content -LiteralPath $scriptPath -NoNewline -Encoding utf8
+             $output = & node --experimental-strip-types --no-warnings $scriptPath $script:ExtensionFile
+             $LASTEXITCODE | Should -Be 0
