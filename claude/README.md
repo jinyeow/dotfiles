@@ -320,7 +320,9 @@ Seeded agents:
   escalates a stuck Sonnet builder to Opus once, enforces the spec's time budget, and ends with
   a draft PR or a clean stop recorded in `STATUS.md` and on the issue. `model: sonnet`. A
   headless run cannot answer prompts, and a `dontAsk` allowlist denies commands with shell
-  expansions, so run it with the sandbox on and `autoAllowBashIfSandboxed` (see `evals/afk/`).
+  expansions: on native Windows run it with `--permission-mode auto`; on Linux, macOS or WSL 2,
+  with the sandbox on and `autoAllowBashIfSandboxed`. It needs a subagent depth of at least 2
+  (`CLAUDE_CODE_MAX_SUBAGENT_SPAWN_DEPTH`, default 3). See `evals/afk/`.
 
 ## Install
 

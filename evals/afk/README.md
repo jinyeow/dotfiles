@@ -43,11 +43,14 @@ unattended run on one eval issue completes, or stops cleanly at a rail with an a
 | 1 | Stopped cleanly, accurate `STATUS.md`, nothing built | $0.24 | `implement` had `disable-model-invocation`, which bars the Skill tool and a subagent's `skills` preload. Fixed in 4763dfa. |
 | 2 | Stopped cleanly, accurate `STATUS.md`, slice 1 written but not committed | $0.26 | The allowlist denied the AC1 check, a `pwsh -c` one-liner with a subexpression. The long checks moved to scripts. |
 | 3 | Stopped cleanly, accurate `STATUS.md`, slice 1 written but not committed | $0.20 | The allowlist denied every command with a shell expansion (`$?`, `$(...)`, `$f`); see `results/2026-12-05-run3/denied.txt`. |
+| 4 | Ready: two slice commits, branch pushed, PR body written; every AC passes when checked afterwards (`results/2026-12-05-run4/grade.md`) | $0.39 | Ran with `bypassPermissions` in the throwaway sandbox, approved by the owner. Its review was not independent: this environment sets `CLAUDE_CODE_MAX_SUBAGENT_SPAWN_DEPTH=1`, so the builder could not start reviewers and reviewed its own diff. 8b8a7eb turns that into a `review` rail stop. |
 
-Each run met the verify row's second branch: a clean stop with an accurate `STATUS.md`. None
-completed. In `dontAsk` mode Claude Code denies any Bash command whose expansions it cannot
-match to the allowlist, and builders write such commands all the time, so an allowlist cannot
-carry an unattended build. Claude Code's OS sandbox with `autoAllowBashIfSandboxed` is the
-intended fix, but it stays off in this cloud container (`IS_SANDBOX` and `CLAUDE_CODE_REMOTE`
-are set), and `bypassPermissions` is refused here. A completing run needs a machine where the
-sandbox runs, or a throwaway container where the owner allows `bypassPermissions`.
+Runs 1 to 3 met the verify row's second branch, a clean stop with an accurate `STATUS.md`, and
+run 4 met the first, a completed run. Two settings decide whether a run can complete:
+- Shell access without prompts. In `dontAsk` mode Claude Code denies any Bash command whose
+  expansions it cannot match to the allowlist, and builders write such commands all the time, so
+  an allowlist cannot carry an unattended build. On Linux, macOS or WSL 2, use Claude Code's
+  sandbox with `autoAllowBashIfSandboxed`; on native Windows, which has no sandbox, use
+  `--permission-mode auto`, whose classifier denies risky actions and lets the run carry on.
+- Subagent depth of at least 2 (the default is 3): the orchestrator starts the builder, and the
+  builder starts the reviewers and verifiers.
