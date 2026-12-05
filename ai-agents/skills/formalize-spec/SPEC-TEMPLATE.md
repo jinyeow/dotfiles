@@ -29,6 +29,9 @@ Sign-off: <who> <yyyy-MM-dd>
 migrations, cross-runtime behaviour); or `T2` one-way, production config or security-sensitive.
 Say why in one line.
 
+Budget: the minutes an unattended run may take. Omit it for the tier default: 60 for T0, 120 for
+T1, 240 for T2.
+
 ## Baseline
 
 Each command run on the default branch before the change, with its captured result:
