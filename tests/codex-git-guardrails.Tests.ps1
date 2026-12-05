@@ -294,6 +294,32 @@ Describe 'codex/block-dangerous-git.sh' {
         }
     }
 
+    Context 'shell syntax bypasses are closed' {
+        It 'blocks <Command>' -TestCases @(
+            @{ Command = "# don't panic`ngit reset --hard HEAD~3`n# that's it" }
+            @{ Command = "sh -c 'git clean -fdx'" }
+            @{ Command = 'ssh host "git reset --hard"' }
+            @{ Command = 'echo "$(git clean -fdx)"' }
+            @{ Command = 'echo \" ; git reset --hard ; echo "x"' }
+            @{ Command = 'git "reset" --hard' }
+            @{ Command = "git reset \`n--hard" }
+            @{ Command = "echo `$'it\'s' && git reset --hard && echo 'ok'" }
+        ) {
+            param($Command)
+            $result = Invoke-GuardrailHook -Command $Command
+            $result.ExitCode | Should -Be 2
+            $result.Output | Should -Match 'Reason: Blocked `git (reset|clean)'
+        }
+
+        It 'allows <Command>' -TestCases @(
+            @{ Command = "git commit -m `"`$(cat <<'EOF'`nfix: avoid git reset --hard`nEOF`n)`"" }
+            @{ Command = 'git status # not git reset --hard' }
+        ) {
+            param($Command)
+            (Invoke-GuardrailHook -Command $Command).ExitCode | Should -Be 0
+        }
+    }
+
     Context 'grep/sed fallback tier (python unavailable)' {
         It 'blocks git push via the fallback extraction' {
             $result = Invoke-GuardrailHookNoPython -Command 'git push origin main'

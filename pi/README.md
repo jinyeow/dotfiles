@@ -29,7 +29,9 @@ default branch unless `git config agent.allowDefaultBranch true` is set there), 
 Its matching now quote-scrubs the command string before matching (ported from the more
 refined `claude/block-destructive-vcs.ps1`)
 so a destructive phrase quoted inside e.g. a commit message doesn't false-block, and
-`git stash push` is excluded from the push pattern by name.
+`git stash push` is excluded from the push pattern by name. The scrub also reads comments,
+escapes, `$'...'` strings, command substitutions and `bash -c`/`eval`/`ssh` arguments, the same
+way in all three guards, as the rules file's `_comment` describes.
 
 `pi/extensions/ai-reference-guard.ts` hard-blocks AI/Claude/Codex/Copilot/co-authored-by
 references from being written into a commit, PR, or Azure Boards item via Pi (issue #219,

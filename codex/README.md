@@ -60,8 +60,10 @@ destructive git commands: `git push` (all variants), `git reset --hard`, `git cl
 `setup.ps1` copies it to `~/.codex/destructive-git-rules.json` beside the hook. A missing or
 invalid rules file blocks every git command. It also blocks a commit on the repo's default branch
 (`origin/HEAD`, checked in the payload's `cwd`), unless `git config agent.allowDefaultBranch true`
-is set in that repo, and blocks an agent setting that key. See `codex/block-dangerous-git.sh`'s own
-comments for its command extraction (the
+is set in that repo, and blocks an agent setting that key. Before matching it scrubs shell
+syntax (quotes, comments, escapes, substitutions, `bash -c`/`eval`/`ssh` arguments) the same way
+as the Claude and Pi guards, as the rules file's `_comment` describes. See
+`codex/block-dangerous-git.sh`'s own comments for its command extraction (the
 `python3`/`python` command-extraction tier now checks the pipeline actually succeeds, not just
 that an executable exists on PATH — a bare `command -v python3` check is also true for
 Windows's WindowsApps "app execution alias" stub, which exists on PATH but fails when run,

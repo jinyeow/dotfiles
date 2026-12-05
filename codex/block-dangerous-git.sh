@@ -118,10 +118,39 @@ for my $rule (@{ $data->{rules} }) {
   my $re = eval { qr/$rule->{pattern}/ } or exit 4;
   push @rules, [$re, $rule->{reason}];
 }
-(my $scrubbed = $cmd) =~ s{"((?:\\.|[^"\\])*)"|\x27([^\x27]*)\x27}{
-  my $inner = defined $1 ? $1 : $2;
-  $inner =~ $keep ? $inner : "";
-}ge;
+my $shell = qr{(?<![\w-])((?:(?:ba|z)?sh(?:\s+-[\w-]+)*\s+-[A-Za-z]*c[A-Za-z]*|eval|ssh(?:\s+[^\s\x27";|&]+)+)\s+)(?:"((?:\\[^\n]|[^"\\])*)"|\x27([^\x27]*)\x27)|(?<![^ \t\n;&|()])(?<!\\[^\n])#[^\n]*|\\([^\n])|\$\x27((?:\\[^\n]|[^\x27\\])*)\x27|"((?:\\[^\n]|[^"\\])*)"|\x27([^\x27]*)\x27|[<>]&|&>};
+my $substitution = qr{\\[^\n]|\$\(([\s\S]*)\)|`((?:\\[^\n]|[^`\\])*)`};
+my $cat_heredoc = qr{^\s*cat\s+<<-?\s*([\x27"])(\w+)\1[ \t]*\n(?:[\s\S]*\n)?[ \t]*\2\s*$};
+sub scrub;
+sub token {
+  my ($all, $prefix, $dq_arg, $sq_arg, $escaped, @spans) = @_;
+  if (defined $prefix) {
+    my $inner = defined $dq_arg ? $dq_arg =~ s/\\(["\\\$`])/$1/gr : $sq_arg;
+    return "$prefix\n" . scrub($inner) . "\n";
+  }
+  return $escaped if defined $escaped;
+  for my $index (0 .. 2) {
+    my $inner = $spans[$index];
+    next unless defined $inner;
+    return $inner if $inner =~ $keep;
+    return "" unless $index == 1;
+    my $kept = "";
+    while ($inner =~ /$substitution/g) {
+      my $body = defined $1 ? $1 : $2;
+      $kept .= "\n" . scrub($body) . "\n" if defined $body && $body !~ $cat_heredoc;
+    }
+    return $kept;
+  }
+  return "" if $all =~ /^#/;
+  return $all =~ tr/&//dr;
+}
+sub scrub {
+  my ($text) = @_;
+  $text =~ s/\\\n/ /g;
+  $text =~ s{$shell}{token($&, $1, $2, $3, $4, $5, $6, $7)}ge;
+  return $text;
+}
+my $scrubbed = scrub($cmd);
 for my $rule (@rules) {
   if ($scrubbed =~ $rule->[0]) { print $rule->[1]; exit 3; }
 }

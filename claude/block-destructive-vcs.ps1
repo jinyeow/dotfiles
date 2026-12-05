@@ -1,7 +1,7 @@
 #Requires -Version 7
 # PreToolUse(Bash|PowerShell) hook: deterministically block destructive git commands.
 # Covers history/working-tree loss that git cannot trivially undo:
-#   - git push --force / +<refspec>  (clobbers a remote; --force-with-lease is allowed)
+#   - git push --force / +<refspec> / --mirror  (clobbers a remote; --force-with-lease is allowed)
 #   - git reset --hard               (discards uncommitted work)
 #   - git clean -f / -fd / -fdx      (deletes untracked files)
 #   - git branch -D                  (force-deletes an unmerged branch)
@@ -139,22 +139,58 @@ if ($null -eq $rules -or $null -eq $keep)
     exit 0
 }
 
-# Scrub quoted substrings before matching. Two goals at once:
+# Scrub shell syntax before matching, as the shared rules file's _comment describes and the
+# Codex and Pi guards do. Two goals at once:
 #   - a destructive phrase quoted in a message (git commit -m "reset --hard") must not
 #     false-match, and a quoted arg before the subcommand (git -C "a b" reset --hard) must
 #     not hide it -> quoted content is DELETED.
-#   - a quoted token the shell expands identically to the bare form (a flag like "--force",
-#     a "+main" refspec, a "." pathspec) must NOT bypass the deny -> content matching the
-#     shared keepQuoted pattern is UNQUOTED IN PLACE, not deleted.
-# Double- and single-quoted spans are matched in one alternation so the two quote kinds can't
-# pair across each other. The double-quote branch is escape-aware ("(?:\\.|[^"\\])*") so an
-# escaped quote inside a message does not terminate the match early and get mangled into a
-# bare `reset --hard`. Single quotes need no escape form (bash forbids \').
-$scrubbed = [regex]::Replace($cmd, '"((?:\\.|[^"\\])*)"|''([^'']*)''', {
-        param($m)
-        $inner = if ($m.Groups[1].Success) { $m.Groups[1].Value } else { $m.Groups[2].Value }
-        if ($keep.IsMatch($inner)) { $inner } else { '' }
-    })
+#   - a quoted word the shell expands identically to the bare form (a flag like "--force",
+#     a "+main" refspec, a "." pathspec, a "reset" subcommand) must NOT bypass the deny ->
+#     content matching the shared keepQuoted pattern is UNQUOTED IN PLACE, not deleted.
+# Every construct is matched in one alternation, so quote kinds, comments and escapes can't
+# pair across each other. The quote branches are escape-aware, so an escaped quote inside a
+# message does not end the match early and get mangled into a bare `reset --hard`.
+$shellSyntax = [regex]::new(
+    '(?<![\w-])((?:(?:ba|z)?sh(?:\s+-[\w-]+)*\s+-[A-Za-z]*c[A-Za-z]*|eval|ssh(?:\s+[^\s''";|&]+)+)\s+)(?:"((?:\\[^\n]|[^"\\])*)"|''([^'']*)'')' +
+    '|(?<![^ \t\n;&|()])(?<!\\[^\n])#[^\n]*' +
+    '|\\([^\n])' +
+    '|\$''((?:\\[^\n]|[^''\\])*)''' +
+    '|"((?:\\[^\n]|[^"\\])*)"' +
+    '|''([^'']*)''' +
+    '|[<>]&|&>')
+$substitution = [regex]::new('\\[^\n]|\$\(([\s\S]*)\)|`((?:\\[^\n]|[^`\\])*)`')
+$catHeredoc = [regex]::new('^\s*cat\s+<<-?\s*([''"])(\w+)\1[ \t]*\n(?:[\s\S]*\n)?[ \t]*\2\s*$')
+
+function Get-ScrubbedCommand([string] $Text)
+{
+    return $shellSyntax.Replace(($Text -replace '\\\n', ' '), {
+            param($m)
+            $groups = $m.Groups
+            if ($groups[1].Success)
+            {
+                $inner = if ($groups[2].Success) { $groups[2].Value -replace '\\(["\\$`])', '$1' } else { $groups[3].Value }
+                return "$($groups[1].Value)`n$(Get-ScrubbedCommand $inner)`n"
+            }
+            if ($groups[4].Success) { return $groups[4].Value }
+            foreach ($index in 5, 6, 7)
+            {
+                if (-not $groups[$index].Success) { continue }
+                $inner = $groups[$index].Value
+                if ($keep.IsMatch($inner)) { return $inner }
+                if ($index -ne 6) { return '' }
+                $kept = foreach ($sub in $substitution.Matches($inner))
+                {
+                    $body = if ($sub.Groups[1].Success) { $sub.Groups[1].Value } elseif ($sub.Groups[2].Success) { $sub.Groups[2].Value } else { $null }
+                    if ($null -ne $body -and -not $catHeredoc.IsMatch($body)) { "`n$(Get-ScrubbedCommand $body)`n" }
+                }
+                return -join $kept
+            }
+            if ($m.Value.StartsWith('#')) { return '' }
+            return $m.Value.Replace('&', '')
+        })
+}
+
+$scrubbed = Get-ScrubbedCommand $cmd
 
 # Rules match case-sensitively (.NET regex default): `git branch -d` (safe) vs `-D` (force)
 # differ only by case.

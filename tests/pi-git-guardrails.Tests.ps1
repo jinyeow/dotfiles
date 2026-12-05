@@ -166,6 +166,34 @@ Describe 'pi/extensions/git-guardrails.ts' {
             $results[$Command] | Should -BeTrue
         }
     }
+
+    Context 'shell syntax bypasses are closed' {
+        It 'blocks <Command>' -TestCases @(
+            @{ Command = "# don't panic`ngit reset --hard HEAD~3`n# that's it" }
+            @{ Command = 'bash -c "git reset --hard"' }
+            @{ Command = "sh -c 'git clean -fdx'" }
+            @{ Command = 'eval "git branch -D old"' }
+            @{ Command = 'ssh host "git reset --hard"' }
+            @{ Command = 'echo "$(git clean -fdx)"' }
+            @{ Command = 'echo \" ; git reset --hard ; echo "x"' }
+            @{ Command = 'git "reset" --hard' }
+            @{ Command = "git reset \`n--hard" }
+            @{ Command = "echo `$'it\'s' && git reset --hard && echo 'ok'" }
+        ) {
+            param($Command)
+            $results = Invoke-Guardrails -Command $Command
+            $results[$Command] | Should -BeTrue
+        }
+
+        It 'allows <Command>' -TestCases @(
+            @{ Command = "git commit -m `"`$(cat <<'EOF'`nfix: avoid git reset --hard`nEOF`n)`"" }
+            @{ Command = 'git status # not git reset --hard' }
+        ) {
+            param($Command)
+            $results = Invoke-Guardrails -Command $Command
+            $results[$Command] | Should -BeFalse
+        }
+    }
 }
 
 Describe 'pi/extensions/git-guardrails.ts shared rules' {
