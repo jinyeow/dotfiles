@@ -478,6 +478,22 @@ Describe 'pr-review skill' {
     }
 }
 
+Describe 'spec approval gate' {
+    BeforeAll {
+        $script:GateSkills = Join-Path (Split-Path $PSScriptRoot -Parent) 'ai-agents/skills'
+    }
+
+    It 'publishes a spec with no ready-for-agent label' {
+        Get-Content (Join-Path $script:GateSkills 'formalize-spec/SKILL.md') -Raw |
+            Should -Match 'with no triage label: `ready-for-agent` is the approval to build'
+    }
+
+    It 'adds ready-for-agent in critique-spec only on the user''s yes' {
+        Get-Content (Join-Path $script:GateSkills 'critique-spec/SKILL.md') -Raw |
+            Should -Match '(?s)### 5\. Ask for approval.*On their yes, add the `ready-for-agent` label'
+    }
+}
+
 Describe 'session-start banner (claude/settings.json)' {
     # -Skip is evaluated at discovery, before BeforeAll runs, so resolve bash here as well.
     . (Join-Path $PSScriptRoot 'Resolve-TestBash.ps1')
@@ -502,11 +518,15 @@ Describe 'session-start banner (claude/settings.json)' {
         $json = $out | ConvertFrom-Json
         @($json.PSObject.Properties.Name) | Should -Be @('systemMessage')
         $json.systemMessage | Should -Match '/i-have-adhd'
+        $json.systemMessage | Should -Match 'factory-orchestrator'
+        $json.systemMessage | Should -Match ([regex]::Escape('docs/agents/software-factory.md'))
+        $json.systemMessage | Should -Match 'ready-for-agent'
     }
 
     It 'lists the skill chain from ai-agents/AGENTS.md, in order, using skills that exist' {
         $command = $script:BannerGroups[0].hooks[0].command
-        $bannerSkills = [regex]::Matches($command, '/([a-z][a-z-]+)') | ForEach-Object { $_.Groups[1].Value } |
+        # A slash after a word character is a path, such as docs/agents, not a skill.
+        $bannerSkills = [regex]::Matches($command, '(?<![\w.])/([a-z][a-z-]+)') | ForEach-Object { $_.Groups[1].Value } |
             Where-Object { $_ -ne 'i-have-adhd' }
         foreach ($name in $bannerSkills + 'i-have-adhd')
         {

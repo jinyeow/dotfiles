@@ -24,15 +24,16 @@ In a Claude Code session in the repo:
    spec needs (objective, non-goals, risk tier, acceptance criteria with commands).
 2. `/formalize-spec`: writes the spec in the template
    ([`../../ai-agents/skills/formalize-spec/SPEC-TEMPLATE.md`](../../ai-agents/skills/formalize-spec/SPEC-TEMPLATE.md)),
-   captures the baseline on the default branch, and publishes it as an issue labelled
-   `ready-for-agent`.
+   captures the baseline on the default branch, lints it, and publishes it as an issue.
 3. `/to-change-plan`: splits the spec into an ordered stack of small slices in its Change plan
    section.
 4. `/critique-spec`: lints the spec and stress-tests the plan. A spec that fails the lint goes
-   back to `/formalize-spec`.
+   back to `/formalize-spec`, or to `/to-change-plan` for a plan rule. When it passes, it asks you
+   to approve the spec, and adds `ready-for-agent` on your yes.
 
 The `ready-for-agent` label is the spec gate: the orchestrator treats a labelled issue as
-approved. Read the issue before you start a build, and remove the label to hold it.
+approved. Only your approval adds it, and amending the spec removes it. Remove it yourself to hold
+a build.
 
 The spec's risk tier sets how deep verification goes: T0 has no separate verifier, T1 runs
 verifiers on every acceptance criterion against base and branch, and T2 adds your review of the
