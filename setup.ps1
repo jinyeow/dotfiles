@@ -1102,6 +1102,8 @@ function Install-Claude
     New-FileSymlink -Link (Join-Path $claudeDir 'warn-hardcoded-secrets.ps1') -Target (Join-Path $Dotfiles 'claude\warn-hardcoded-secrets.ps1')
     # UserPromptSubmit advisory + PreToolUse ask on reasoning-extraction phrasing (Fable fallback risk).
     New-FileSymlink -Link (Join-Path $claudeDir 'warn-reasoning-extraction.ps1') -Target (Join-Path $Dotfiles 'claude\warn-reasoning-extraction.ps1')
+    # PreToolUse(Agent) hook wired in the factory-orchestrator agent's frontmatter: one lens per subagent.
+    New-FileSymlink -Link (Join-Path $claudeDir 'block-bundled-lenses.ps1') -Target (Join-Path $Dotfiles 'claude\block-bundled-lenses.ps1')
 
     # Skills — project portable and Claude-native resources into ~/.claude/skills/.
     # Native names win collisions so each destination receives exactly one link.

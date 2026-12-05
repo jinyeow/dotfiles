@@ -738,6 +738,8 @@ install_claude() {
     make_symlink "$DOTFILES/claude/warn-hardcoded-secrets.ps1" "$HOME/.claude/warn-hardcoded-secrets.ps1"
     # UserPromptSubmit advisory + PreToolUse ask on reasoning-extraction phrasing (Fable fallback risk).
     make_symlink "$DOTFILES/claude/warn-reasoning-extraction.ps1" "$HOME/.claude/warn-reasoning-extraction.ps1"
+    # PreToolUse(Agent) hook wired in the factory-orchestrator agent's frontmatter: one lens per subagent.
+    make_symlink "$DOTFILES/claude/block-bundled-lenses.ps1" "$HOME/.claude/block-bundled-lenses.ps1"
 
     # Skills — project portable and Claude-native resources into ~/.claude/skills/.
     # Native names win collisions; ai-agents/_shared is source-only and is not enumerated.

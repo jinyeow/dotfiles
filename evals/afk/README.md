@@ -21,9 +21,12 @@ unattended run on one eval issue completes, or stops cleanly at a rail with an a
    `git remote set-head origin main`, so the builder can find the default branch and push.
 3. Copy into the sandbox's `.claude/skills/` the skills the run calls (`_shared`, `implement`,
    `refine-until-ready`, `code-review`, `fix-findings`, `prove-it`, `tdd`, `to-pullrequest`,
-   `implementer`, `writing-for-agents`), `ai-agents/agents/factory-orchestrator.md` into
-   `.claude/agents/`, and the contents of `specs/238/` to `.agents/runs/238/`. Git-exclude `.claude/` and
-   `.agents/runs/`.
+   `implementer`, `writing-for-agents`), and the contents of `specs/238/` to `.agents/runs/238/`.
+   Git-exclude `.claude/` and `.agents/runs/`. Put `ai-agents/agents/factory-orchestrator.md` in
+   `~/.claude/agents/` and symlink `claude/block-bundled-lenses.ps1` to
+   `~/.claude/block-bundled-lenses.ps1`: a `-p` session skips the frontmatter hooks of a
+   project-level agent, and the hook finds `lenses.md` through its link. Runs 1 to 11 had the agent
+   in the sandbox's `.claude/agents/`, so the hook did not exist for them.
 4. Start the run in the sandbox:
 
    ```sh

@@ -10,6 +10,12 @@ description: >-
 model: opus
 color: purple
 tools: Agent, SendMessage, Skill, Read, Glob, Grep, Bash, Write
+hooks:
+  PreToolUse:
+    - matcher: "Agent"
+      hooks:
+        - type: command
+          command: "pwsh -NoProfile -File ~/.claude/block-bundled-lenses.ps1"
 ---
 
 You run one approved spec with no human watching. A human approved the spec and will meet the
@@ -41,7 +47,8 @@ spec's scope. A step that needs any of those is a stop.
    and its follow-ups. Keep its agent ID: it fixes the review's findings.
 5. Run the review loop yourself: call the Skill tool with `refine-until-ready` with `--cap 3` on
    the builder's branch against the default branch. Follow `code-review` as written: one fresh
-   subagent per lens, then the validation pass. The builder is the fixer: send each cycle's open
+   subagent per lens in every cycle, each named in its description (`Bugs lens`), then the
+   validation pass. A hook denies a subagent that carries two lenses. The builder is the fixer: send each cycle's open
    blocking findings to it with SendMessage, and take its reply as `fix-findings`' return.
 6. Escalate once. If the loop stopped at the `verify` or `cap` rail with a Sonnet builder and the
    deadline has not passed, dispatch Opus 5.5 at medium as the fixer for one more loop of

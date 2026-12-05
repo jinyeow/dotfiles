@@ -49,6 +49,7 @@ not download or change the machine.
 | `warn-legacy-files.ps1` | `~/.claude/warn-legacy-files.ps1` | PreToolUse(Edit\|Write) hook that asks to confirm before editing legacy/do-not-touch dotfiles (scoped to `$env:DOTFILES`) |
 | `warn-hardcoded-secrets.ps1` | `~/.claude/warn-hardcoded-secrets.ps1` | PostToolUse(Edit\|Write) hook that warns when written content looks like a hardcoded secret |
 | `warn-reasoning-extraction.ps1` | `~/.claude/warn-reasoning-extraction.ps1` | UserPromptSubmit + PreToolUse(Edit\|Write) hook that flags reasoning-extraction phrasing that trips Fable-5's `reasoning_extraction` → Opus fallback |
+| `block-bundled-lenses.ps1` | `~/.claude/block-bundled-lenses.ps1` | PreToolUse(Agent) hook in the `factory-orchestrator` agent's frontmatter that denies a subagent carrying two or more `code-review` lenses |
 | `ai-agents/skills/<name>/` | `~/.claude/skills/<name>/` | Portable custom skills (also projected to Codex and Pi) |
 | `claude/skills/<name>/` | `~/.claude/skills/<name>/` | Claude-native skills and projected Claude support content |
 | `ai-agents/_shared/` | — | Holds `banned-ai-terms.txt`, symlinked individually (see above), and `destructive-git-rules.json`, which `block-destructive-vcs.ps1` reads through its symlink target; not projected as a skill |
@@ -56,9 +57,9 @@ not download or change the machine.
 | `output-styles/<name>.md` | `~/.claude/output-styles/<name>.md` | Output styles (whole dir junctioned); active style pinned by `outputStyle` in `settings.json` |
 
 **Install method.** `settings.json`, `CLAUDE.md`, `AGENTS.md`,
-`statusline-command.sh`, `no-claude-session-trailer.sh`, `banned-ai-terms.txt`, and the seven pwsh hook scripts
+`statusline-command.sh`, `no-claude-session-trailer.sh`, `banned-ai-terms.txt`, and the eight pwsh hook scripts
 (`block-destructive-vcs.ps1`, `block-pwsh-in-bash.ps1`, `block-git-commit-heredoc.ps1`, `lint-powershell.ps1`,
-`warn-legacy-files.ps1`, `warn-hardcoded-secrets.ps1`, `warn-reasoning-extraction.ps1`) are
+`warn-legacy-files.ps1`, `warn-hardcoded-secrets.ps1`, `warn-reasoning-extraction.ps1`, `block-bundled-lenses.ps1`) are
 **symlinked** into `~/.claude`, and each skill directory is
 **junctioned** (Windows) / symlinked (Linux). Windows file symlinks require **Developer
 Mode** (Settings → For developers) — junctions don't need it but can't link files. Because
@@ -108,6 +109,7 @@ self-skips if absent). All allow silently and only emit JSON when they act.
 | `PostToolUse` (Edit\|Write) | `lint-powershell.ps1` | Runs PSScriptAnalyzer on an edited `.ps1/.psm1/.psd1` (using the nearest ruleset — `.vscode/PSScriptAnalyzerSettings.psd1` or the project root's, whichever it hits first walking up; the walk stops at the project boundary `.git`/`.jj`, so a stray ruleset in `$HOME` can't govern every repo) and feeds findings back via `additionalContext`. Fails open silently — no output — even when `Invoke-ScriptAnalyzer` itself throws (e.g. a malformed ruleset file), same as the PSSA-absent no-op |
 | `PostToolUse` (Edit\|Write) | `warn-hardcoded-secrets.ps1` | Scans written content (Write `content` / Edit `new_string`) for secret-shaped assignments (api-key/secret/token/password with a quoted literal, private-key blocks, AWS access-key ids) and warns via `additionalContext`. A quoted placeholder value starting with `$` or `{` (e.g. `="$env:X"`, `="{{token}}"`) is excluded, so env-var refs and template placeholders don't false-fire. Global (secrets are bad anywhere); reports only rule names, never values |
 | `UserPromptSubmit` | `warn-reasoning-extraction.ps1` | Warns via `additionalContext` (never denies) when the submitted prompt asks for step-by-step reasoning / chain-of-thought, phrasing that can trip a `reasoning_extraction` refusal on current Claude models (Claude Code shows a transcript notice). Nudges Claude to read it as a request for short rationale + assumptions + evidence |
+| `PreToolUse` (Agent), `factory-orchestrator` only | `block-bundled-lenses.ps1` | Wired in the agent's frontmatter. Denies an Agent call that carries two or more `code-review` lenses: its description mentions "lens" and names two lenses, or its prompt holds or points at (`lenses.md "Bugs"`) two lens charters from `ai-agents/skills/_shared/lenses.md`. Any other call, or a payload or `lenses.md` it cannot read, is allowed. Frontmatter hooks run in `-p` only for a user-level agent (`~/.claude/agents/`): a `-p` session does not trust a project folder, so a project-level agent's hooks are skipped |
 | `PreToolUse` (Edit\|Write) | `warn-reasoning-extraction.ps1` | Same script, config-write guard: emits an `ask` only when a reasoning-extraction phrase is being written into a config/prompt-bearing file (`CLAUDE.md`, `AGENTS.md`, `*SKILL.md`, `agents/*.md`, `codex/**`) — a *standing* instruction persisted into config. Strips quoted substrings before matching (so docs that quote the phrase to ban it don't self-trigger) plus a negation guard; reports rule names only |
 
 A `SessionEnd`/`PreCompact` hook was tried for an end-of-session self-review reminder and
@@ -319,7 +321,9 @@ Seeded agents:
   (`claude --agent factory-orchestrator -p "<spec>"`). It dispatches the builder by risk tier,
   runs the review loop itself with the builder as fixer, escalates a stuck Sonnet builder to Opus once, enforces the spec's time budget, and ends with
   a draft PR or a clean stop recorded in `STATUS.md` and on the issue. `model: opus`, because
-  Sonnet orchestrators shortened `code-review` in the eval. A
+  Sonnet orchestrators shortened `code-review` in the eval. Opus orchestrators still bundled
+  lenses in later cycles, so the agent's `block-bundled-lenses.ps1` hook denies a subagent that
+  carries two. A
   headless run cannot answer prompts, and a `dontAsk` allowlist denies commands with shell
   expansions: on native Windows run it with `--permission-mode auto`; on Linux, macOS or WSL 2,
   with the sandbox on and `autoAllowBashIfSandboxed`. It needs a subagent depth of at least 2

@@ -119,6 +119,7 @@ show it failing on the real mistake, and delete the prose rule it replaces. `/re
 | PowerShell passes PSScriptAnalyzer | The Claude PostToolUse lint hook; CI | Hook, CI |
 | No hardcoded secrets | The Claude secret-scan hook (warns only) | Hook |
 | No reasoning extraction in prompts | The Claude reasoning-extraction hook (warns only) | Hook |
+| An unattended review starts one subagent per `code-review` lens | `claude/block-bundled-lenses.ps1`, in the `factory-orchestrator` agent | Hook |
 | Tests for new logic (TDD) | `code-review` Tests lens and criterion `untested-logic` | Review |
 | A mode parameter is raised with me first | `code-review` criterion `mode-parameter` | Review |
 | Health floor, scope and comments | Gates H, S and K above | Review |
