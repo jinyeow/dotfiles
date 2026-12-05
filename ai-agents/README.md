@@ -72,7 +72,7 @@ upstream's `ask-matt`.
 - **`prompt-draft`** — Draft a new prompt from a task description, applying the 12-lever prompting checklist from scratch.
 - **`prompt-lint`** — Score, critique, and rewrite an existing prompt against the 12-lever prompting checklist: output format, acceptance criteria, scope, and reasoning-extraction risk.
 - **`prototype`** — Build a throwaway prototype to answer a design question.
-- **`prove-it`** — Empirically prove a fix or feature works by diffing observed behavior between the base branch and the current branch.
+- **`prove-it`** — Empirically prove a fix or feature works by diffing observed behavior between the base branch and the current branch. Sets how much proof a spec's risk tier needs, and is the verifier's method at T1 and T2.
 - **`redraft`** — Scrap the current fix and redo it properly, using everything learned while building the mediocre version.
 - **`refactor-agents-md`** — Refactor an AGENTS.md file to follow progressive disclosure: split it into a minimal root file plus linked category files.
 - **`refine-until-ready`** — Review a change and fix what blocks it, in small in-scope fixes, until nothing blocking is left.

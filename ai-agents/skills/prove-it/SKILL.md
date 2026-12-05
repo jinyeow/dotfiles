@@ -1,6 +1,6 @@
 ---
 name: prove-it
-description: Empirically prove a fix or feature works by diffing observed behavior between the base branch and the current branch. Use when the user wants proof a change works, not just an explanation of it.
+description: Empirically prove a fix or feature works by diffing observed behavior between the base branch and the current branch. Sets how much proof a spec's risk tier needs, and is the verifier's method at T1 and T2. Use when the user wants proof a change works, not just an explanation of it.
 disable-model-invocation: true
 ---
 
@@ -35,8 +35,37 @@ Do not explain why the change should work. Show that it does, by running both ve
 
 9. If no single case can prove it (behavior is probabilistic, environment-dependent, or hard to isolate), say so explicitly and propose the closest verifiable substitute rather than asserting proof you don't have.
 
+## Depth by risk tier
+
+When the change has a spec, its risk tier sets how much proof it gets:
+
+- T0: no separate verifier. The builder's slice gate checks are the evidence: each acceptance criterion's command and what it printed on the branch. Run this skill on a T0 change only when someone asks for proof.
+- T1: a separate verifier runs this skill on every acceptance criterion, on base and branch, and the safety fact reaches proof level 4 or 5.
+- T2: as T1, and a human reviews the evidence before merge. The PR stays a draft until they have.
+
+With no spec, there is no tier: run the process above as asked.
+
+## As the verifier
+
+At T1 and T2, `refine-until-ready` starts the verifiers. A verifier is a fresh-context subagent that writes only tests and evidence, never the change. Start one per acceptance criterion, in parallel where the runtime allows, and name its model and effort:
+
+| Pass condition | T1 | T2 |
+|---|---|---|
+| Mechanical: an exit code, exact output or a JSON field | Haiku 5.5 at medium | Haiku 5.5 at medium |
+| Needs judgment | Sonnet 5.5 at medium | Opus 5.5 at medium |
+
+On Codex CLI and Pi, use the runtime's cheapest model for a mechanical check and its strongest for judgment at T2.
+
+Each verifier runs its criterion's command or surface on base and on branch (steps 4 to 6), compares the branch result with the pass condition, and returns one row: the criterion's ID, the command, the base result, the branch result, pass or fail, and the proof level. It fixes nothing.
+
+- A branch result that misses the pass condition is a failure, even when the tests are green.
+- A criterion that passed on base and fails on branch is a regression.
+- A command that cannot run is a failure with its error as the result, not a skip.
+
+The rows are the change's evidence. Each failure goes back to the builder as a blocking finding.
+
 Never claim proof from reading the diff alone — proof means both versions were actually executed.
 
-The output feeds `to-pullrequest`: the before-and-after runs become the Evidence section, and the safety fact, the consumers checked and the proof level become the Merge Danger blast radius.
+The output feeds `to-pullrequest`: the before-and-after runs, or the verifiers' rows, become the Evidence section, and the safety fact, the consumers checked and the proof level become the Merge Danger blast radius.
 
 The safety fact, the consumer list and the proof levels are adapted from the `blast-radius` skill in pstack by Lauren Tan (MIT).
