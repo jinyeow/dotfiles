@@ -1,0 +1,234 @@
+<#
+.SYNOPSIS
+    Lints a spec against the spec contract in SPEC-TEMPLATE.md.
+.DESCRIPTION
+    Reads a spec in Markdown (a file, or an issue body saved to one) and checks the rules that
+    critique-spec step 1 lists: every template section present and filled in, every acceptance
+    criterion with an ID, scenario, command or surface and pass condition, a baseline with
+    captured results, a door type with a reason and a sign-off on a one-way door, and a risk tier
+    of T0, T1 or T2 with a reason.
+
+    Prints one line per broken rule, naming the section and the text at fault, and exits 1. A
+    spec that breaks no rule prints "Lint: pass." and exits 0. A file that cannot be read exits 2.
+
+    The Change plan section may be empty until /to-change-plan writes it. -RequireChangePlan
+    makes an empty plan a failure.
+.EXAMPLE
+    pwsh -NoProfile -File ./Test-SpecContract.ps1 -Path spec.md
+.EXAMPLE
+    gh issue view 400 --json body --jq .body > spec.md
+    pwsh -NoProfile -File ./Test-SpecContract.ps1 -Path spec.md -RequireChangePlan
+#>
+[CmdletBinding()]
+param(
+    [Parameter(Mandatory)]
+    [string] $Path,
+
+    [switch] $RequireChangePlan
+)
+
+$sectionNames = @(
+    'Problem', 'Objective', 'Non-goals', 'Door type', 'Risk tier', 'Baseline',
+    'Acceptance criteria', 'Health floor', 'Decisions', 'Change plan'
+)
+
+if (-not (Test-Path -LiteralPath $Path -PathType Leaf))
+{
+    Write-Error "Spec not found: $Path"
+    exit 2
+}
+
+$text = (Get-Content -LiteralPath $Path -Raw) -replace "`r`n", "`n"
+$failures = [System.Collections.Generic.List[string]]::new()
+
+# Section bodies by heading. A heading inside a fenced code block is content.
+$sections = @{}
+$current = $null
+$inFence = $false
+foreach ($line in $text -split "`n")
+{
+    if ($line -match '^\s*(```|~~~)')
+    {
+        $inFence = -not $inFence
+    }
+    elseif (-not $inFence -and $line -match '^##\s+(.+?)\s*$')
+    {
+        $current = $Matches[1]
+        if (-not $sections.ContainsKey($current))
+        {
+            $sections[$current] = [System.Collections.Generic.List[string]]::new()
+        }
+        continue
+    }
+    if ($null -ne $current)
+    {
+        $sections[$current].Add($line)
+    }
+}
+
+function Test-Blank
+{
+    param([string] $Value)
+    # A template placeholder such as <what happens> counts as blank.
+    $trimmed = $Value.Trim().Trim('`').Trim()
+    return $trimmed -eq '' -or $trimmed -match '^<[^>]*>$'
+}
+
+function Get-WordCount
+{
+    param([string] $Value)
+    return @([regex]::Matches($Value, '[\p{L}\p{N}]+')).Count
+}
+
+function Get-Body
+{
+    param([string] $Name)
+    if (-not $sections.ContainsKey($Name)) { return $null }
+    return ($sections[$Name] -join "`n").Trim()
+}
+
+foreach ($name in $sectionNames)
+{
+    $body = Get-Body $name
+    if ($null -eq $body)
+    {
+        $failures.Add("${name}: the section is missing.")
+    }
+    elseif (Test-Blank $body)
+    {
+        if ($name -ne 'Change plan' -or $RequireChangePlan)
+        {
+            $failures.Add("${name}: the section is empty.")
+        }
+    }
+}
+
+$door = Get-Body 'Door type'
+if ($door)
+{
+    $kind = [regex]::Match($door, '\b(one|two)-way\b', 'IgnoreCase')
+    if (-not $kind.Success)
+    {
+        $failures.Add("Door type: names neither one-way nor two-way: '$door'.")
+    }
+    else
+    {
+        $reason = ($door -split "`n" | Where-Object { $_ -notmatch '^\s*Sign-off:' }) -join ' '
+        $reason = $reason.Remove($kind.Index, $kind.Length) -replace '(?i)\bdoor\b', ''
+        if ((Get-WordCount $reason) -lt 2)
+        {
+            $failures.Add("Door type: gives no reason: '$door'.")
+        }
+        if ($kind.Groups[1].Value -ieq 'one')
+        {
+            $signOff = [regex]::Match($door, '(?im)^\s*Sign-off:\s*(?<who>.+?)\s+(?<date>\d{4}-\d{2}-\d{2})\s*$')
+            $parsed = [datetime]::MinValue
+            $validDate = $signOff.Success -and [datetime]::TryParseExact(
+                $signOff.Groups['date'].Value, 'yyyy-MM-dd',
+                [Globalization.CultureInfo]::InvariantCulture,
+                [Globalization.DateTimeStyles]::None, [ref] $parsed)
+            if (-not $validDate -or (Test-Blank $signOff.Groups['who'].Value))
+            {
+                $failures.Add("Door type: a one-way door needs a 'Sign-off: <who> <yyyy-MM-dd>' line.")
+            }
+        }
+    }
+}
+
+# The Budget line is not part of the reason.
+$tier = Get-Body 'Risk tier'
+if ($tier)
+{
+    $tierText = ($tier -split "`n" | Where-Object { $_ -notmatch '^\s*Budget:' }) -join ' '
+    $level = [regex]::Match($tierText, '\bT(\d+)\b')
+    if (-not $level.Success -or [int] $level.Groups[1].Value -gt 2)
+    {
+        $failures.Add("Risk tier: the tier is not T0, T1 or T2: '$tier'.")
+    }
+    else
+    {
+        $reason = $tierText.Remove($level.Index, $level.Length) -replace '(?i)\btier\b', ''
+        if ((Get-WordCount $reason) -lt 2)
+        {
+            $failures.Add("Risk tier: gives no reason: '$tier'.")
+        }
+    }
+}
+
+# Each entry reads '- `command` → result'.
+$baseline = Get-Body 'Baseline'
+if ($baseline)
+{
+    $entries = @($baseline -split "`n" | Where-Object { $_ -match '^\s*[-*]\s+' })
+    if ($entries.Count -eq 0)
+    {
+        $failures.Add('Baseline: lists no command with its result.')
+    }
+    foreach ($entry in $entries)
+    {
+        $item = ($entry -replace '^\s*[-*]\s+', '').Trim()
+        $split = [regex]::Match($item, '^(?<cmd>.*?)\s*(?:→|\s->)\s*(?<result>.*)$')
+        if (-not $split.Success -or (Test-Blank $split.Groups['cmd'].Value) -or (Test-Blank $split.Groups['result'].Value))
+        {
+            $failures.Add("Baseline: no captured result for '$item'.")
+        }
+    }
+}
+
+$criteria = Get-Body 'Acceptance criteria'
+if ($criteria)
+{
+    $rows = @($criteria -split "`n" | Where-Object { $_ -match '^\s*\|' } | Select-Object -Skip 1 |
+            Where-Object { $_ -notmatch '^\s*\|?\s*:?-{3,}' })
+    if ($rows.Count -eq 0)
+    {
+        $failures.Add('Acceptance criteria: the table has no criteria.')
+    }
+    $ids = @{}
+    $vague = '^(it\s+)?((works|behaves)(\s+correctly|\s+as\s+expected)?|is\s+correct|correct|as\s+expected)$'
+    foreach ($row in $rows)
+    {
+        # Split on pipes that are not escaped, so `a \| b` stays in one cell.
+        $cells = @(($row.Trim() -replace '^\||\|$', '') -split '(?<!\\)\|' | ForEach-Object { $_.Trim() })
+        $id = $cells[0]
+        $label = if (Test-Blank $id) { "row '$($row.Trim())'" } else { $id }
+        if ($cells.Count -lt 4)
+        {
+            $failures.Add("Acceptance criteria: $label has fewer than four columns.")
+            continue
+        }
+        if (Test-Blank $id)
+        {
+            $failures.Add("Acceptance criteria: $label has no ID.")
+        }
+        elseif ($ids.ContainsKey($id))
+        {
+            $failures.Add("Acceptance criteria: $id is used by more than one criterion.")
+        }
+        else
+        {
+            $ids[$id] = $true
+        }
+        $columns = @{ 1 = 'scenario'; 2 = 'command or surface'; 3 = 'pass condition' }
+        foreach ($column in 1, 2, 3)
+        {
+            if (Test-Blank $cells[$column])
+            {
+                $failures.Add("Acceptance criteria: $label has no $($columns[$column]).")
+            }
+        }
+        $pass = $cells[3].Trim().TrimEnd('.').Trim()
+        if (-not (Test-Blank $pass) -and $pass -match $vague)
+        {
+            $failures.Add("Acceptance criteria: $label has a pass condition that names no observable result: '$($cells[3])'.")
+        }
+    }
+}
+
+if ($failures.Count -gt 0)
+{
+    $failures | ForEach-Object { Write-Output $_ }
+    exit 1
+}
+Write-Output 'Lint: pass.'
+exit 0

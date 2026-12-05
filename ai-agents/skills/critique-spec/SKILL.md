@@ -23,11 +23,16 @@ or whatever the user pastes in standalone.
 
 ### 1. Lint the spec
 
-Check the spec against [the spec template](../formalize-spec/SPEC-TEMPLATE.md) yourself, before
-any critic runs. Reject the spec when any of these hold, and list every rule it breaks with the
-section and the text at fault:
+Lint the spec against [the spec template](../formalize-spec/SPEC-TEMPLATE.md) before any critic
+runs: save it to a file and run
+`pwsh -NoProfile -File ../formalize-spec/scripts/Test-SpecContract.ps1 -Path <file> -RequireChangePlan`
+(the path is relative to this skill's folder). It prints each rule the spec breaks with the
+section and the text at fault, or `Lint: pass.`. If the script cannot run (no PowerShell 7, or an
+execution policy blocks it), check the rules below yourself and say so; do not bypass the policy.
+Reject the spec when any of these hold, and list every rule it breaks with the section and the
+text at fault:
 
-- A template section is missing or empty.
+- A template section is missing or empty, the Change plan included.
 - An acceptance criterion has no ID, no scenario, no command or surface, or no pass condition.
   "Works", "is correct" or "as expected" is not a pass condition: it names no observable result.
 - The baseline is missing, or lists a command with no captured result.

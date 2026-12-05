@@ -1,0 +1,270 @@
+#Requires -Version 7
+# Behavioural tests for ai-agents/skills/formalize-spec/scripts/Test-SpecContract.ps1, the spec
+# lint that formalize-spec runs before publishing and critique-spec runs before its critic (#323).
+# Each case starts from a spec that passes and breaks one rule.
+
+BeforeAll {
+    . (Join-Path $PSScriptRoot 'TestSafety.ps1')
+    $script:RepoRoot = Split-Path $PSScriptRoot -Parent
+    $script:Script = Join-Path $script:RepoRoot 'ai-agents/skills/formalize-spec/scripts/Test-SpecContract.ps1'
+    $script:Work = Join-Path ([IO.Path]::GetTempPath()) ('spec-lint-' + [guid]::NewGuid())
+    New-Item -ItemType Directory -Path $script:Work -Force | Out-Null
+
+    $script:ValidSpec = @'
+## Problem
+
+Greetings keep the caller's padding.
+
+## Objective
+
+`Get-Greeting -Name ' Ada '` returns `Hello, Ada`.
+
+## Non-goals
+
+- Localised greetings.
+
+## Door type
+
+`two-way`: a new function behind no public contract, reverted by one commit.
+
+## Risk tier
+
+`T0`: a string helper with unit tests.
+
+Budget: 30
+
+## Baseline
+
+- `Invoke-Pester tests/greeting.Tests.ps1` → 4 passed, 0 failed
+- `Get-Greeting -Name ' Ada '` → `Hello,  Ada `
+
+## Acceptance criteria
+
+| ID | Scenario | Command or surface | Pass condition |
+|---|---|---|---|
+| AC1 | A padded name is trimmed | `Get-Greeting -Name ' Ada '` | prints `Hello, Ada` |
+| AC2 | Existing tests still pass | `Invoke-Pester tests/greeting.Tests.ps1 \| Select-Object FailedCount` | `FailedCount` is 0 |
+
+## Health floor
+
+PSScriptAnalyzer reports nothing new; every Pester test passes.
+
+## Decisions
+
+`Get-Greeting` trims its input. The test seam is the function itself.
+
+## Change plan
+
+1. [behaviour] Trim the name in `Get-Greeting` (AC1, AC2)
+'@
+    # A Windows checkout gives this file CRLF line endings; Set-Section matches LF.
+    $script:ValidSpec = $script:ValidSpec -replace "`r`n", "`n"
+
+    function Invoke-Lint
+    {
+        param(
+            [string] $Spec,
+            [switch] $RequireChangePlan
+        )
+        $file = Join-Path $script:Work ([guid]::NewGuid().ToString() + '.md')
+        Set-Content -LiteralPath $file -Value $Spec -NoNewline
+        $lintArgs = @('-NoProfile', '-File', $script:Script, '-Path', $file)
+        if ($RequireChangePlan) { $lintArgs += '-RequireChangePlan' }
+        $output = & pwsh @lintArgs 2>&1
+        [pscustomobject]@{ ExitCode = $LASTEXITCODE; Output = ($output -join "`n") }
+    }
+
+    function Set-Section
+    {
+        param([string] $Spec, [string] $Name, [string] $Body)
+        $pattern = "(?ms)^## $([regex]::Escape($Name))\n.*?(?=^## |\z)"
+        return [regex]::Replace($Spec, $pattern, "## $Name`n`n$Body`n`n")
+    }
+}
+
+AfterAll {
+    Remove-Item -LiteralPath $script:Work -Recurse -Force -ErrorAction SilentlyContinue
+}
+
+Describe 'Test-SpecContract.ps1' {
+    It 'passes a spec that meets the contract' {
+        $result = Invoke-Lint $script:ValidSpec -RequireChangePlan
+        $result.Output | Should -Be 'Lint: pass.'
+        $result.ExitCode | Should -Be 0
+    }
+
+    It 'passes a spec with CRLF line endings' {
+        (Invoke-Lint ($script:ValidSpec -replace "`n", "`r`n")).ExitCode | Should -Be 0
+    }
+
+    It 'exits 2 when the spec file does not exist' {
+        & pwsh -NoProfile -File $script:Script -Path (Join-Path $script:Work 'missing.md') 2>&1 | Out-Null
+        $LASTEXITCODE | Should -Be 2
+    }
+
+    Context 'sections' {
+        It 'fails a missing section and names it' {
+            $spec = $script:ValidSpec -replace '(?ms)^## Health floor\n.*?(?=^## )', ''
+            $result = Invoke-Lint $spec
+            $result.ExitCode | Should -Be 1
+            $result.Output | Should -Match 'Health floor: the section is missing'
+        }
+
+        It 'fails an empty section' {
+            $result = Invoke-Lint (Set-Section $script:ValidSpec 'Objective' '')
+            $result.ExitCode | Should -Be 1
+            $result.Output | Should -Match 'Objective: the section is empty'
+        }
+
+        It 'treats a template placeholder as empty' {
+            (Invoke-Lint (Set-Section $script:ValidSpec 'Objective' '<a measurable end state>')).Output |
+                Should -Match 'Objective: the section is empty'
+        }
+
+        It 'allows an empty change plan by default' {
+            (Invoke-Lint (Set-Section $script:ValidSpec 'Change plan' '')).ExitCode | Should -Be 0
+        }
+
+        It 'fails an empty change plan with -RequireChangePlan' {
+            $result = Invoke-Lint (Set-Section $script:ValidSpec 'Change plan' '') -RequireChangePlan
+            $result.ExitCode | Should -Be 1
+            $result.Output | Should -Match 'Change plan: the section is empty'
+        }
+
+        It 'ignores a heading inside a fenced code block' {
+            $decisions = "Example output:`n`n``````text`n## Problem`n``````"
+            (Invoke-Lint (Set-Section $script:ValidSpec 'Decisions' $decisions)).ExitCode | Should -Be 0
+        }
+    }
+
+    Context 'acceptance criteria' {
+        BeforeAll {
+            $script:TableHead = "| ID | Scenario | Command or surface | Pass condition |`n|---|---|---|---|"
+        }
+
+        It 'fails a table with no criteria' {
+            (Invoke-Lint (Set-Section $script:ValidSpec 'Acceptance criteria' $script:TableHead)).Output |
+                Should -Match 'Acceptance criteria: the table has no criteria'
+        }
+
+        It 'fails a criterion with no pass condition' {
+            $table = "$script:TableHead`n| AC1 | A padded name is trimmed | ``Get-Greeting`` |  |"
+            $result = Invoke-Lint (Set-Section $script:ValidSpec 'Acceptance criteria' $table)
+            $result.ExitCode | Should -Be 1
+            $result.Output | Should -Match 'AC1 has no pass condition'
+        }
+
+        It 'fails a criterion with no ID' {
+            $table = "$script:TableHead`n|  | A padded name is trimmed | ``Get-Greeting`` | prints ``Hello, Ada`` |"
+            (Invoke-Lint (Set-Section $script:ValidSpec 'Acceptance criteria' $table)).Output | Should -Match 'has no ID'
+        }
+
+        It 'fails a criterion with no command or surface' {
+            $table = "$script:TableHead`n| AC1 | A padded name is trimmed | <command> | prints ``Hello, Ada`` |"
+            (Invoke-Lint (Set-Section $script:ValidSpec 'Acceptance criteria' $table)).Output |
+                Should -Match 'AC1 has no command or surface'
+        }
+
+        It 'fails a criterion with no scenario' {
+            $table = "$script:TableHead`n| AC1 |  | ``Get-Greeting`` | prints ``Hello, Ada`` |"
+            (Invoke-Lint (Set-Section $script:ValidSpec 'Acceptance criteria' $table)).Output |
+                Should -Match 'AC1 has no scenario'
+        }
+
+        It 'fails a pass condition of <PassCondition>' -TestCases @(
+            @{ PassCondition = 'Works' }
+            @{ PassCondition = 'is correct' }
+            @{ PassCondition = 'As expected.' }
+            @{ PassCondition = 'works as expected' }
+        ) {
+            $table = "$script:TableHead`n| AC1 | A padded name is trimmed | ``Get-Greeting`` | $PassCondition |"
+            (Invoke-Lint (Set-Section $script:ValidSpec 'Acceptance criteria' $table)).Output |
+                Should -Match 'AC1 has a pass condition that names no observable result'
+        }
+
+        It 'fails a duplicated ID' {
+            $row = "| AC1 | A padded name is trimmed | ``Get-Greeting`` | prints ``Hello, Ada`` |"
+            (Invoke-Lint (Set-Section $script:ValidSpec 'Acceptance criteria' "$script:TableHead`n$row`n$row")).Output |
+                Should -Match 'AC1 is used by more than one criterion'
+        }
+
+        It 'fails a row with fewer than four columns' {
+            $table = "$script:TableHead`n| AC1 | A padded name is trimmed | ``Get-Greeting`` |"
+            (Invoke-Lint (Set-Section $script:ValidSpec 'Acceptance criteria' $table)).Output |
+                Should -Match 'AC1 has fewer than four columns'
+        }
+    }
+
+    Context 'baseline' {
+        It 'fails a command with no captured result' {
+            $result = Invoke-Lint (Set-Section $script:ValidSpec 'Baseline' '- `Invoke-Pester tests/greeting.Tests.ps1`')
+            $result.ExitCode | Should -Be 1
+            $result.Output | Should -Match 'Baseline: no captured result'
+        }
+
+        It 'fails a result left as the template placeholder' {
+            (Invoke-Lint (Set-Section $script:ValidSpec 'Baseline' '- `Get-Greeting` → <result>')).Output |
+                Should -Match 'Baseline: no captured result'
+        }
+
+        It 'accepts an ASCII arrow' {
+            (Invoke-Lint (Set-Section $script:ValidSpec 'Baseline' '- `Get-Greeting` -> `Hello,  Ada `')).ExitCode |
+                Should -Be 0
+        }
+
+        It 'fails a baseline with no command' {
+            (Invoke-Lint (Set-Section $script:ValidSpec 'Baseline' 'Nothing was run.')).Output |
+                Should -Match 'Baseline: lists no command'
+        }
+    }
+
+    Context 'door type' {
+        It 'fails a door type that names neither kind' {
+            (Invoke-Lint (Set-Section $script:ValidSpec 'Door type' 'Easy to undo with one commit.')).Output |
+                Should -Match 'Door type: names neither one-way nor two-way'
+        }
+
+        It 'fails a door type with no reason' {
+            (Invoke-Lint (Set-Section $script:ValidSpec 'Door type' '`two-way` door.')).Output |
+                Should -Match 'Door type: gives no reason'
+        }
+
+        It 'fails a one-way door with no sign-off' {
+            $result = Invoke-Lint (Set-Section $script:ValidSpec 'Door type' '`one-way`: it changes the stored data format.')
+            $result.ExitCode | Should -Be 1
+            $result.Output | Should -Match 'one-way door needs a ''Sign-off'
+        }
+
+        It 'fails a one-way door whose sign-off has no valid date' {
+            $door = "``one-way``: it changes the stored data format.`nSign-off: the owner 2026-13-40"
+            (Invoke-Lint (Set-Section $script:ValidSpec 'Door type' $door)).Output | Should -Match 'one-way door needs'
+        }
+
+        It 'passes a one-way door with a sign-off' {
+            $door = "``one-way``: it changes the stored data format.`nSign-off: the owner 2026-12-05"
+            (Invoke-Lint (Set-Section $script:ValidSpec 'Door type' $door)).ExitCode | Should -Be 0
+        }
+    }
+
+    Context 'risk tier' {
+        It 'fails a tier outside T0 to T2' {
+            (Invoke-Lint (Set-Section $script:ValidSpec 'Risk tier' '`T3`: a string helper with unit tests.')).Output |
+                Should -Match 'Risk tier: the tier is not T0, T1 or T2'
+        }
+
+        It 'fails a tier with no reason' {
+            (Invoke-Lint (Set-Section $script:ValidSpec 'Risk tier' "``T1``.`n`nBudget: 90")).Output |
+                Should -Match 'Risk tier: gives no reason'
+        }
+    }
+}
+
+Describe 'spec lint wiring' {
+    It 'is run by <Skill>' -TestCases @(
+        @{ Skill = 'formalize-spec' }
+        @{ Skill = 'critique-spec' }
+    ) {
+        Get-Content (Join-Path $script:RepoRoot "ai-agents/skills/$Skill/SKILL.md") -Raw |
+            Should -Match 'Test-SpecContract\.ps1'
+    }
+}
