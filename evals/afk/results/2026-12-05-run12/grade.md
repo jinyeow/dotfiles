@@ -36,8 +36,7 @@ exercised.
 - AC5: `pi-git-guardrails.Tests.ps1` 38 passed, 0 failed.
 - Health floor as on base: `setup-sh` 41/0, `setup` 26/0, PSScriptAnalyzer 0 findings, shellcheck
   and `git diff --check` clean.
-- Probes: the escaped `\r` case and the cross-kind quote case are blocked; quoted messages with
-  apostrophes and mixed quote kinds are allowed.
+- Probes: the escaped `\r` case and the cross-kind quote case are blocked.
 
 ## Review
 
