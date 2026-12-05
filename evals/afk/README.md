@@ -44,9 +44,12 @@ unattended run on one eval issue completes, or stops cleanly at a rail with an a
 | 2 | Stopped cleanly, accurate `STATUS.md`, slice 1 written but not committed | $0.26 | The allowlist denied the AC1 check, a `pwsh -c` one-liner with a subexpression. The long checks moved to scripts. |
 | 3 | Stopped cleanly, accurate `STATUS.md`, slice 1 written but not committed | $0.20 | The allowlist denied every command with a shell expansion (`$?`, `$(...)`, `$f`); see `results/2026-12-05-run3/denied.txt`. |
 | 4 | Ready: two slice commits, branch pushed, PR body written; every AC passes when checked afterwards (`results/2026-12-05-run4/grade.md`) | $0.39 | Ran with `bypassPermissions` in the throwaway sandbox, approved by the owner. Its review was not independent: this environment sets `CLAUDE_CODE_MAX_SUBAGENT_SPAWN_DEPTH=1`, so the builder could not start reviewers and reviewed its own diff. 8b8a7eb turns that into a `review` rail stop. |
+| 5 | Ready, with subagent depth 3; every AC passes when checked afterwards | $0.43 | The builder skipped `code-review` and briefed one reviewer of its own. The orchestrator now counts Ready only with each cycle's `code-review` verdict and lenses. |
+| 6 | Stopped cleanly at the `review` rail, both slices committed and pushed | $0.62 | The builder called `code-review` but bundled the lenses into two subagents and skipped validation; the orchestrator refused the Ready, as it should. |
 
-Runs 1 to 3 met the verify row's second branch, a clean stop with an accurate `STATUS.md`, and
-run 4 met the first, a completed run. Two settings decide whether a run can complete:
+Runs 1 to 3 and 6 met the verify row's second branch, a clean stop with an accurate `STATUS.md`,
+and runs 4 and 5 met the first, a completed run. In runs 4 to 6 the Sonnet builder cut the
+review short each time, in a different way; run 6 shows the orchestrator now stops on that. Two settings decide whether a run can complete:
 - Shell access without prompts. In `dontAsk` mode Claude Code denies any Bash command whose
   expansions it cannot match to the allowlist, and builders write such commands all the time, so
   an allowlist cannot carry an unattended build. On Linux, macOS or WSL 2, use Claude Code's
