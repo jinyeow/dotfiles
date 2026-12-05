@@ -315,6 +315,10 @@ Seeded agents:
   dispatches the specialists above in parallel via the `Agent` tool (nesting depth 1 → 2),
   integrates, and verifies once at the end. Deliberately has **no Write/Edit tools** — every
   file change flows through a dispatched worker. `model: inherit`.
+- **`factory-orchestrator`**: runs one approved spec unattended, as its own session
+  (`claude --agent factory-orchestrator -p "<spec>"`). It dispatches the builder by risk tier,
+  escalates a stuck Sonnet builder to Opus once, enforces the spec's time budget, and ends with
+  a draft PR or a clean stop recorded in `STATUS.md` and on the issue. `model: sonnet`.
 
 ## Install
 
