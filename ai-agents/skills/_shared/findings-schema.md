@@ -139,7 +139,7 @@ A standalone `code-review` writes one entry.
 | `confirmed_introduced` | the open set after this cycle's review: fingerprints at `confirmed`, `introduced` and `blocking` |
 | `fixed_this_cycle` | fingerprints `fix-findings` marked `fixed` this cycle |
 | `rejected_this_cycle` | fingerprints `fix-findings` marked `rejected` this cycle |
-| `verified_absent` | fingerprints fixed in an earlier cycle that this cycle's check found still absent |
+| `verified_absent` | fingerprints fixed in an earlier cycle, whose code the previous cycle's fix commits changed, that this cycle's check found still absent |
 | `fix_lines_added` | cumulative changed lines (added plus removed) from fix commits, across all cycles so far |
 
 ### Cross-session resume
