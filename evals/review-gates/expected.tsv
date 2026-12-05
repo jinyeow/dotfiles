@@ -1,0 +1,5 @@
+fixture	expected_verdict	expected_blocking_criteria
+scope-creep	Not ready	scope
+workaround	Not ready	health
+exposed-debt	Ready to merge	-
+narration-comments	Not ready	convention

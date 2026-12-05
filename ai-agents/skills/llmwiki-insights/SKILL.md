@@ -113,6 +113,6 @@ Completion: one new `log.md` line exists, correctly formatted, naming the report
 
 ## Step 6: Offer next steps
 
-If the host repo has a tickets/backlog skill (e.g. `to-tickets`, a project's own board-triage command),
+If the host repo has a tickets/backlog skill (e.g. `to-change-plan`, a project's own board-triage command),
 offer to hand approved findings to it — one item or small cluster at a time, per that skill's own
 process. Don't auto-create tickets; ask which findings the user wants turned into work first.

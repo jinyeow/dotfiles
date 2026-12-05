@@ -3,7 +3,7 @@
 #
 # This is the STANDALONE posture (when you run `codex` directly): it can edit files in the
 # workspace but asks before edits/commands. The read-only REVIEWER posture used when Claude
-# Code calls Codex is set separately, as -c overrides on the MCP registration — see
+# Code calls Codex is set separately, as flags on each `codex exec` call — see
 # codex/README.md. Do not relax this to danger-full-access.
 
 model = "gpt-5.6-sol"
@@ -20,7 +20,13 @@ sandbox_mode = "workspace-write"
 # Personal coding conventions shared with Claude Code live in ~/.codex/AGENTS.md
 # (sourced from dotfiles ai-agents/AGENTS.md). Cap the instruction chain generously so the
 # full conventions file is always read.
-project_doc_max_bytes = 32768
+project_doc_max_bytes = 65536
+
+# The review skills' findings store lives outside the workspace, which workspace-write keeps
+# read-only. Codex also keeps .agents/ in the workspace read-only, so the store cannot move there.
+# The sandbox does not create a missing writable root: setup creates the folder.
+[sandbox_workspace_write]
+writable_roots = ["~/.codex/findings-store"]
 
 # Enable Codex's hook system. Two independent consumers share it:
 # - herdr's agent-state integration reports session activity to a running herdr server.

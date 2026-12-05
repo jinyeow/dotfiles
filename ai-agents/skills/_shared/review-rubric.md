@@ -47,6 +47,17 @@ diff breaks these:
   suppress a rule to make the check pass.
 - **Documentation.** Behavior changed but the relevant docstring / README / CLAUDE.md not updated
   in the same change. Duplicated docs across files. Changelog-style docs instead of current-state.
+- **Comments (gate K).** An added or changed comment line that says what the code could say: narration
+  of what the next lines do, commented-out code, a justification for a workaround, a "do not remove"
+  or "IMPORTANT" note. Allowed: a license header; behaviour forced by an external tool, platform or
+  vendor; public API contract docs such as comment-based help on an exported function; a link to an
+  issue that records an external constraint; a lint suppression for a faulty rule, with its reason.
+  The fix deletes the comment, or turns the constraint into a test, type, lint rule or clearer name.
+- **Workarounds.** An introduced band-aid that hides a root cause: a sleep, retry or timeout around a
+  race, a swallowed error, a special case for one input, a disabled check or suppression, a copy of
+  a value kept in sync by hand. Agents copy the nearest example, so one workaround spreads. The fix
+  removes the root cause, or lands the smallest in-scope fix and files the root cause as an issue,
+  with no comment that justifies it.
 - **Testing (TDD).** New code or bug fix without a test-first slice; a bug fix without a test that
   reproduces the bug. A test asserting on mock invocations (`Should -Invoke`, `toHaveBeenCalled`)
   where a result/state assertion would prove the behaviour; both returning a value from a mock and
@@ -150,6 +161,8 @@ criteria holds. Record the first that applies as its `blocking_criterion`:
 | Criterion | Blocks when |
 |---|---|
 | `severity` | its severity is HIGH or MED. |
+| `health` | the change leaves the code less healthy than the merge-base: a lint, analyzer, type-check or test result from `code-review` step 4 is worse on the head than on the base, or the change introduces a workaround (Layer 1). |
+| `scope` | a changed line does not trace to the objective: a drive-by refactor or reformat, a cleanup outside the lines the change already touches, behaviour, a mode or a fallback nobody asked for, or speculative generality. A behaviour-preserving prep change that simplifies the behaviour change, sits in its own commit ahead of it and names it, is in scope. |
 | `spec` | the change fails a requirement or acceptance criterion of the linked spec, issue or work item. With several, check against all of them. An `after merge` criterion never counts. With no spec, this criterion does not apply. |
 | `convention` | it breaks a documented convention from a valid convention source (see `code-review` step 3) and the fix is quick: a lint, coding-standard or convention fix. The finding cites the source file and rule. A named smell is a judgement call and never meets this criterion. |
 | `untested-logic` | it adds or changes production logic (a branch, a calculation, externally visible behaviour) and no test in the change exercises it. Exempt: config (pipeline triggers, conditions, parameters and job or stage wiring included), docs, generated code, string-only changes, and pure refactors that existing tests cover. |
@@ -159,20 +172,28 @@ When none holds, the criterion is `none` and the finding is non-blocking, so a L
 still block and a MED finding always does. A blocking finding stops blocking when the user
 explicitly accepts it as a documented trade-off.
 
+A finding blocks only with evidence that another reader can check: a repro command and what it
+printed, or the quoted line with the failing scenario traced through the code. Without either, it
+is `unverified` and does not block.
+
 Each confirmed, introduced finding gets one disposition:
 
 - `blocking`: a blocking criterion holds.
 - `note`: the finding is about documentation, a code comment, help text, or the PR description
   being inaccurate, incomplete or out of date. Its severity is always LOW and its criterion is
   always `none`, whatever the lens or validator rated it, and even when a convention covers it.
-- `deferred`: every other non-blocking finding. In others' PR mode it can become a follow-up
-  work item when the user asks.
+- `deferred`: every other non-blocking finding. The report labels it `Nit:`, and the builder may
+  decline it. In others' PR mode it can become a follow-up work item when the user asks.
+
+A `pre-existing` finding that the change exposes is never fixed in this change. The report lists it
+as a follow-up, and on the user's yes it is filed as an issue labelled `needs-triage`, through the
+workflow in `docs/agents/issue-tracker.md`.
 
 ---
 
 ## Do not flag
 
-- Pre-existing issues outside the diff. Report them separately as `pre-existing`.
+- Pre-existing issues outside the diff. Report them separately as `pre-existing` follow-ups.
 - Anything a linter, type-checker or test run already reports.
 - Pedantry, and style points the repo does not document.
 - Speculation about code the reviewer has not seen.

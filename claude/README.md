@@ -49,6 +49,7 @@ not download or change the machine.
 | `warn-legacy-files.ps1` | `~/.claude/warn-legacy-files.ps1` | PreToolUse(Edit\|Write) hook that asks to confirm before editing legacy/do-not-touch dotfiles (scoped to `$env:DOTFILES`) |
 | `warn-hardcoded-secrets.ps1` | `~/.claude/warn-hardcoded-secrets.ps1` | PostToolUse(Edit\|Write) hook that warns when written content looks like a hardcoded secret |
 | `warn-reasoning-extraction.ps1` | `~/.claude/warn-reasoning-extraction.ps1` | UserPromptSubmit + PreToolUse(Edit\|Write) hook that flags reasoning-extraction phrasing that trips Fable-5's `reasoning_extraction` → Opus fallback |
+| `block-bundled-lenses.ps1` | `~/.claude/block-bundled-lenses.ps1` | PreToolUse(Agent) hook in the `factory-orchestrator` agent's frontmatter that denies a subagent carrying two or more `code-review` lenses |
 | `ai-agents/skills/<name>/` | `~/.claude/skills/<name>/` | Portable custom skills (also projected to Codex and Pi) |
 | `claude/skills/<name>/` | `~/.claude/skills/<name>/` | Claude-native skills and projected Claude support content |
 | `ai-agents/_shared/` | — | Holds `banned-ai-terms.txt`, symlinked individually (see above), and `destructive-git-rules.json`, which `block-destructive-vcs.ps1` reads through its symlink target; not projected as a skill |
@@ -56,9 +57,9 @@ not download or change the machine.
 | `output-styles/<name>.md` | `~/.claude/output-styles/<name>.md` | Output styles (whole dir junctioned); active style pinned by `outputStyle` in `settings.json` |
 
 **Install method.** `settings.json`, `CLAUDE.md`, `AGENTS.md`,
-`statusline-command.sh`, `no-claude-session-trailer.sh`, `banned-ai-terms.txt`, and the seven pwsh hook scripts
+`statusline-command.sh`, `no-claude-session-trailer.sh`, `banned-ai-terms.txt`, and the eight pwsh hook scripts
 (`block-destructive-vcs.ps1`, `block-pwsh-in-bash.ps1`, `block-git-commit-heredoc.ps1`, `lint-powershell.ps1`,
-`warn-legacy-files.ps1`, `warn-hardcoded-secrets.ps1`, `warn-reasoning-extraction.ps1`) are
+`warn-legacy-files.ps1`, `warn-hardcoded-secrets.ps1`, `warn-reasoning-extraction.ps1`, `block-bundled-lenses.ps1`) are
 **symlinked** into `~/.claude`, and each skill directory is
 **junctioned** (Windows) / symlinked (Linux). Windows file symlinks require **Developer
 Mode** (Settings → For developers) — junctions don't need it but can't link files. Because
@@ -103,13 +104,14 @@ self-skips if absent). All allow silently and only emit JSON when they act.
 | `SessionStart` | `skills/project-brain/scripts/session-start.ps1` | Resolves the session cwd to a project-brain initiative and injects its `core.md` + `STATUS.md` via `additionalContext`. Lives inside the `project-brain` skill directory (junctioned with the skill, not a top-level symlink); fails safe — any error or no match exits 0 with no output |
 | `SessionStart` (`startup`) | inline `printf` in `settings.json` | Prints only a `systemMessage`, so you see a one-line banner with the skill chain from `ai-agents/AGENTS.md` (Authoring agent tooling) and a reminder that `/i-have-adhd` exists. Plain stdout from a SessionStart hook would go into Claude's context instead. It runs on a new session only, not on resume, `/clear` or compaction. `tests/agent-skills.Tests.ps1` checks that the chain matches `AGENTS.md` and that each skill exists |
 | `PreToolUse` (Bash\|PowerShell) | `no-claude-session-trailer.sh` | Hard-blocks AI/Claude/Codex/Copilot/co-authored-by references (`ai-agents/_shared/banned-ai-terms.txt`) from a `git commit`, PR create/update (`gh pr`/`az repos pr`), or Azure Boards update (`az boards`/`az devops invoke`) — the wordlist is matched only against recognized message-bearing flag values (`-m`/`--title`/`--body`/`--fields`/etc., plus `gh pr create\|edit`'s own `-t`/`-b`), not the whole raw command line, so a path segment like `claude/settings.json` can't self-block; denies `git … commit`/`push` using `--no-verify` outright, and `-n` clustered anywhere in a short-flag token (e.g. `-nm`) as `--no-verify`'s short form (`git push -n` means `--dry-run`, not `--no-verify`, and stays allowed), since that bypasses the global git hooks carrying the same scan (see `git/README.md`); an exported `SKIP_AI_REFERENCE_SCAN`/`SKIP_GITLEAKS=1` bypassing those same hooks is denied too. Scoped to work repos only (`git config --type=bool work.aiReferenceScan` must be `true`; `git/gitconfig-work` sets it, and unset or false means no scan), mirroring `git/README.md`'s `commit-msg` scoping — the check runs against the actual target repo of the command's `git commit`/`git push` (or, failing that, its `git … --no-verify`) when it carries `-C <path>`, `--git-dir` or `--work-tree` (quoted or bare, single- or multi-word; all passed on in their original order, as git applies them), not just the hook's inherited cwd, so `git -C "<work-repo>" commit --no-verify -m "..."` from an unrelated cwd is still caught; `cd <path> && git ...` shell-state tracking remains a known, accepted limitation. The wordlist's `!` lines are exempt names (`CLAUDE.md`, `CLAUDE.local.md`, `.claude`, `.codex`), deleted from the message content before the match, so `docs: update CLAUDE.md` passes. Fails closed only when the wordlist itself is missing/unreadable — the installed sibling path resolves it, but a run straight from this repo (no wordlist sibling under `claude/`) fails closed the same way (issue #219) |
-| `PreToolUse` (Bash\|PowerShell) | `block-destructive-vcs.ps1` | Denies destructive **git** — `push --force` or a `+<refspec>` push (allows `--force-with-lease`), `reset --hard`, `clean -f`, `branch -D`, `checkout -- .`, `restore .` (allows `restore --staged .`). jj is left ungated (its op-log makes rewrites recoverable). The rules come from `ai-agents/_shared/destructive-git-rules.json`, which the Codex and Pi guards also read. A missing or invalid rules file denies every git command. Strips quoted substrings before matching (escape-aware, so an escaped quote in a message doesn't mangle the match), except content that matches the shared `keepQuoted` pattern (a flag, a `+refspec`, a `.` pathspec), which is unquoted in place, so a quoted flag is still denied |
+| `PreToolUse` (Bash\|PowerShell) | `block-destructive-vcs.ps1` | Denies destructive **git** — `push --force` or a `+<refspec>` push (allows `--force-with-lease`), `reset --hard`, `clean -f`, `branch -D`, `checkout -- .`, `restore .` (allows `restore --staged .`). jj is left ungated (its op-log makes rewrites recoverable). The rules come from `ai-agents/_shared/destructive-git-rules.json`, which the Codex and Pi guards also read. A missing or invalid rules file denies every git command. Strips quoted substrings before matching (escape-aware, so an escaped quote in a message doesn't mangle the match), except content that matches the shared `keepQuoted` pattern (a flag, a `+refspec`, a `.` pathspec), which is unquoted in place, so a quoted flag is still denied. Then asks before a commit or push on the repo's default branch (`origin/HEAD`, checked in the payload's `cwd`), unless `git config agent.allowDefaultBranch true` is set in that repo; an agent setting that key is denied |
 | `PreToolUse` (Bash) | `block-pwsh-in-bash.ps1` (run in-process by `block-destructive-vcs.ps1`) | Denies PowerShell sent to the Bash tool (a segment that *starts* with `pwsh`/`powershell`, `$env:`, or a `Verb-Noun` cmdlet), pointing at the PowerShell tool. Command-position only, so a cmdlet quoted as a search string is allowed. Splits on a lone `&` as well as `&&`/`\|`/`;` (so a backgrounded cmdlet isn't hidden in the second segment) against an extended verb list beyond the common `Get`/`Set`/`New` |
 | `PreToolUse` (PowerShell) | `block-git-commit-heredoc.ps1` (run in-process by `block-destructive-vcs.ps1`) | Denies a line that runs `git … commit … -F -` (or `-F-`, `--file -`, `--file=-`) and ends by opening a here-string (`@'` or `@"`). PowerShell passes that here-string to git as an argument instead of stdin, so git reads the message as a pathspec and the commit fails. The deny names the forms that work: `git commit -m @'…'@`, a here-string piped into `git commit -F -`, or `-F <file>`. A here-string piped into git is allowed |
 | `PreToolUse` (Edit\|Write) | `warn-legacy-files.ps1` | Emits an `ask` decision (pause-and-confirm) before editing a legacy/do-not-touch dotfile (`vim/`, `i3/`, `mpd/`, `ncmpcpp/`, `postgres/`, `ruby/`, `Xresources.d/`, `urxvt/`, `etc/`, `scripts/`, `config/` subdirs `bspwm`, `rofi`, `sxhkd`, `direnv`, `ranger`, and the files `ctags` and `wgetrc`). `bash/` and `tmux/` stay unguarded. Scoped to `$env:DOTFILES` so it never fires on same-named files in other repos; no-ops if `$env:DOTFILES` is unset |
 | `PostToolUse` (Edit\|Write) | `lint-powershell.ps1` | Runs PSScriptAnalyzer on an edited `.ps1/.psm1/.psd1` (using the nearest ruleset — `.vscode/PSScriptAnalyzerSettings.psd1` or the project root's, whichever it hits first walking up; the walk stops at the project boundary `.git`/`.jj`, so a stray ruleset in `$HOME` can't govern every repo) and feeds findings back via `additionalContext`. Fails open silently — no output — even when `Invoke-ScriptAnalyzer` itself throws (e.g. a malformed ruleset file), same as the PSSA-absent no-op |
 | `PostToolUse` (Edit\|Write) | `warn-hardcoded-secrets.ps1` | Scans written content (Write `content` / Edit `new_string`) for secret-shaped assignments (api-key/secret/token/password with a quoted literal, private-key blocks, AWS access-key ids) and warns via `additionalContext`. A quoted placeholder value starting with `$` or `{` (e.g. `="$env:X"`, `="{{token}}"`) is excluded, so env-var refs and template placeholders don't false-fire. Global (secrets are bad anywhere); reports only rule names, never values |
 | `UserPromptSubmit` | `warn-reasoning-extraction.ps1` | Warns via `additionalContext` (never denies) when the submitted prompt asks for step-by-step reasoning / chain-of-thought, phrasing that can trip a `reasoning_extraction` refusal on current Claude models (Claude Code shows a transcript notice). Nudges Claude to read it as a request for short rationale + assumptions + evidence |
+| `PreToolUse` (Agent), `factory-orchestrator` only | `block-bundled-lenses.ps1` | Wired in the agent's frontmatter. Denies an Agent call that carries two or more `code-review` lenses: its description mentions "lens" and names two lenses, or its prompt holds or points at (`lenses.md "Bugs"`) two lens charters from `ai-agents/skills/_shared/lenses.md`. Any other call, or a payload or `lenses.md` it cannot read, is allowed. Frontmatter hooks run in `-p` only for a user-level agent (`~/.claude/agents/`): a `-p` session does not trust a project folder, so a project-level agent's hooks are skipped |
 | `PreToolUse` (Edit\|Write) | `warn-reasoning-extraction.ps1` | Same script, config-write guard: emits an `ask` only when a reasoning-extraction phrase is being written into a config/prompt-bearing file (`CLAUDE.md`, `AGENTS.md`, `*SKILL.md`, `agents/*.md`, `codex/**`) — a *standing* instruction persisted into config. Strips quoted substrings before matching (so docs that quote the phrase to ban it don't self-trigger) plus a negation guard; reports rule names only |
 
 A `SessionEnd`/`PreCompact` hook was tried for an end-of-session self-review reminder and
@@ -230,8 +232,6 @@ Claude-native skills:
   `az devops configure` default is not used. Its sub-workflows live in `commands/` and are read
   on request, not registered as slash commands. Prefers the Azure DevOps MCP
   server when connected and falls back to PowerShell-native `az boards` CLI.
-- **`router`** — Ask which of your own skills fits your situation. It defers the
-  mattpocock flow to the portable `ask-matt` skill.
 
 `council` is a shared, cost-bounded prompt orchestration contract for adversarial review
 of a **non-diff artifact**. Claude's native isolated workers receive portable critic/chair
@@ -251,8 +251,8 @@ into every tour and updated at close-out (delta shown for veto): general-skill o
 resolved project-brain's `learner.md`.
 
 The review and fix skills are portable (`ai-agents/skills/`) and compose around the portable
-`_shared/` contract. `code-review` runs the Standards, Spec and Bugs lenses on every diff, plus
-the Security, Performance, Tests, Architecture, Pipelines and Docs lenses when the diff touches
+`_shared/` contract. `code-review` runs the Standards, Spec, Bugs and Scope lenses on every diff, plus
+the Security, Performance, Tests, Architecture, Pipelines, Docs and Comments lenses when the diff touches
 their area. It validates every finding against the code, rates it likelihood × impact, and
 writes confirmed findings to the findings store. `fix-findings` consumes that store and applies minimal fixes
 (parallel, partitioned by conflict-set, one commit per fix-unit). `refine-until-ready` is the thin
@@ -319,6 +319,17 @@ Seeded agents:
   dispatches the specialists above in parallel via the `Agent` tool (nesting depth 1 → 2),
   integrates, and verifies once at the end. Deliberately has **no Write/Edit tools** — every
   file change flows through a dispatched worker. `model: inherit`.
+- **`factory-orchestrator`**: runs one approved spec unattended, as its own session
+  (`claude --agent factory-orchestrator -p "<spec>"`). It dispatches the builder by risk tier,
+  runs the review loop itself with the builder as fixer, escalates a stuck Sonnet builder to Opus once, enforces the spec's time budget, and ends with
+  a draft PR or a clean stop recorded in `STATUS.md` and on the issue. `model: opus`, because
+  Sonnet orchestrators shortened `code-review` in the eval. Opus orchestrators still bundled
+  lenses in later cycles, so the agent's `block-bundled-lenses.ps1` hook denies a subagent that
+  carries two. A
+  headless run cannot answer prompts, and a `dontAsk` allowlist denies commands with shell
+  expansions: on native Windows run it with `--permission-mode auto`; on Linux, macOS or WSL 2,
+  with the sandbox on and `autoAllowBashIfSandboxed`. It needs a subagent depth of at least 2
+  (`CLAUDE_CODE_MAX_SUBAGENT_SPAWN_DEPTH`, default 3). See `evals/afk/`.
 
 ## Install
 

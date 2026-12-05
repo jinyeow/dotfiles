@@ -24,6 +24,21 @@ the schema first — the selection, partition and TDD rules below key off its fi
 Default: the current-run snapshot for this repo (the pointer in the store). See findings-schema.md for
 store location + keying.
 
+## Who fixes
+
+The builder fixes by default. When the session that built the change (running `implement`) calls
+this skill, it is the fixer: it fixes each fix-unit itself, one at a time, in its own context, and
+starts no fixer subagents. It knows why the code is the way it is, so its fixes stay in scope.
+
+Fresh fixer subagents (Step 4 as written) are the fallback, used only when:
+
+- this session did not build the change (a standalone run, or someone else's branch);
+- the builder's context was lost;
+- the builder returns a unit as "needs redesign".
+
+Every other step is the same either way: the builder also checks before fixing, follows the
+minimal fix rule and the TDD gate, runs the gate signals, and commits one fix-unit at a time.
+
 ---
 
 ## Pipeline
@@ -77,8 +92,9 @@ batches / the serial queue with no two concurrent fixers sharing a file.
 ### Step 4 — Fix (parallel within a batch)
 
 The orchestrator marks every fix-unit in the batch `fixing` in the store **before** launching fixers
-(so a crash mid-batch leaves visible state). Then start one fixer per fix-unit in the batch, together
-when parallel dispatch is available. Start each fixer as a fresh-context subagent; on Codex,
+(so a crash mid-batch leaves visible state). In builder mode, fix the units yourself, one at a time.
+Otherwise start one fixer per fix-unit in the batch, together when parallel dispatch is
+available. Start each fixer as a fresh-context subagent; on Codex,
 `agent_type: "fixer"`. Each fixer, for its unit:
 
 1. State a one-sentence "why" (the defect being fixed / invariant enforced) before editing.
@@ -132,8 +148,9 @@ fix(<Scope>): <imperative summary> [#<finding-id>]
 ```
 
 Set each committed finding to `status: fixed` (only after Step 5's gate passed and the commit landed),
-and record its fingerprint in this cycle's ledger `fixed_this_cycle`. Add the commit's changed lines
-(added plus removed) to the ledger's `fix_lines_added`. Conventional commits; no `--no-verify`; no
+set its `fix_test` to the test that proves the fix when `fix_verification` is `test`, and record its
+fingerprint in this cycle's ledger `fixed_this_cycle`. Add the commit's changed lines (added plus
+removed) to the ledger's `fix_lines_added`. Conventional commits; no `--no-verify`; no
 AI/Co-Authored-By attribution.
 
 **Done when:** every fixed finding is committed, at `status: fixed`, and in `fixed_this_cycle`; the
@@ -155,6 +172,6 @@ fingerprints, and any scope breach.
   A diff confined to one file correctly serializes all its fixers; parallelism only kicks in across
   multiple files.
 - Never suppress a linter rule to pass; fix the underlying issue.
-- **Codex (when an external adapter is available — its MCP, on Claude Code)** may be consulted
+- **Codex (when an external adapter is available — its CLI, on Claude Code)** may be consulted
   read-only for a fix approach on a hard finding before editing; you apply the fix (Codex never
   edits). If unavailable, proceed on the host runtime alone — never fail.

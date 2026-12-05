@@ -15,9 +15,15 @@
 // unreadable or invalid rules file fails CLOSED for commands that mention git, so a broken
 // install cannot silently disable the guard.
 //
+// After the rules, a commit or push (the shared defaultBranchGuard pattern) is checked against
+// ctx.cwd: on the repo's default branch (origin/HEAD) it is blocked, unless
+// `git config --type=bool --get agent.allowDefaultBranch` prints true there. No cwd, no repo, a
+// detached HEAD or no origin/HEAD allows. `git -C <path>` is not followed.
+//
 // Discovered automatically by Pi from `~/.pi/agent/extensions/*.ts` (a single file needs
 // no package.json/npm dependencies) — see pi/README.md for the projection mechanism.
 
+import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync, realpathSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
@@ -35,9 +41,16 @@ interface GuardRule {
 	reason: string;
 }
 
+interface DefaultBranchGuard {
+	pattern: string;
+	optOut: string;
+	reason: string;
+}
+
 interface CompiledRules {
 	keepQuoted: RegExp;
 	rules: { pattern: RegExp; reason: string }[];
+	defaultBranchGuard: { pattern: RegExp; optOut: string; reason: string } | null;
 }
 
 // Rules file candidates, in order. PI_GIT_GUARDRAILS_RULES_PATH overrides them all (tests).
@@ -76,8 +89,16 @@ function loadRules(): CompiledRules {
 		throw new Error(`${RULES_NAME} not found (tried ${candidates.join(", ")})`);
 	}
 	try {
-		const data = JSON.parse(readFileSync(path, "utf8")) as { keepQuoted: string; rules: GuardRule[] };
+		const data = JSON.parse(readFileSync(path, "utf8")) as {
+			keepQuoted: string;
+			rules: GuardRule[];
+			defaultBranchGuard?: DefaultBranchGuard;
+		};
+		const guard = data.defaultBranchGuard;
 		return {
+			defaultBranchGuard: guard
+				? { pattern: new RegExp(guard.pattern), optOut: guard.optOut, reason: guard.reason }
+				: null,
 			keepQuoted: new RegExp(data.keepQuoted),
 			rules: data.rules
 				.filter((rule: GuardRule) => rule.runtimes.includes(RUNTIME))
@@ -97,9 +118,28 @@ function loadRules(): CompiledRules {
 // sequential passes) so a double quote inside one single-quoted string can't pair across to
 // a double quote inside a later one and scrub out everything between them, including a real
 // command.
+function gitOutput(cwd: string, args: string[]): string | null {
+	try {
+		return execFileSync("git", ["-C", cwd, ...args], { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim();
+	} catch {
+		return null;
+	}
+}
+
+function onDefaultBranch(cwd: string, optOut: string): boolean {
+	if (!existsSync(cwd) || gitOutput(cwd, ["config", "--type=bool", "--get", optOut]) === "true") {
+		return false;
+	}
+	const branch = gitOutput(cwd, ["symbolic-ref", "--quiet", "--short", "HEAD"]);
+	const defaultRef = gitOutput(cwd, ["symbolic-ref", "--quiet", "--short", "refs/remotes/origin/HEAD"]);
+	return Boolean(branch && defaultRef && branch === defaultRef.replace(/^origin\//, ""));
+}
+
+// The escape takes any character but \n, as .NET's and Perl's `.` do in the other two guards:
+// JavaScript's `.` also refuses \r, U+2028 and U+2029.
 function scrubQuoted(command: string, keepQuoted: RegExp): string {
 	return command.replace(
-		/"((?:\\.|[^"\\])*)"|'([^']*)'/g,
+		/"((?:\\[^\n]|[^"\\])*)"|'([^']*)'/g,
 		(_match: string, doubleQuoted: string | undefined, singleQuoted: string | undefined) => {
 			const inner = doubleQuoted !== undefined ? doubleQuoted : singleQuoted ?? "";
 			return keepQuoted.test(inner) ? inner : "";
@@ -108,7 +148,7 @@ function scrubQuoted(command: string, keepQuoted: RegExp): string {
 }
 
 export default function (pi: ExtensionAPI) {
-	pi.on("tool_call", async (event) => {
+	pi.on("tool_call", async (event, ctx) => {
 		if (!isToolCallEventType("bash", event)) {
 			return;
 		}
@@ -135,6 +175,11 @@ export default function (pi: ExtensionAPI) {
 					reason: `Blocked: does not have authority to run "${command}" — ${rule.reason} If you want to run this command, do it yourself in a terminal.`,
 				};
 			}
+		}
+
+		const guard = compiled.defaultBranchGuard;
+		if (guard && ctx?.cwd && guard.pattern.test(scrubbed) && onDefaultBranch(ctx.cwd, guard.optOut)) {
+			return { block: true, reason: `Blocked "${command}": ${guard.reason}` };
 		}
 	});
 }

@@ -14,12 +14,14 @@ type-check and test commands run first as facts. They are gates, and no lens re-
 | `standards` | always | no | `lint` / `manual-static` | Layer 1; Layer 2 #1–#5, #7; named smell baseline |
 | `spec` | always (skipped when there is no spec) | the spec | `test` | none (the spec is the bar) |
 | `bugs` | always | callers of changed code | `test` | Layer 1 error handling; Layer 2 #4 |
+| `scope` | always | the spec, when there is one | `manual-static` | Layer 1 surgical changes; blocking criterion `scope` |
 | `security` | on trigger | yes (callers, config) | `test` / `manual-static` | security impact |
 | `performance` | on trigger | no | `manual-static` | Layer 2 #7 |
 | `tests` | on trigger | no | `test` | Layer 1 testing (TDD) |
 | `architecture` | on trigger | yes (cross-module) | `manual-static` | Layer 2 #6 |
 | `pipelines` | on trigger | yes (templates, called scripts) | `manual-static` | Layer 1 error handling |
 | `docs` | on trigger | the PR description, when there is one | `manual-static` | Layer 1 documentation |
+| `comments` | on trigger | no | `manual-static` | Layer 1 comments (gate K) |
 
 `second-opinion` is the lens label for a finding that only the second-opinion model raised
 (see `code-review` step 6). It states its `fix_verification` outright.
@@ -45,12 +47,13 @@ Conformance to the repo's documented standards and the rubric's Layer 1, plus th
 structural moves (#1–#5 and #7, and #6 when the Architecture lens does not run). Also owns the
 named smell baseline: report each smell as a judgement call ("possible Feature Envy"), never a
 hard violation, and drop it where a documented repo standard endorses the pattern. Cite the
-standard (file and rule) for every hard violation.
+standard (file and rule) for every hard violation. Also owns introduced workarounds (rubric
+Layer 1), reported with blocking criterion `health`.
 
 ### Spec
 Checks the diff against the originating issue or spec. Reports requirements that are missing or
-partial, behaviour nobody asked for (scope creep), and requirements that look implemented but
-are implemented wrongly. Quote the spec line for each finding.
+partial, and requirements that look implemented but are implemented wrongly. Quote the spec line
+for each finding. Behaviour nobody asked for belongs to Scope.
 
 When the spec has acceptance criteria (a linked work item or issue), the Spec lens also returns
 the acceptance-criteria checklist: one row per criterion, with a verdict of `met`, `not met`,
@@ -71,6 +74,16 @@ Logic errors, unhandled edge cases, error-handling gaps (silent ignores, catch-a
 root cause, missing path checks, fallbacks nobody asked for, external calls without
 retry-then-raise), and regressions. Reports the behavioural bug itself. A missing test for it
 belongs to Tests.
+
+### Scope
+Traces every changed hunk to the objective: the spec when there is one, otherwise the request,
+the commit messages and the PR description. Reports a hunk that traces to none of them: a drive-by
+refactor or reformat, a cleanup outside the lines the change already touches, behaviour, a mode or
+a fallback nobody asked for, and speculative generality. Each finding quotes the hunk and names
+the objective it fails to trace to; its blocking criterion is `scope`. A behaviour-preserving prep
+change is in scope when it sits in its own commit ahead of the behaviour change, names it, and
+makes it smaller or simpler. A fix made during `refine-until-ready` is in scope only when it traces
+to the finding it fixes.
 
 ---
 
@@ -118,6 +131,14 @@ code does: a README step that fails as written, a comment that describes old beh
 description that claims a test or a behaviour the diff lacks. A finding about a doc, a comment
 or the PR description is always LOW and its disposition is `note` (see `review-rubric.md`).
 A behaviour change with no doc update at all stays with Standards (rubric Layer 1).
+
+### Comments
+Trigger: the diff adds or changes a code comment. Applies gate K (rubric Layer 1, Comments) to
+those lines only; older comments elsewhere are out of scope. Reports each comment that is not on
+the allowed list, with blocking criterion `convention` and the fix: delete it, or turn the
+constraint it states into a test, type, lint rule or clearer name. A comment that justifies a
+workaround is also reported to Standards as a workaround. Whether an allowed comment is accurate
+belongs to Docs.
 
 ---
 

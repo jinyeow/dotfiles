@@ -1,0 +1,10 @@
+12056d6 style(pi): drop the scrub narration comment
+de89a1c style(pi): drop narrating comments from the git guard tests
+4952335 style(pi): drop narrating comments from the git guard
+3e47701 test(pi): pin unterminated quotes, escaped backslashes and the Kelvin flag
+d11627b test(pi): pin the checkout and restore denies to the scrubbed command
+3551d4c test(pi): pin short-flag clusters, trailing flags and a lease with a ref
+d98eab2 test(pi): pin that a deny rule stops at ; | and &
+1d65cff fix(pi): also deny what the Claude guard's two-pass scrub denies
+dd50864 fix(pi): name the Pi package by its current @earendil-works scope
+4639181 feat(pi): port the Claude git guard's quote scrub and deny rules

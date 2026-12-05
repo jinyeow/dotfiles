@@ -25,11 +25,11 @@ is portable too, as of #91: its `~/.claude/learner-profile.md` path now resolves
 runtime's own config home (`~/.claude/`, `~/.codex/`, `~/.pi/agent/`); its spec
 lookup follows `docs/agents/issue-tracker.md`, and its project-brain resolution was already
 portable. The skills vendored from
-[mattpocock/skills](https://github.com/mattpocock/skills) (`ask-matt`, `grill-with-docs`, `grilling`,
-`domain-modeling`, `implement`, `implement-spec`, `handoff` and the rest listed in `ai-agents/README.md`)
-are portable as shipped upstream: they are unedited copies with upstream's `agents/openai.yaml` Codex
+[mattpocock/skills](https://github.com/mattpocock/skills) (`requirements-gathering`,
+`domain-modeling`, `implement`, `handoff` and the rest listed in `ai-agents/README.md`)
+are portable: they are locally owned forks that keep upstream's `agents/openai.yaml` Codex
 metadata, and their config lives in the repository's `docs/agents/`. `code-review` started from
-upstream's copy and is now a local skill. `critique-plan` is portable
+upstream's copy and is now a local skill. `critique-spec` is portable
 too: it dispatches one isolated read-only subagent to critique a plan against `GLOSSARY.md` and the
 ADRs, using `domain-modeling`'s `GLOSSARY-FORMAT.md`/`ADR-FORMAT.md` conventions. Marked trial in
 `ai-agents/README.md`; adapted from [ayoubben18/ab-method](https://github.com/ayoubben18/ab-method)
@@ -44,7 +44,7 @@ Portable review support resources — `lenses.md`, `findings-schema.md`, `review
 `reviewer-models.md`, `review-comments.md` — live here, projected alongside the skills above into every runtime's
 skills directory (`code-review` and the other review skills reach it via `../_shared/<file>`,
 resolved at the installed destination). Not a standalone skill (no `SKILL.md`).
-`reviewer-models.md` documents only the Claude Code / Codex-MCP dispatch surfaces today — see
+`reviewer-models.md` documents only the Claude Code / Codex CLI dispatch surfaces today — see
 its own scope note.
 
 A separate, unrelated `ai-agents/_shared/` (no `skills/` in the path) holds
@@ -76,12 +76,6 @@ migration ticket is even writable:
   themselves portable in concept — an earlier pass in this audit missed the `commands/`
   directory and wrongly called this one portable before catching the mistake.) Research
   spike: #94.
-
-**Needs design work** — the skill's value depends on a Claude-only *convenience trigger*
-(not a missing primitive), so portability needs a designed equivalent, not a spike:
-
-- `router` — maps your own skills and defers the mattpocock flow to the portable `ask-matt`;
-  it names Claude Code built-ins. Design ticket: #100.
 
 Claude-native skills are projected only to Claude Code, while portable skills are projected
 there alongside them. If names collide, the Claude-native variant wins.

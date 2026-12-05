@@ -1,0 +1,2 @@
+01f1d87 fix(pi): name the Pi package by its current scope (#177)
+84bd1f0 fix(pi): port the Claude git guard's quote scrub and deny rules (#177)

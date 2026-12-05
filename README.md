@@ -133,38 +133,35 @@ See `fzf/`, `ripgrep/`, `lazygit/`, `tig/`, and `nvim/` for tool-specific `READM
 
 Portable skills live in `ai-agents/skills/`; Claude-native skills live in `claude/skills/`, Codex-native variants in `codex/skills/`, and Pi-native variants in `pi/skills/`. Claude projects portable plus Claude-native skills, Codex (Windows and Linux) projects portable plus Codex-native skills, and Pi projects portable plus Pi-native skills. The portable review-support contract at `ai-agents/skills/_shared/` (`code-review`, `refine-until-ready`, `fix-findings`, `pr-review`) is projected with every runtime; `ai-agents/_shared/` holds the hooks' `banned-ai-terms.txt` wordlist and `destructive-git-rules.json`. User-scope agent definitions live under `ai-agents/agents/` and are projected to Claude Code. Installers safely migrate existing whole-directory links from the historical `ai-agents/shared/agents/` path without replacing user-owned entries.
 
-Not sure which one fits? Run `/router` — a manual index that maps these as flows and decision tables. Built-in Claude Code skills (`compact`, `deep-research`, `security-review`, `verify`) are provided by the harness and aren't listed here. The `code-review` skill below replaces the built-in `/code-review`. The `mattpocock/skills` rows are copies of upstream at commit `6f7f783` (2026-11-25), including each skill's `agents/openai.yaml` Codex metadata. Some carry local edits that a re-sync must re-apply; [`ai-agents/README.md`](ai-agents/README.md) lists them. `code-review` is a local skill adapted from upstream's `code-review` at that commit, so a re-sync skips it. The customized versions they replaced are at commit `c7a774c`.
+Not sure which one fits? Run `/router` — a manual index that maps these as flows and decision tables. Built-in Claude Code skills (`compact`, `deep-research`, `security-review`, `verify`) are provided by the harness and aren't listed here. The `code-review` skill below replaces the built-in `/code-review`. The `mattpocock/skills` rows are locally owned forks of upstream commit `6f7f783` (2026-11-25), each with its `agents/openai.yaml` Codex metadata. They are not re-synced; [`ai-agents/README.md`](ai-agents/README.md) says how upstream changes are taken. `code-review` is a local skill adapted from upstream's `code-review` at that commit. The customized versions they replaced are at commit `c7a774c`.
 
 The table is written by hand. `tests/agent-skills.Tests.ps1` fails when a skill folder has no row, a row has no folder, or a Claude-, Codex- or Pi-native skill is not marked `local`.
 
 | Skill | Source | Purpose |
 |---|---|---|
-| `grill-with-docs` | mattpocock/skills | Grill a plan against the domain model, updating `GLOSSARY.md` and ADRs as decisions land |
-| `grilling` | mattpocock/skills | Relentless-interview primitive to stress-test a plan, in batched frontier rounds |
+| `requirements-gathering` | mattpocock/skills (fork of `grilling`, `grill-me` and `grill-with-docs`) | Interview in frontier rounds until the decisions and the spec contract are settled; updates `GLOSSARY.md` and ADRs in a repo |
 | `domain-modeling` | mattpocock/skills | Challenge terminology against `GLOSSARY.md`, sharpen fuzzy language, record ADRs |
 | `prototype` | mattpocock/skills | Throwaway prototype for a state/logic question or UI exploration |
-| `to-spec` | mattpocock/skills | Turn the conversation into a spec |
+| `formalize-spec` | mattpocock/skills (fork of `to-spec`) | Turn the conversation into a verifiable spec: objective, baseline, acceptance criteria with commands, door type and risk tier |
 | `to-hld` | local | Turn the discussion into a high-level design doc — decisions + mermaid |
-| `to-tickets` | mattpocock/skills | Split a plan into tracer-bullet tickets with blocking edges |
-| `critique-plan` | ayoubben18/ab-method | Check the spec and tickets against the domain model before implementing (trial) |
-| `implement` | mattpocock/skills | Build from a spec/ticket — TDD at seams, review, commit |
-| `implement-spec` | mattpocock/skills | Implement a whole spec with implementer subagents on one integration branch |
+| `to-change-plan` | mattpocock/skills (fork of `to-tickets`) | Split a spec into an ordered stack of reviewable slices, tidying apart from behaviour; tickets only when there is no spec |
+| `critique-spec` | ayoubben18/ab-method (fork of `critique-plan`) | Lint the spec against the contract, then check the spec and its change plan against the domain model before implementing (trial) |
+| `implement` | mattpocock/skills (`implement-spec` folded in) | The single builder: runs a spec's change plan slice by slice, test-first at agreed seams, with gate checks per slice, then review |
 | `redraft` | local | Scrap a hacky fix and redo it properly with what the first attempt taught |
 | `tdd` | mattpocock/skills | Red-green-refactor TDD loop, with PowerShell, C# and Azure Bicep references (Bicep: offline build, lint, PSRule, snapshot gates) |
 | `implementer` | local | Coding rules the `implementer` agent preloads, with PowerShell, C# and Bicep references |
-| `code-review` | local (adapted from mattpocock/skills) | Review a diff on Standards, Spec and Bugs plus lenses picked by what it touches; validates findings, rates likelihood × impact, gives a merge verdict; replaces the built-in `/code-review` |
-| `review` | local | Route a review: code to `code-review`, someone else's PR to `pr-review`, documents and plans to `council`, spec-and-tickets fit to `critique-plan` |
+| `code-review` | local (adapted from mattpocock/skills) | Review a diff on Standards, Spec, Bugs and Scope plus lenses picked by what it touches; validates findings, rates likelihood × impact, gives a merge verdict; replaces the built-in `/code-review` |
 | `walk-me-through-it` | local | Walk me through a diff like a senior mentoring a junior — pair-programming style, chunk by chunk, concise, open to questions |
 | `cross-examine` | local | Explain each piece of a diff to a junior and defend it to its reviewer before the PR |
 | `to-pullrequest` | local | Open a GitHub or Azure DevOps PR with a body run through `write` |
 | `wrapup` | local | Two-question self-review before clearing or ending a session |
-| `retro` | mattpocock/skills | Session retrospective aimed at the agent's environment, not the code |
+| `retro` | mattpocock/skills | The correction loop: repeated mistakes become checks at the highest layer |
 | `setup-matt-pocock-skills` | mattpocock/skills | Write `docs/agents/` (issue tracker, triage labels, domain docs) for the engineering skills |
 | `triage` | mattpocock/skills | State-machine triage of issues/PRs you didn't create |
 | `diagnosing-bugs` | mattpocock/skills | Diagnosis loop for hard bugs and regressions |
 | `wayfinder` | mattpocock/skills | Chart a huge, foggy effort as a map of investigation tickets |
 | `improve-codebase-architecture` | mattpocock/skills | Find deepening opportunities; consolidate coupling |
-| `techdebt` | local | Inventory non-architectural tech debt from existing tool output; hand off to `to-tickets` |
+| `techdebt` | local | Inventory non-architectural tech debt from existing tool output; hand off to `to-change-plan` |
 | `worktree-janitor` | local | Post-merge worktree cleanup — merge/completion or STATUS.md signal, then remove + branch delete |
 | `codebase-design` | mattpocock/skills | Deep-module vocabulary for designing a module's shape |
 | `prove-it` | local | Diff observed behaviour between the base branch and the current branch |
@@ -179,7 +176,6 @@ The table is written by hand. `tests/agent-skills.Tests.ps1` fails when a skill 
 | `bicep-cost` | local | Monthly retail cost estimate for a Bicep template, or the change between two versions, from `bicep snapshot` and the Azure Retail Prices API |
 | `write` | tw93/Waza | De-AI and polish English prose (drafts, READMEs, release notes) |
 | `teach` | mattpocock/skills | Learn a concept over multiple sessions (stateful workspace) |
-| `grill-me` | mattpocock/skills | Grilling without a repo, saving nothing |
 | `wait-what` | mattpocock/skills | Re-pitch something that didn't land, simpler and with the missing context |
 | `to-questionnaire` | mattpocock/skills | Turn a decision you can't answer into a questionnaire for someone else |
 | `wizard` | mattpocock/skills | Generate a bash wizard that walks a human through steps only they can do |
@@ -193,6 +189,5 @@ The table is written by hand. `tests/agent-skills.Tests.ps1` fails when a skill 
 | `health` | tw93/Waza | Audit the agent setup — config drift, hooks, MCP, skills, memory |
 | `refactor-agents-md` | local | Split an AGENTS.md into a minimal root plus linked category files |
 | `i-have-adhd` | ayghri/i-have-adhd | Shape replies for a reader with ADHD until "stop adhd mode" |
-| `ask-matt` | mattpocock/skills | Router over the mattpocock skills and the main flow |
-| `router` | local | Index over your own skills, as flows and decision tables; defers the mattpocock flow to `ask-matt` |
+| `router` | local (adapted from mattpocock/skills `ask-matt`) | Index over every skill, as flows and decision tables; routes a review to `code-review`, `pr-review`, `critique-spec` or `council` |
 | `writing-for-agents` | mattpocock/skills | Reference for writing skills, AGENTS.md and CLAUDE.md for agents |

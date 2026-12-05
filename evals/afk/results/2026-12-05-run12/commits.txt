@@ -1,0 +1,5 @@
+70feb3a fix(pi): block when either the one-pass or the Claude guard's scrub matches [#82ff8a80e499] [#f4e686669b93]
+dc8e2e5 fix(pi): step over backslash-escaped characters in the git guard's quote scrub [#e8ac963a9929]
+0ad0837 docs(pi): describe the Pi git guard's Claude-parity decisions
+1613bb5 fix(pi): name the Pi package by its current @earendil-works scope
+9d7f9f3 fix(pi): port the Claude guard's quote scrub and deny rules to the Pi git guard

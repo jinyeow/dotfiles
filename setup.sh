@@ -738,6 +738,8 @@ install_claude() {
     make_symlink "$DOTFILES/claude/warn-hardcoded-secrets.ps1" "$HOME/.claude/warn-hardcoded-secrets.ps1"
     # UserPromptSubmit advisory + PreToolUse ask on reasoning-extraction phrasing (Fable fallback risk).
     make_symlink "$DOTFILES/claude/warn-reasoning-extraction.ps1" "$HOME/.claude/warn-reasoning-extraction.ps1"
+    # PreToolUse(Agent) hook wired in the factory-orchestrator agent's frontmatter: one lens per subagent.
+    make_symlink "$DOTFILES/claude/block-bundled-lenses.ps1" "$HOME/.claude/block-bundled-lenses.ps1"
 
     # Skills — project portable and Claude-native resources into ~/.claude/skills/.
     # Native names win collisions; ai-agents/_shared is source-only and is not enumerated.
@@ -931,6 +933,12 @@ install_codex() {
     # 2. Global config: standalone posture (workspace-write + on-request). Copied (not
     #    symlinked) so the live copy can drift — same choice the claude module makes on Windows.
     copy_dotfile "$DOTFILES/codex/config.toml" "$HOME/.codex/config.toml"
+    # The findings store that config.toml's writable_roots names; the sandbox needs it to exist.
+    if [[ $DRY_RUN -eq 1 ]]; then
+        info "[DRY RUN] would create: $HOME/.codex/findings-store"
+    else
+        mkdir -p "$HOME/.codex/findings-store"
+    fi
 
     # 3. Shared conventions — same source the claude module installs to ~/.claude/AGENTS.md.
     copy_dotfile "$DOTFILES/ai-agents/AGENTS.md" "$HOME/.codex/AGENTS.md"
@@ -950,24 +958,20 @@ install_codex() {
     copy_dotfile "$DOTFILES/ai-agents/_shared/banned-ai-terms.txt" "$HOME/.codex/banned-ai-terms.txt"
     merge_codex_hooks
 
-    # 4. Register Codex as a user-scope, read-only MCP reviewer in Claude Code. The -c overrides
-    #    pin the reviewer read-only and non-interactive regardless of ~/.codex/config.toml.
-    #    Idempotent: remove any prior entry first. Requires the Claude settings file too — its
-    #    absence means the claude module has not run yet.
+    # 4. Remove the user-scope `codex` MCP entry that earlier setups registered. Codex 0.174.0 has
+    #    no MCP server mode (`codex mcp-server` starts the interactive CLI and fails without a
+    #    terminal), so the entry only fails at each Claude Code start. Second opinions call
+    #    `codex exec` read-only instead (ai-agents/skills/_shared/reviewer-models.md). Requires the
+    #    Claude settings file too: its absence means the claude module has not run yet.
     local claude_settings="$HOME/.claude/settings.json"
     if ! command -v claude >/dev/null 2>&1; then
-        warn 'claude CLI not found — skipping MCP registration. Install the claude module first.'
+        warn 'claude CLI not found — skipping the Codex MCP cleanup. Install the claude module first.'
     elif [[ ! -f "$claude_settings" ]]; then
-        warn 'Claude settings file not found — skipping MCP registration. Install the claude module first.'
+        warn 'Claude settings file not found — skipping the Codex MCP cleanup. Install the claude module first.'
     elif [[ $DRY_RUN -eq 1 ]]; then
-        info '[DRY RUN] would register user-scope MCP: claude mcp add --scope user codex -- codex mcp-server -c sandbox_mode=read-only -c approval_policy=never -c model_reasoning_effort=medium'
-    else
-        claude mcp remove --scope user codex >/dev/null 2>&1 || true
-        if claude mcp add --scope user --transport stdio codex -- codex mcp-server -c sandbox_mode=read-only -c approval_policy=never -c model_reasoning_effort=medium; then
-            ok 'Registered read-only Codex MCP reviewer (user scope).'
-        else
-            fail 'claude mcp add failed.'
-        fi
+        info '[DRY RUN] would remove the stale user-scope MCP entry: claude mcp remove --scope user codex'
+    elif claude mcp remove --scope user codex >/dev/null 2>&1; then
+        ok 'Removed the stale user-scope Codex MCP entry.'
     fi
 
     # 5. Skills — project portable and Codex-native variants into ~/.codex/skills/.
@@ -1034,7 +1038,7 @@ install_ai_agents() {
     echo ''
     info '=== AI Agents (composite: Claude, Codex, Pi) ==='
     # Orchestrates the existing claude/codex/pi modules without duplicating their projection
-    # logic. Order matters: install_codex's MCP registration (step 4) gates on
+    # logic. Order matters: install_codex's Codex MCP cleanup (step 4) gates on
     # ~/.claude/settings.json already existing, so Claude must project first.
     install_claude
     install_codex

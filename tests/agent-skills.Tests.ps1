@@ -170,7 +170,7 @@ Describe 'review skills' {
 
     It 'separates blocking from severity with named blocking criteria and dispositions' {
         $rubric | Should -Match 'Severity and blocking are separate'
-        foreach ($criterion in @('severity', 'spec', 'convention', 'untested-logic', 'mode-parameter'))
+        foreach ($criterion in @('severity', 'health', 'scope', 'spec', 'convention', 'untested-logic', 'mode-parameter'))
         {
             $rubric | Should -Match ([regex]::Escape("| ``$criterion`` |"))
         }
@@ -196,6 +196,20 @@ Describe 'review skills' {
         $codeReview | Should -Match 'Others'' PR mode'
         $codeReview | Should -Match 'Record the call, never the conclusion'
         $codeReview | Should -Match 'merged tree'
+    }
+
+    It 'enforces the scope, comment and health gates' {
+        $lenses | Should -Match ([regex]::Escape('| `scope` | always |'))
+        $lenses | Should -Match ([regex]::Escape('| `comments` | on trigger |'))
+        foreach ($lens in @('scope', 'comments'))
+        {
+            $schema | Should -Match ([regex]::Escape("``$lens``"))
+        }
+        $rubric | Should -Match 'Comments \(gate K\)'
+        $rubric | Should -Match 'Workarounds'
+        $rubric | Should -Match 'A finding blocks only with evidence'
+        $codeReview | Should -Match 'blocking criterion `health`'
+        $codeReview | Should -Match 'Ready to merge with comments'
     }
 
     It 'defines the posted comment format as Conventional Comments with no internal ids' {
@@ -277,13 +291,13 @@ Describe 'review skills' {
     }
 
     It 'sets the Codex sandbox and approval policy per call in reviewer-models.md' {
-        $reviewerModels | Should -Match ([regex]::Escape('approval-policy: never'))
-        $reviewerModels | Should -Match ([regex]::Escape('sandbox: read-only'))
+        $reviewerModels | Should -Match ([regex]::Escape('-c approval_policy=never'))
+        $reviewerModels | Should -Match ([regex]::Escape('--sandbox read-only'))
         $codeReview | Should -Match ([regex]::Escape('../_shared/reviewer-models.md'))
     }
 
     It 'records refine-until-ready in the routing and standing-consent surfaces' {
-        Get-Content (Join-Path $claudeSkills 'router/SKILL.md') -Raw | Should -Match 'refine-until-ready'
+        Get-Content (Join-Path $portableSkills 'router/SKILL.md') -Raw | Should -Match 'refine-until-ready'
         Get-Content (Join-Path $repo 'claude/CLAUDE.md') -Raw | Should -Match 'refine-until-ready'
         Get-Content (Join-Path $repo 'claude/README.md') -Raw | Should -Match 'refine-until-ready'
         Get-Content (Join-Path $repo 'README.md') -Raw | Should -Match 'refine-until-ready'
@@ -329,9 +343,9 @@ Describe 'techdebt skill' {
         $techdebt | Should -Match 'Not assessed'
     }
 
-    It 'hands off approved findings to to-tickets rather than drafting tickets itself' {
-        $techdebt | Should -Match ([regex]::Escape('../to-tickets/SKILL.md'))
-        Test-Path (Join-Path $repo 'ai-agents/skills/to-tickets/SKILL.md') | Should -BeTrue
+    It 'hands off approved findings to to-change-plan rather than drafting tickets itself' {
+        $techdebt | Should -Match ([regex]::Escape('../to-change-plan/SKILL.md'))
+        Test-Path (Join-Path $repo 'ai-agents/skills/to-change-plan/SKILL.md') | Should -BeTrue
         $techdebt | Should -Match 'Pass only the findings the user approves'
     }
 }
@@ -409,8 +423,7 @@ Describe 'pr-review skill' {
         $prReview | Should -Match '(?s)^---\s*\nname:\s*pr-review\s*\n'
         Test-Path (Join-Path $skillDir 'agents/openai.yaml') | Should -BeTrue
         Test-Path (Join-Path $repo 'ai-agents/skills/review-ado-pr') | Should -BeFalse
-        Get-Content (Join-Path $repo 'ai-agents/skills/review/SKILL.md') -Raw | Should -Match 'run `pr-review`'
-        Get-Content (Join-Path $repo 'claude/skills/router/SKILL.md') -Raw | Should -Match '/pr-review'
+        Get-Content (Join-Path $repo 'ai-agents/skills/router/SKILL.md') -Raw | Should -Match '/pr-review'
         Get-Content (Join-Path $repo 'README.md') -Raw | Should -Match '\| `pr-review` \|'
     }
 

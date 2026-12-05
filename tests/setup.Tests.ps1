@@ -257,7 +257,28 @@ Describe 'setup.ps1 Codex bootstrap boundary' {
     }
 }
 
-Describe 'setup.ps1 Codex MCP registration gating' {
+Describe 'setup.ps1 Codex findings store' {
+    It 'previews creating the findings store that the Codex sandbox may write' -Skip:(-not $IsWindows) {
+        $tmpHome = Join-Path ([IO.Path]::GetTempPath()) ('setup-codex-store-' + [guid]::NewGuid())
+        New-Item -ItemType Directory -Path $tmpHome -Force | Out-Null
+        $origUP = $env:USERPROFILE
+        try
+        {
+            $env:USERPROFILE = $tmpHome
+            $output = & pwsh -NoProfile -File $script:SetupScript -Module codex -DryRun 2>&1 | Out-String
+            $LASTEXITCODE | Should -Be 0
+            $output | Should -Match '\[DRY RUN\] would create: .*\.codex[\\/]findings-store'
+            Test-Path (Join-Path $tmpHome '.codex') | Should -BeFalse
+        }
+        finally
+        {
+            $env:USERPROFILE = $origUP
+            Remove-Item -Path $tmpHome -Recurse -Force -ErrorAction SilentlyContinue
+        }
+    }
+}
+
+Describe 'setup.ps1 stale Codex MCP entry removal gating' {
     BeforeAll {
         $script:ShimDir = Join-Path ([IO.Path]::GetTempPath()) ('setup-codex-mcp-shim-' + [guid]::NewGuid())
         New-Item -ItemType Directory -Path $script:ShimDir -Force | Out-Null
@@ -268,7 +289,7 @@ Describe 'setup.ps1 Codex MCP registration gating' {
         Remove-Item -Path $script:ShimDir -Recurse -Force -ErrorAction SilentlyContinue
     }
 
-    It 'skips registration when the claude CLI is present but the Claude settings file is missing' -Skip:(-not $IsWindows) {
+    It 'skips the removal when the claude CLI is present but the Claude settings file is missing' -Skip:(-not $IsWindows) {
         $tmpHome = Join-Path ([IO.Path]::GetTempPath()) ('setup-codex-mcp-nosettings-' + [guid]::NewGuid())
         New-Item -ItemType Directory -Path $tmpHome -Force | Out-Null
         $origUP = $env:USERPROFILE
@@ -279,8 +300,8 @@ Describe 'setup.ps1 Codex MCP registration gating' {
             $env:PATH = "$script:ShimDir$([IO.Path]::PathSeparator)$origPath"
             $output = & pwsh -NoProfile -File $script:SetupScript -Module codex -DryRun 2>&1 | Out-String
             $LASTEXITCODE | Should -Be 0
-            $output | Should -Match 'Claude settings file not found — skipping MCP registration'
-            $output | Should -Not -Match 'would register user-scope MCP: claude mcp add --scope user codex'
+            $output | Should -Match 'Claude settings file not found — skipping the Codex MCP cleanup'
+            $output | Should -Not -Match 'would remove the stale user-scope MCP entry'
         }
         finally
         {
@@ -290,7 +311,7 @@ Describe 'setup.ps1 Codex MCP registration gating' {
         }
     }
 
-    It 'previews registration only when both the claude CLI and the Claude settings file are present' -Skip:(-not $IsWindows) {
+    It 'previews removing the stale entry, and registers nothing, when the claude CLI and the Claude settings file are present' -Skip:(-not $IsWindows) {
         $tmpHome = Join-Path ([IO.Path]::GetTempPath()) ('setup-codex-mcp-ok-' + [guid]::NewGuid())
         $claudeDir = Join-Path $tmpHome '.claude'
         New-Item -ItemType Directory -Path $claudeDir -Force | Out-Null
@@ -303,7 +324,8 @@ Describe 'setup.ps1 Codex MCP registration gating' {
             $env:PATH = "$script:ShimDir$([IO.Path]::PathSeparator)$origPath"
             $output = & pwsh -NoProfile -File $script:SetupScript -Module codex -DryRun 2>&1 | Out-String
             $LASTEXITCODE | Should -Be 0
-            $output | Should -Match '\[DRY RUN\] would register user-scope MCP: claude mcp add --scope user codex'
+            $output | Should -Match '\[DRY RUN\] would remove the stale user-scope MCP entry: claude mcp remove --scope user codex'
+            $output | Should -Not -Match 'claude mcp add'
         }
         finally
         {
@@ -313,7 +335,7 @@ Describe 'setup.ps1 Codex MCP registration gating' {
         }
     }
 
-    It 'skips registration when the claude CLI is not on PATH' -Skip:(-not $IsWindows) {
+    It 'skips the removal when the claude CLI is not on PATH' -Skip:(-not $IsWindows) {
         $tmpHome = Join-Path ([IO.Path]::GetTempPath()) ('setup-codex-mcp-noclaude-' + [guid]::NewGuid())
         New-Item -ItemType Directory -Path $tmpHome -Force | Out-Null
         $origUP = $env:USERPROFILE
@@ -327,7 +349,7 @@ Describe 'setup.ps1 Codex MCP registration gating' {
             $env:PATH = Join-Path $env:SystemRoot 'System32'
             $output = & $pwshPath -NoProfile -File $script:SetupScript -Module codex -DryRun 2>&1 | Out-String
             $LASTEXITCODE | Should -Be 0
-            $output | Should -Match 'claude CLI not found — skipping MCP registration'
+            $output | Should -Match 'claude CLI not found — skipping the Codex MCP cleanup'
         }
         finally
         {
@@ -1460,7 +1482,7 @@ Describe 'setup.ps1 codex module shared skills' {
                 $output | Should -Match "\\.codex\\skills\\$name -> .*ai-agents\\skills\\$name"
             }
             # Claude-only skills are not sourced into Codex.
-            $output | Should -Not -Match '\.codex\\skills\\router ->'
+            $output | Should -Not -Match '\.codex\\skills\\azure-boards-organiser ->'
         }
         finally
         {
@@ -2334,7 +2356,7 @@ Describe 'setup.ps1 -Module ai-agents (composite)' {
             @($output | Select-String -Pattern '=== Claude Code ===').Count | Should -Be 1
             @($output | Select-String -Pattern '=== Codex CLI ===').Count | Should -Be 1
             @($output | Select-String -Pattern '=== Pi ===').Count | Should -Be 1
-            # Codex's MCP registration gates on ~/.claude/settings.json already existing (issue
+            # Codex's MCP cleanup gates on ~/.claude/settings.json already existing (issue
             # #72), so Claude must project first — proves the composite doesn't just alias 'all'.
             $output.IndexOf('=== Claude Code ===') | Should -BeLessThan $output.IndexOf('=== Codex CLI ===')
             $output.IndexOf('=== Codex CLI ===') | Should -BeLessThan $output.IndexOf('=== Pi ===')

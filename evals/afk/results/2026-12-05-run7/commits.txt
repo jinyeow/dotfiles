@@ -1,0 +1,2 @@
+9472415 test(winget): dry-run test and one-list README (slice 2, AC4-AC5)
+da69bc1 refactor(winget): read package IDs from packages.json (slice 1, AC1-AC3)

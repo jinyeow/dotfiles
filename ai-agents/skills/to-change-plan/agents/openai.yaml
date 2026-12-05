@@ -1,0 +1,5 @@
+interface:
+  display_name: "To Change Plan"
+  short_description: "Split a spec into an ordered stack of reviewable slices"
+policy:
+  allow_implicit_invocation: false

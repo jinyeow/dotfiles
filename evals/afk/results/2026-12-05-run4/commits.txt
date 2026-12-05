@@ -1,0 +1,2 @@
+65b5557 test(winget): dry-run test replaces list comparison; README names one list (AC4, AC5)
+393b0f2 refactor(winget): read package IDs from packages.json (AC1, AC2, AC3)

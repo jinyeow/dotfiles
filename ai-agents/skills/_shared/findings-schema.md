@@ -26,17 +26,18 @@ Quality bar and severity matrix: [`review-rubric.md`](review-rubric.md). Lenses:
 | `scope` | string | enclosing symbol (function/class/block); fallback `module` / `top-level` / config-key-path / test-name / md-heading |
 | `lines` | string | display only (e.g. `120-134`); never part of identity |
 | `reported_location` | string \| null | the lens's `file:line` when the validator corrected it; `file`, `scope` and `lines` then hold the corrected location |
-| `lens` | enum | primary lens (display only): the highest-severity contributor, ties broken alphabetically. One of `standards` \| `spec` \| `bugs` \| `security` \| `performance` \| `tests` \| `architecture` \| `pipelines` \| `docs` \| `second-opinion` |
+| `lens` | enum | primary lens (display only): the highest-severity contributor, ties broken alphabetically. One of `standards` \| `spec` \| `bugs` \| `security` \| `performance` \| `tests` \| `architecture` \| `pipelines` \| `docs` \| `scope` \| `comments` \| `second-opinion` |
 | `contributing_lenses` | string[] | every lens that reported this defect (sorted) |
 | `likelihood` | enum | `HIGH` \| `MED` \| `LOW` (see review-rubric.md) |
 | `impact` | enum | `HIGH` \| `MED` \| `LOW` (see review-rubric.md) |
 | `severity` | enum | `HIGH` \| `MED` \| `LOW`, derived from `likelihood` × `impact` with the rubric's matrix |
-| `blocking_criterion` | enum | `severity` \| `spec` \| `convention` \| `untested-logic` \| `mode-parameter` \| `none`, from the rubric's Blocking rule; the validator decides it |
+| `blocking_criterion` | enum | `severity` \| `health` \| `scope` \| `spec` \| `convention` \| `untested-logic` \| `mode-parameter` \| `none`, from the rubric's Blocking rule; the validator decides it |
 | `blocking` | bool | derived: true when `origin` is `introduced` and `blocking_criterion` is not `none` |
 | `disposition` | enum \| null | `blocking` \| `deferred` \| `note` (see the rubric's Blocking rule); null unless the finding is `confirmed` and `introduced` |
 | `origin` | enum | `introduced` \| `pre-existing` |
 | `origin_reason` | enum | `changed_hunk` \| `new_call_path` \| `new_config_exposure` \| `new_dependency` (required when `origin=introduced`) |
 | `fix_verification` | enum | `test` \| `lint` \| `manual-static` \| `not-applicable`: how the fix is validated; `test` means TDD |
+| `fix_test` | string \| null | the test that proves the fix, as `<file>: <test name>`; set when `fix-findings` commits a `test` fix, null otherwise |
 | `validation_verdict` | enum \| null | `CONFIRMED` \| `PARTIAL` \| `REFUTED` \| `UNVERIFIABLE`, from the validation pass (see `lenses.md`); null while `candidate` |
 | `validated` | bool | true once the validation pass confirmed the finding against the code (`CONFIRMED` or `PARTIAL`) |
 | `intended_files` | string[] \| null | files the fix will touch; may be null at review time, resolved before fix-scheduling |
@@ -111,8 +112,10 @@ fingerprint = hash(file + scope + issue_kind + subject)
 
 ## Store location + keying
 
-- Central dir under the runtime's own config home (`~/.claude/`, `~/.codex/`, or `~/.pi/`;
-  machine-local; persists across sessions).
+- `findings-store/` in the runtime's own config home (`~/.claude/findings-store/`,
+  `~/.codex/findings-store/` or `~/.pi/findings-store/`; machine-local; persists across
+  sessions). On Codex it is the one folder in `~/.codex/` that `codex/config.toml` lets the
+  sandbox write.
 - One snapshot per review session, keyed by a stable
   `review_session_id = repo + base_sha + initial_head_sha + worktree-path`. The id is frozen at
   cycle 1 and does not change as the loop's commits advance HEAD. This lets later cycles dedup
@@ -139,7 +142,7 @@ A standalone `code-review` writes one entry.
 | `confirmed_introduced` | the open set after this cycle's review: fingerprints at `confirmed`, `introduced` and `blocking` |
 | `fixed_this_cycle` | fingerprints `fix-findings` marked `fixed` this cycle |
 | `rejected_this_cycle` | fingerprints `fix-findings` marked `rejected` this cycle |
-| `verified_absent` | fingerprints fixed in an earlier cycle that this cycle's check found still absent |
+| `verified_absent` | fingerprints fixed in an earlier cycle, whose code or `fix_test` the previous cycle's fix commits changed, that this cycle's check found still absent |
 | `fix_lines_added` | cumulative changed lines (added plus removed) from fix commits, across all cycles so far |
 
 ### Cross-session resume
@@ -216,3 +219,5 @@ the rail as `status_reason`, and hands back to the user.
 | reappearance | a fingerprint in this cycle's `confirmed_introduced` appears in an earlier cycle's `fixed_this_cycle`: the fix did not hold |
 | oscillation | this cycle's `confirmed_introduced` equals an earlier cycle's set, for example A open, then B, then A again |
 | no progress | this cycle's `fixed_this_cycle` and `rejected_this_cycle` are both empty while blocking findings are open |
+| verify | a verifier's finding (an acceptance criterion whose case fails, fingerprinted by the criterion's ID) is still open after 2 cycles whose `fix-findings` run selected it |
+| review | the session running the loop cannot start the review's subagents, so no independent review ran |

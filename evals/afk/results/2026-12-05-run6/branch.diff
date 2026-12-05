@@ -1,0 +1,233 @@
+diff --git a/tests/winget-packages.Tests.ps1 b/tests/winget-packages.Tests.ps1
+index 846ef04..c3cae44 100644
+--- a/tests/winget-packages.Tests.ps1
++++ b/tests/winget-packages.Tests.ps1
+@@ -1,7 +1,6 @@
+ #Requires -Version 7
+-# Pester test: winget/README.md promises that packages.ps1 and packages.json carry the same package
+-# set. Nothing else enforces that, so a package added to one file silently goes missing from a
+-# machine bootstrapped with the other.
++# Pester test: packages.json is the only winget package list. packages.ps1 reads it, so a dry run
++# must list exactly the IDs in packages.json.
+ 
+ BeforeAll {
+     . (Join-Path $PSScriptRoot 'TestSafety.ps1')
+@@ -10,32 +9,15 @@ BeforeAll {
+     $script:JsonPath = Join-Path $script:Repo 'winget/packages.json'
+ }
+ 
+-Describe 'winget package lists' {
+-    It 'packages.ps1 and packages.json list the same package IDs' {
+-        $tokens = $null
+-        $errors = $null
+-        $ast = [System.Management.Automation.Language.Parser]::ParseFile($script:ScriptPath, [ref]$tokens, [ref]$errors)
+-        $errors | Should -BeNullOrEmpty
+-
+-        $calls = $ast.FindAll({
+-                param($node)
+-                $node -is [System.Management.Automation.Language.CommandAst] -and
+-                $node.GetCommandName() -eq 'Install-Package'
+-            }, $true)
+-        # Every call must pass the ID as one positional string constant, or the extraction below
+-        # would drop it without notice.
+-        $unreadable = $calls | Where-Object {
+-            $_.CommandElements.Count -ne 2 -or
+-            $_.CommandElements[1] -isnot [System.Management.Automation.Language.StringConstantExpressionAst]
+-        }
+-        $unreadable.Extent.Text | Should -BeNullOrEmpty
+-        [string[]]$scriptIds = $calls | ForEach-Object { $_.CommandElements[1].Value } | Sort-Object -Unique
++Describe 'winget packages.ps1' {
++    It 'dry run lists exactly the package IDs in packages.json, in file order' {
++        [string[]]$jsonIds = (Get-Content -Raw $script:JsonPath | ConvertFrom-Json).Sources.Packages.PackageIdentifier
++        $jsonIds | Should -Not -BeNullOrEmpty
+ 
+-        $json = Get-Content -Raw $script:JsonPath | ConvertFrom-Json
+-        [string[]]$jsonIds = $json.Sources.Packages.PackageIdentifier | Sort-Object -Unique
++        [string[]]$dryIds = & (Get-Process -Id $PID).Path -NoProfile -File $script:ScriptPath -DryRun |
++            Select-String '^\[DRY RUN\] winget install (\S+)$' |
++            ForEach-Object { $_.Matches[0].Groups[1].Value }
+ 
+-        $scriptIds | Should -Not -BeNullOrEmpty
+-        $jsonIds | Should -Not -BeNullOrEmpty
+-        Compare-Object -ReferenceObject $jsonIds -DifferenceObject $scriptIds | Should -BeNullOrEmpty
++        $dryIds | Should -Be $jsonIds
+     }
+ }
+diff --git a/winget/README.md b/winget/README.md
+index b0bacda..a8fa04f 100644
+--- a/winget/README.md
++++ b/winget/README.md
+@@ -6,8 +6,8 @@ general utilities, plus a few daily-driver personal apps (communication, cloud
+ sync). Excludes games, hardware software, system runtimes, and work-specific
+ tools.
+ 
+-`packages.ps1` and `packages.json` are kept **identical** — the same package set
+-in both. The `.ps1` installs them; the `.json` is for `winget import`.
++`packages.json` is the only package list. `packages.ps1` reads its IDs and
++installs them; `winget import` uses the same file.
+ 
+ ## Usage
+ 
+@@ -21,7 +21,7 @@ in both. The `.ps1` installs them; the `.json` is for `winget import`.
+ .\winget\packages.ps1
+ ```
+ 
+-Skips packages already installed. Grouped by category for easy editing.
++Skips packages already installed. Installs in `packages.json` order.
+ 
+ ### winget import (JSON)
+ 
+@@ -34,10 +34,9 @@ source without failing the whole import.
+ 
+ ## Keeping it up to date
+ 
+-When you install a new tool you want on future machines, add it to both files:
+-
+-- `packages.ps1` — add an `Install-Package '<id>'` line in the right category
+-- `packages.json` — add `{ "PackageIdentifier": "<id>" }` to the Packages array (alphabetical)
++When you install a new tool you want on future machines, add
++`{ "PackageIdentifier": "<id>" }` to the Packages array in `packages.json`
++(alphabetical). That is the only step.
+ 
+ To find the correct winget ID for a tool:
+ 
+diff --git a/winget/packages.ps1 b/winget/packages.ps1
+index a408b84..ce8a2c9 100644
+--- a/winget/packages.ps1
++++ b/winget/packages.ps1
+@@ -4,7 +4,7 @@
+     Install curated dev and utility packages via winget.
+ 
+ .DESCRIPTION
+-    Bootstraps a new Windows machine with hand-picked tools. Run after a fresh
++    Bootstraps a new Windows machine with hand-picked tools from packages.json. Run after a fresh
+     Windows install. Skips packages that are already installed.
+ 
+ .EXAMPLE
+@@ -29,121 +29,10 @@ function Install-Package ([string]$Id, [string]$Source = 'winget')
+ 
+ if ($DryRun) { Write-Host 'DRY RUN — no packages will be installed.' -ForegroundColor Yellow }
+ 
+-# ── Editors ───────────────────────────────────────────────────────────────────
+-Write-Host "`n=== Editors ===" -ForegroundColor Green
+-Install-Package 'Microsoft.VisualStudioCode'
+-Install-Package 'Neovim.Neovim'
+-Install-Package 'vim.vim'
+-Install-Package 'ZedIndustries.Zed'
+-
+-# ── Terminal / shell utilities ────────────────────────────────────────────────
+-Write-Host "`n=== Terminal / shell utilities ===" -ForegroundColor Green
+-Install-Package 'Microsoft.PowerShell'
+-Install-Package 'Microsoft.WindowsTerminal'
+-Install-Package 'Zellij.Zellij'
+-Install-Package 'marlocarlo.psmux'
+-Install-Package 'sxyazi.yazi'
+-Install-Package 'sharkdp.bat'
+-Install-Package 'BurntSushi.ripgrep.GNU'
+-Install-Package 'ast-grep.ast-grep'
+-Install-Package 'dandavison.delta'
+-Install-Package 'sharkdp.fd'
+-Install-Package 'junegunn.fzf'
+-Install-Package 'ajeetdsouza.zoxide'
+-Install-Package 'uutils.coreutils'
+-Install-Package 'eza-community.eza'
+-Install-Package 'chmln.sd'
+-Install-Package 'jqlang.jq'
+-Install-Package 'MikeFarah.yq'
+-Install-Package 'koalaman.shellcheck'
+-
+-# ── Git ───────────────────────────────────────────────────────────────────────
+-Write-Host "`n=== Git ===" -ForegroundColor Green
+-Install-Package 'Git.Git'
+-Install-Package 'GitHub.cli'
+-Install-Package 'GitTools.GitVersion'
+-Install-Package 'jj-vcs.jj'
+-Install-Package 'JesseDuffield.lazygit'
+-Install-Package 'JesseDuffield.Lazydocker'
+-Install-Package 'gitleaks.gitleaks'
+-
+-# ── Languages ─────────────────────────────────────────────────────────────────
+-Write-Host "`n=== Languages ===" -ForegroundColor Green
+-Install-Package 'GoLang.Go'
+-Install-Package 'Volta.Volta'
+-Install-Package 'OpenJS.NodeJS.22'
+-Install-Package 'Python.Python.3.14'
+-Install-Package 'Python.Launcher'
+-Install-Package 'astral-sh.uv'
+-Install-Package 'Erlang.ErlangOTP'
+-Install-Package 'Gleam.Gleam'
+-Install-Package 'odin-lang.Odin'
+-Install-Package 'zig.zig'
+-Install-Package 'tree-sitter.tree-sitter-cli'
+-Install-Package 'Microsoft.DotNet.SDK.10'
+-Install-Package 'Microsoft.NuGet'
+-
+-# ── Azure / cloud ─────────────────────────────────────────────────────────────
+-Write-Host "`n=== Azure / cloud ===" -ForegroundColor Green
+-Install-Package 'Microsoft.AzureCLI'
+-Install-Package 'Microsoft.Azure.FunctionsCoreTools'
+-Install-Package 'Microsoft.Bicep'
+-Install-Package 'Pulumi.Pulumi'
+-Install-Package 'Hashicorp.Terraform'
+-Install-Package 'Infracost.Infracost'
+-Install-Package 'Microsoft.FoundryLocal'
+-
+-# ── Containers / Kubernetes ───────────────────────────────────────────────────
+-Write-Host "`n=== Containers / Kubernetes ===" -ForegroundColor Green
+-Install-Package 'RedHat.Podman'
+-Install-Package 'wagoodman.dive'
+-Install-Package 'Kubernetes.kubectl'
+-Install-Package 'Kubernetes.kind'
+-Install-Package 'k3d.k3d'
+-Install-Package 'Kubernetes.minikube'
+-
+-# ── CLI utilities ─────────────────────────────────────────────────────────────
+-Write-Host "`n=== CLI utilities ===" -ForegroundColor Green
+-Install-Package 'Task.Task'
+-Install-Package 'JohnMacFarlane.Pandoc'
+-Install-Package 'ShiningLight.OpenSSL.Dev'
+-Install-Package 'ar51an.iPerf3'
+-Install-Package 'PuTTY.PuTTY'
+-Install-Package 'cURL.cURL'
+-Install-Package 'Gyan.FFmpeg'
+-Install-Package 'yt-dlp.yt-dlp'
+-
+-# ── Windows utilities ─────────────────────────────────────────────────────────
+-Write-Host "`n=== Windows utilities ===" -ForegroundColor Green
+-Install-Package 'Microsoft.PowerToys'
+-Install-Package 'Microsoft.CmdPalAzureExtension'
+-Install-Package 'Microsoft.CmdPalGitHubExtension'
+-Install-Package 'davidegiacometti.EdgeFavoritesForCmdPal'
+-Install-Package 'Greenshot.Greenshot'
+-Install-Package 'AntoineAflalo.SoundSwitch'
+-Install-Package 'GermanCoding.SyncTrayzor'
+-Install-Package 'DominikReichl.KeePass'
+-Install-Package '7zip.7zip'
+-
+-# ── Media / productivity ──────────────────────────────────────────────────────
+-Write-Host "`n=== Media / productivity ===" -ForegroundColor Green
+-Install-Package 'VideoLAN.VLC'
+-Install-Package 'OBSProject.OBSStudio'
+-Install-Package 'Obsidian.Obsidian'
+-Install-Package 'Anki.Anki'
+-Install-Package 'Anthropic.Claude'
+-Install-Package 'Discord.Discord'
+-Install-Package 'Tencent.WeChat.Universal'
+-Install-Package 'Google.GoogleDrive'
+-
+-# ── Browsers ──────────────────────────────────────────────────────────────────
+-Write-Host "`n=== Browsers ===" -ForegroundColor Green
+-Install-Package 'Mozilla.Firefox'
+-Install-Package 'Zen-Team.Zen-Browser'
+-
+-# ── WSL ───────────────────────────────────────────────────────────────────────
+-Write-Host "`n=== WSL ===" -ForegroundColor Green
+-Install-Package 'Microsoft.WSL'
+-Install-Package 'Debian.Debian'
++$ids = (Get-Content -Raw (Join-Path $PSScriptRoot 'packages.json') | ConvertFrom-Json).Sources.Packages.PackageIdentifier
++foreach ($id in $ids)
++{
++    Install-Package $id
++}
+ 
+ Write-Host "`nDone." -ForegroundColor Green

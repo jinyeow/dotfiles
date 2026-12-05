@@ -4,6 +4,8 @@
 
 Accepted. Governs how `ai-agents/skills/implement/SKILL.md` prevents ticket work from landing
 on the default branch.
+#264 removed `dispatch-implement`, so the parts below about its dispatch modes no longer apply.
+`implement-spec` gives each ticket its own worktree and branch.
 
 ## Context
 

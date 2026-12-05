@@ -1,6 +1,6 @@
 ---
 name: code-review
-description: "Review the diff since a fixed point on Standards, Spec and Bugs, plus Security, Performance, Tests, Architecture, Pipelines and Docs lenses picked by what the diff touches. Validates every finding against the code with an independent validator, rates it likelihood × impact, labels it blocking (by severity or a blocking criterion) or non-blocking, and ends with a merge verdict. Replaces the built-in /code-review. Use when the user wants to review a branch, a PR, work-in-progress changes, or asks to \"review since X\". pr-review runs it in others' PR mode."
+description: "Review the diff since a fixed point on Standards, Spec, Bugs and Scope, plus Security, Performance, Tests, Architecture, Pipelines, Docs and Comments lenses picked by what the diff touches. Validates every finding against the code with an independent validator, rates it likelihood × impact, labels it blocking (by severity or a blocking criterion) or non-blocking, and ends with a merge verdict. Replaces the built-in /code-review. Use when the user wants to review a branch, a PR, work-in-progress changes, or asks to \"review since X\". pr-review runs it in others' PR mode."
 ---
 
 Adapted from mattpocock/skills `code-review` at commit `6f7f783`; steps 1–3 and the two-axis rule come from there.
@@ -78,13 +78,15 @@ The user's personal conventions (their own `AGENTS.md`, `CLAUDE.md`, memory and 
 
 Run the repo's own lint, type-check and test commands that apply to the changed files. Detect them as [`../fix-findings/REFERENCE.md`](../fix-findings/REFERENCE.md) does, and add the type-checker the repo configures. A lens does not report again what a tool already reports. A failing test or type-check goes in the summary, and the change is not ready while it fails. A command that cannot run goes under Not covered.
 
+When a command reports any failure or warning on the head, or the diff deletes or skips a test, run the same command on the merge-base in a temp worktree and record both results. A result that is worse on the head (more lint or analyzer findings, a new type error, a test that passed on the base and fails, is skipped or is gone on the head) is a confirmed, introduced finding with blocking criterion `health`. Raise it yourself, with the two results as its evidence; it needs no validator.
+
 In others' PR mode, run the target branch's current CI checks on the merged tree: merge the PR head into the target branch's tip in a temp worktree, never the review worktree, and run the checks there. A PR that predates a CI change often fails only there. Record whether the PR still merges cleanly and whether the target branch moved since the merge-base.
 
 Write what you found to a facts file in the OS temp directory before any lens runs, and give its path to every lens and validator. It holds: the diff stats and commit list; the PR description verbatim, when there is one; the spec text; the standards sources from step 3; each command you ran with its duration, pass and fail counts and the failing names; and what `pr-review` passed in (earlier threads, gate results). Record the call, never the conclusion. A statement that something is missing, wrong or risky is a finding and stays out. Write "`GET .../checks/configurations` for the prod environment returned 0 checks", never "prod has no approval check".
 
 ### 5. Run the lenses in parallel
 
-Standards, Spec and Bugs always run. Security, Performance, Tests, Architecture, Pipelines and Docs run when the diff matches their trigger in `lenses.md`, or when the user asks to run all lenses.
+Standards, Spec, Bugs and Scope always run. Security, Performance, Tests, Architecture, Pipelines, Docs and Comments run when the diff matches their trigger in `lenses.md`, or when the user asks to run all lenses.
 
 Start each lens as a fresh-context, read-only subagent, all in one message. On Codex, use `agent_type: "reviewer"`. Pick each lens's model with `reviewer-models.md`, escalation included. Give each lens a curated brief:
 
@@ -98,9 +100,9 @@ Each lens returns its findings, one short entry per finding. Each finding has `f
 
 ### 6. Second opinion
 
-Check whether a reviewer from another model family is available in this session: an MCP server for another coding agent (such as `codex`), or another agent's CLI on `PATH`. If none is found, skip this step and do not mention it.
+Check whether a reviewer from another model family is available in this session: another coding agent's CLI on `PATH` (such as `codex`), or an MCP server for one. If none is found, skip this step and do not mention it.
 
-If one is found, ask the user once before step 5 whether to add a second opinion, as AGENTS.md "Second opinions from another model" says, and name what you found. On yes, run it read-only, in parallel with the lenses. Give it the diff command, the commit list, the spec and the lens briefs. For the `codex` MCP server, use the read-only call shape in `reviewer-models.md`. Its findings go through the same validation as the lenses' findings.
+If one is found, ask the user once before step 5 whether to add a second opinion, as AGENTS.md "Second opinions from another model" says, and name what you found. On yes, run it read-only, in parallel with the lenses. Give it the diff command, the commit list, the spec and the lens briefs. For Codex, use the read-only call shape in `reviewer-models.md`. Its findings go through the same validation as the lenses' findings.
 
 ### 7. Dedup, then validate
 
@@ -112,7 +114,7 @@ Record the verdict as `validation_verdict`, and a repro as `repro`. Keep `CONFIR
 
 ### 8. Rate and decide blocking
 
-Take each confirmed finding's likelihood, impact, blocking criterion and origin from its validator, and recompute severity with the matrix in the rubric. Apply the rubric's blocking rule: an introduced finding blocks when its severity is HIGH or MED, or when a blocking criterion holds (`spec`, `convention`, `untested-logic`, `mode-parameter`). Give each confirmed, introduced finding its disposition: `blocking`, `deferred` or `note`. A finding about docs, a comment or the PR description is always a LOW `note`. A pre-existing finding never blocks, so report it separately. When the user explicitly accepts a blocking finding as a documented trade-off, it stops blocking: record it as `wontfix` with their reason.
+Take each confirmed finding's likelihood, impact, blocking criterion and origin from its validator, and recompute severity with the matrix in the rubric. Apply the rubric's blocking rule: an introduced finding blocks when its severity is HIGH or MED, or when a blocking criterion holds (`health`, `scope`, `spec`, `convention`, `untested-logic`, `mode-parameter`), and it carries the evidence the rubric requires. Give each confirmed, introduced finding its disposition: `blocking`, `deferred` or `note`. A finding about docs, a comment or the PR description is always a LOW `note`. A pre-existing finding never blocks, so report it separately. When the user explicitly accepts a blocking finding as a documented trade-off, it stops blocking: record it as `wontfix` with their reason.
 
 ### 9. Report
 
@@ -120,12 +122,12 @@ Write the report in this order:
 
 1. A summary paragraph: what the change does, which lenses ran, and any failing tool from step 4.
 2. Blocking findings, HIGH then MED then LOW, under `## Standards`, `## Spec`, `## Bugs` and one heading for each other lens that ran. Do not merge or rerank findings across headings (see "Why separate axes"). Give each finding its `file:line`, likelihood × impact, blocking criterion, the quoted evidence and the suggested fix, and label it blocking.
-3. Non-blocking findings (`deferred` and `note`) as a short list, one line each. Give them in full only when the user asked to include nits.
+3. Non-blocking findings as a short list, one line each, each `deferred` one labelled `Nit:`. Give them in full only when the user asked to include nits.
 4. The acceptance-criteria checklist, when there is one: each criterion with its verdict and evidence, and the PR named for each `after merge` row.
-5. Pre-existing findings, one line each.
+5. Pre-existing findings, one line each, as follow-ups. Offer to file them as issues labelled `needs-triage`; the change never fixes them.
 6. Findings that only the second opinion raised, under `## Second opinion (<model>)`, labelled the same way. They count toward the verdict like any other finding.
 7. Not covered: lenses skipped or failed, tools that could not run, `unverified` findings with what was missing, and "no spec" when there was none.
-8. The verdict line: `Ready to merge` or `Not ready: N blocking findings`.
+8. The verdict line: `Ready to merge`, `Ready to merge with comments` when only non-blocking findings remain, or `Not ready: N blocking findings`.
 
 Write every confirmed, `not_reproduced` and `unverified` finding to the findings store, as `findings-schema.md` describes. You are the only writer. Subagents return text and never write the store. `refine-until-ready` and `fix-findings` read the store.
 

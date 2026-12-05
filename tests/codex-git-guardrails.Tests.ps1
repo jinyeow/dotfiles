@@ -238,6 +238,62 @@ Describe 'codex/block-dangerous-git.sh' {
         }
     }
 
+    Context 'default-branch guard' {
+        BeforeAll {
+            $script:GuardRepo = Join-Path $TestDrive 'default-branch-repo'
+            & git init -q -b main $script:GuardRepo
+            & git -C $script:GuardRepo -c user.name=t -c user.email=t@example.invalid commit -q --allow-empty -m init
+            & git -C $script:GuardRepo update-ref refs/remotes/origin/main HEAD
+            & git -C $script:GuardRepo symbolic-ref refs/remotes/origin/HEAD refs/remotes/origin/main
+
+            function Invoke-GuardrailHookIn
+            {
+                param([string] $Command)
+                $payload = @{ cwd = ($script:GuardRepo -replace '\\', '/'); tool_input = @{ command = $Command } } | ConvertTo-Json -Compress
+                $output = $payload | & $script:Bash $script:HookScript 2>&1
+                return [PSCustomObject]@{ ExitCode = $LASTEXITCODE; Output = ($output -join "`n") }
+            }
+        }
+
+        AfterEach {
+            & git -C $script:GuardRepo checkout -q main
+            & git -C $script:GuardRepo config --unset agent.allowDefaultBranch
+        }
+
+        It 'blocks a commit on the default branch and names the opt-out' {
+            $result = Invoke-GuardrailHookIn -Command 'git commit -m "tweak"'
+            $result.ExitCode | Should -Be 2
+            $result.Output | Should -Match 'agent\.allowDefaultBranch'
+        }
+
+        It 'allows a commit on another branch' {
+            & git -C $script:GuardRepo checkout -q -b feature
+            (Invoke-GuardrailHookIn -Command 'git commit -m x').ExitCode | Should -Be 0
+        }
+
+        It 'allows a commit on the default branch when the repo opts out' {
+            & git -C $script:GuardRepo config agent.allowDefaultBranch true
+            (Invoke-GuardrailHookIn -Command 'git commit -m x').ExitCode | Should -Be 0
+        }
+
+        It 'allows <Command> on the default branch' -TestCases @(
+            @{ Command = 'git log --grep commit' }
+            @{ Command = 'git status' }
+        ) {
+            param($Command)
+            (Invoke-GuardrailHookIn -Command $Command).ExitCode | Should -Be 0
+        }
+
+        It 'allows a commit when the payload has no cwd' {
+            (Invoke-GuardrailHook -Command 'git commit -m x').ExitCode | Should -Be 0
+        }
+
+        It 'blocks an agent setting the opt-out' {
+            (Invoke-GuardrailHook -Command 'git config agent.allowDefaultBranch true').ExitCode | Should -Be 2
+            (Invoke-GuardrailHook -Command 'git config --get agent.allowDefaultBranch').ExitCode | Should -Be 0
+        }
+    }
+
     Context 'grep/sed fallback tier (python unavailable)' {
         It 'blocks git push via the fallback extraction' {
             $result = Invoke-GuardrailHookNoPython -Command 'git push origin main'

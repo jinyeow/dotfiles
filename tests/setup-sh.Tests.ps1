@@ -378,7 +378,7 @@ INSTALL
     }
 }
 
-Describe 'setup.sh Codex MCP registration gating' -Skip:$IsWindows {
+Describe 'setup.sh stale Codex MCP entry removal gating' -Skip:$IsWindows {
     BeforeAll {
         $script:CodexMcpShim = Join-Path ([IO.Path]::GetTempPath()) ('setup-sh-codex-mcp-shim-' + [guid]::NewGuid())
         New-Item -ItemType Directory -Path $script:CodexMcpShim -Force | Out-Null
@@ -391,7 +391,7 @@ Describe 'setup.sh Codex MCP registration gating' -Skip:$IsWindows {
         Remove-Item -Path $script:CodexMcpShim -Recurse -Force -ErrorAction SilentlyContinue
     }
 
-    It 'skips registration when the claude CLI is present but the Claude settings file is missing' {
+    It 'skips the removal when the claude CLI is present but the Claude settings file is missing' {
         $tmpHome = Join-Path ([IO.Path]::GetTempPath()) ('setup-sh-codex-mcp-nosettings-' + [guid]::NewGuid())
         New-Item -ItemType Directory -Path $tmpHome -Force | Out-Null
         $shimPath = "${script:CodexMcpShimUnix}:/usr/bin:/bin"
@@ -400,8 +400,8 @@ Describe 'setup.sh Codex MCP registration gating' -Skip:$IsWindows {
         {
             $env:HOME = $tmpHome
             $out = & $script:Bash -c 'PATH="$1" bash "$2" -m codex --dry-run' _ $shimPath $script:SetupSh 2>&1 | Out-String
-            $out | Should -Match 'Claude settings file not found — skipping MCP registration'
-            $out | Should -Not -Match 'would register user-scope MCP: claude mcp add --scope user codex'
+            $out | Should -Match 'Claude settings file not found — skipping the Codex MCP cleanup'
+            $out | Should -Not -Match 'would remove the stale user-scope MCP entry'
         }
         finally
         {
@@ -410,7 +410,7 @@ Describe 'setup.sh Codex MCP registration gating' -Skip:$IsWindows {
         }
     }
 
-    It 'previews registration only when both the claude CLI and the Claude settings file are present' {
+    It 'previews removing the stale entry, and registers nothing, when the claude CLI and the Claude settings file are present' {
         $tmpHome = Join-Path ([IO.Path]::GetTempPath()) ('setup-sh-codex-mcp-ok-' + [guid]::NewGuid())
         $claudeDir = Join-Path $tmpHome '.claude'
         New-Item -ItemType Directory -Path $claudeDir -Force | Out-Null
@@ -421,7 +421,8 @@ Describe 'setup.sh Codex MCP registration gating' -Skip:$IsWindows {
         {
             $env:HOME = $tmpHome
             $out = & $script:Bash -c 'PATH="$1" bash "$2" -m codex --dry-run' _ $shimPath $script:SetupSh 2>&1 | Out-String
-            $out | Should -Match '\[DRY RUN\] would register user-scope MCP: claude mcp add --scope user codex'
+            $out | Should -Match '\[DRY RUN\] would remove the stale user-scope MCP entry: claude mcp remove --scope user codex'
+            $out | Should -Not -Match 'claude mcp add'
         }
         finally
         {
@@ -430,7 +431,7 @@ Describe 'setup.sh Codex MCP registration gating' -Skip:$IsWindows {
         }
     }
 
-    It 'skips registration when the claude CLI is not on PATH' {
+    It 'skips the removal when the claude CLI is not on PATH' {
         $tmpHome = Join-Path ([IO.Path]::GetTempPath()) ('setup-sh-codex-mcp-noclaude-' + [guid]::NewGuid())
         New-Item -ItemType Directory -Path $tmpHome -Force | Out-Null
         $origHome = $env:HOME
@@ -438,7 +439,7 @@ Describe 'setup.sh Codex MCP registration gating' -Skip:$IsWindows {
         {
             $env:HOME = $tmpHome
             $out = & $script:Bash -c 'PATH="/usr/bin:/bin" bash "$1" -m codex --dry-run' _ $script:SetupSh 2>&1 | Out-String
-            $out | Should -Match 'claude CLI not found — skipping MCP registration'
+            $out | Should -Match 'claude CLI not found — skipping the Codex MCP cleanup'
         }
         finally
         {
@@ -462,7 +463,7 @@ Describe 'setup.sh Codex skill projection' -Skip:$IsWindows {
             {
                 $out | Should -Match "\.codex/skills/$name -> .*ai-agents/skills/$name"
             }
-            $out | Should -Not -Match '\.codex/skills/router ->'
+            $out | Should -Not -Match '\.codex/skills/azure-boards-organiser ->'
         }
         finally
         {
@@ -500,7 +501,7 @@ Describe 'setup.sh -m ai-agents (composite)' -Skip:$IsWindows {
             @($out | Select-String -Pattern '=== Claude Code ===').Count | Should -Be 1
             @($out | Select-String -Pattern '=== Codex CLI ===').Count | Should -Be 1
             @($out | Select-String -Pattern '=== Pi ===').Count | Should -Be 1
-            # install_codex's MCP registration gates on ~/.claude/settings.json already existing
+            # install_codex's Codex MCP cleanup gates on ~/.claude/settings.json already existing
             # (issue #72), so Claude must project first — proves this isn't just an 'all' alias.
             $out.IndexOf('=== Claude Code ===') | Should -BeLessThan $out.IndexOf('=== Codex CLI ===')
             $out.IndexOf('=== Codex CLI ===') | Should -BeLessThan $out.IndexOf('=== Pi ===')
@@ -929,13 +930,13 @@ Describe 'setup.sh relative-link migration safety' -Skip:$IsWindows {
         # introduced in 57b243d) and has only ever symlinked from ai-agents/skills and
         # codex/skills. It never wrote into claude/skills, so a link that happens to resolve
         # under that root must stay untouched by Codex's cleanup, not be silently removed as
-        # "obsolete managed". Uses an existing claude/skills entry (router) as the fixture
+        # "obsolete managed". Uses an existing claude/skills entry (azure-boards-organiser) as the fixture
         # source so the test mutates no repo state.
         $tmpHome = Join-Path ([IO.Path]::GetTempPath()) ('setup-sh-codex-claudeskillsroot-' + [guid]::NewGuid())
         $skillsDir = Join-Path $tmpHome '.codex/skills'
-        $claudeOnlySkill = Join-Path $script:Repo 'claude/skills/router'
+        $claudeOnlySkill = Join-Path $script:Repo 'claude/skills/azure-boards-organiser'
         New-Item -ItemType Directory -Path $skillsDir -Force | Out-Null
-        $link = Join-Path $skillsDir 'router'
+        $link = Join-Path $skillsDir 'azure-boards-organiser'
         $origHome = $env:HOME
         try
         {
@@ -945,7 +946,7 @@ Describe 'setup.sh relative-link migration safety' -Skip:$IsWindows {
             $env:HOME = $tmpHome
             $out = & $script:Bash $script:SetupSh -m codex --dry-run 2>&1 | Out-String
             $LASTEXITCODE | Should -Be 0
-            $out | Should -Not -Match 'remove obsolete Codex skill link.*router'
+            $out | Should -Not -Match 'remove obsolete Codex skill link.*azure-boards-organiser'
             Test-Path -LiteralPath $link | Should -BeTrue
         }
         finally
@@ -1538,6 +1539,14 @@ Describe 'setup.sh Codex guardrail hooks (issue #240)' -Skip:$IsWindows {
 
     AfterEach {
         if ($script:CodexHome) { Remove-Item -Path $script:CodexHome -Recurse -Force -ErrorAction SilentlyContinue }
+    }
+
+    It 'creates the findings store that the Codex config lets the sandbox write' {
+        $script:CodexHome = Join-Path ([IO.Path]::GetTempPath()) ('setup-sh-codex-hooks-' + [guid]::NewGuid())
+        $null = Invoke-CodexModule -TmpHome $script:CodexHome
+        Test-Path -LiteralPath (Join-Path $script:CodexHome '.codex/findings-store') -PathType Container | Should -BeTrue
+        Get-Content -LiteralPath (Join-Path $script:CodexHome '.codex/config.toml') -Raw |
+            Should -Match '(?m)^\[sandbox_workspace_write\]\r?\nwritable_roots = \["~/\.codex/findings-store"\]'
     }
 
     It 'copies both guardrail scripts with their data files' {

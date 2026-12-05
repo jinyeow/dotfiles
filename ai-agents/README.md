@@ -16,6 +16,9 @@ modules, and ownership is expressed by the directory rather than inferred from s
 - `agents/` — the source of truth for current user-scope agent definitions, projected to
   Claude Code.
 
+How to use these skills and agents together, from a spec to a draft PR, is in
+[`../docs/agents/software-factory.md`](../docs/agents/software-factory.md).
+
 Claude-native skills and projected support content live in `../claude/skills/`; Codex-native
 variants belong in `../codex/skills/`; Pi-native variants remain in `../pi/skills/`.
 
@@ -39,34 +42,30 @@ own `SKILL.md` frontmatter, trimmed to one line. Claude-native skills live in `.
 (see `../claude/README.md`); Codex-native and Pi-native skills would live in `../codex/skills/` and
 `../pi/skills/` respectively, both currently empty.
 
-The skills taken from [mattpocock/skills](https://github.com/mattpocock/skills) are copies of
-upstream commit `6f7f783` (2026-11-25), each with its `agents/openai.yaml` Codex metadata. Ten of
-them carry local edits: `ask-matt`, `diagnosing-bugs`, `improve-codebase-architecture`,
-`setup-matt-pocock-skills`, `tdd`, `teach`, `to-spec`, `triage`, `wayfinder` and
-`writing-for-agents`.
-Re-sync by copying the upstream folders again, then re-apply those edits;
-`git log -- ai-agents/skills/<name>` shows them. `code-review` started
-from upstream's `code-review` at that commit but is now a local skill, so a re-sync skips it.
+The skills taken from [mattpocock/skills](https://github.com/mattpocock/skills) are forked from
+upstream commit `6f7f783` (2026-11-25) and locally owned. Each keeps its `agents/openai.yaml` Codex
+metadata, and [`LICENSES/mattpocock-skills.txt`](LICENSES/mattpocock-skills.txt) holds upstream's
+MIT notice. They are changed here like any local skill and are not re-synced. When upstream
+changes, read its diff and port an idea only when it passes the eval in
+[`evals/factory-baseline/`](../evals/factory-baseline/). `git log -- ai-agents/skills/<name>` shows
+each fork's local changes. `code-review` started from upstream's `code-review`, and `router` from
+upstream's `ask-matt`.
 
 - **`agent-staging`** — Per-workspace drop and exchange zone where the developer and their agents leave files for each other across sessions, with an `agent-inputs\` lane and an `agent-outputs\` lane.
-- **`ask-matt`** — Ask which skill or flow fits your situation.
 - **`bicep-cost`** — Estimate the monthly Azure cost of a Bicep template from retail list prices, or the change between two versions, with usage assumptions asked once.
 - **`codebase-design`** — Shared vocabulary for designing deep modules.
-- **`code-review`** — Review the diff since a fixed point on Standards, Spec and Bugs, plus Security, Performance, Tests, Architecture, Pipelines and Docs lenses picked by what the diff touches.
+- **`code-review`** — Review the diff since a fixed point on Standards, Spec, Bugs and Scope, plus Security, Performance, Tests, Architecture, Pipelines, Docs and Comments lenses picked by what the diff touches.
 - **`council`** — Cost-bounded adversarial review of a non-diff artifact.
-- **`critique-plan`** *(trial)* — Stress-test a drafted plan against the project's domain model before any code is written: terminology drift, wrong bounded context, ADR contradictions, bad dependency edges, reinvented concepts. Adapted from [ayoubben18/ab-method](https://github.com/ayoubben18/ab-method) (MIT).
+- **`critique-spec`** *(trial)* — Lint a spec against the spec contract, then stress-test the spec and its change plan against the project's domain model before any code is written: terminology drift, wrong bounded context, ADR contradictions, bad dependency edges, reinvented concepts, workarounds a reshape would remove.
 - **`cross-examine`** — Grill the user on the current diff until they can explain it to a junior engineer and defend it to the reviewer who must approve it, then offer to open the PR.
 - **`diagnosing-bugs`** — Diagnosis loop for hard bugs and performance regressions.
 - **`domain-modeling`** — Build and sharpen a project's domain model.
 - **`fix-findings`** — Apply fixes for blocking findings from code-review.
-- **`grill-me`** — A relentless interview to sharpen a plan or design.
-- **`grill-with-docs`** — A relentless interview to sharpen a plan or design, which also creates docs (ADR's and glossary) as we go.
-- **`grilling`** — Grill the user relentlessly about a plan, decision, or idea.
+- **`formalize-spec`** — Turn the current conversation into a verifiable spec and publish it to the project issue tracker: no interview, just synthesis of what you've already discussed, in the spec template.
 - **`handoff`** — Compact the current conversation into a handoff document for another agent to pick up.
 - **`health`** — Manual engineering health audit of your agent setup: Claude/Codex config drift, hooks, MCP, skills, memory and skill supply-chain security, and AI-maintainability drift.
 - **`i-have-adhd`** — Shape output for a reader with ADHD: lead with the next action, number multi-step work, restate state across turns, suppress tangents, give specific time estimates, make wins visible. `disable-model-invocation: true` — invoke explicitly with `/i-have-adhd`; stays on until "stop adhd mode". Adapted from [ayghri/i-have-adhd](https://github.com/ayghri/i-have-adhd) (MIT).
-- **`implement`** — Implement a piece of work based on a spec or set of tickets.
-- **`implement-spec`** — Implement the result of /to-spec and /to-tickets in code.
+- **`implement`** — Build a spec's change plan, or one ticket, as its single builder: each slice in order, test-first at the agreed seams, with the gate checks per slice, then review, with the blocking findings fixed in this same session.
 - **`implementer`**: Coding rules for the `implementer` agent across PowerShell 7+, C# / .NET 8+ and Azure Bicep, with per-language references. Preloaded by the agent; not invoked by the model.
 - **`improve-codebase-architecture`** — Scan a codebase for deepening opportunities, present them as a visual HTML report, then grill through whichever one you pick.
 - **`jj`** — Use when working in a Jujutsu (jj) repository: making/describing changes, syncing with a remote, rewriting history, managing bookmarks or workspaces, or recovering via the op log.
@@ -76,24 +75,24 @@ from upstream's `code-review` at that commit but is now a local skill, so a re-s
 - **`prompt-draft`** — Draft a new prompt from a task description, applying the 12-lever prompting checklist from scratch.
 - **`prompt-lint`** — Score, critique, and rewrite an existing prompt against the 12-lever prompting checklist: output format, acceptance criteria, scope, and reasoning-extraction risk.
 - **`prototype`** — Build a throwaway prototype to answer a design question.
-- **`prove-it`** — Empirically prove a fix or feature works by diffing observed behavior between the base branch and the current branch.
+- **`prove-it`** — Empirically prove a fix or feature works by diffing observed behavior between the base branch and the current branch. Sets how much proof a spec's risk tier needs, and is the verifier's method at T1 and T2.
 - **`redraft`** — Scrap the current fix and redo it properly, using everything learned while building the mediocre version.
 - **`refactor-agents-md`** — Refactor an AGENTS.md file to follow progressive disclosure: split it into a minimal root file plus linked category files.
 - **`refine-until-ready`** — Review a change and fix what blocks it, in small in-scope fixes, until nothing blocking is left.
+- **`requirements-gathering`** — Interview the user relentlessly about a plan, decision, or idea until every decision is settled and, for work to build, the spec contract is complete.
 - **`research`** — Investigate a question against high-trust primary sources and capture the findings as a Markdown file in the repo.
-- **`retro`** — Conduct a retrospective on a coding session.
-- **`review`** — Review whatever the user points at by routing it to the right reviewer.
+- **`retro`** — The correction loop: turns repeated mistakes into checks at the highest layer, one class per change.
 - **`rfc`** — Draft and create an Azure DevOps "Request for Change RFC" work item in the configured work project.
+- **`router`** — Ask which skill or flow fits your situation, or route a review to the right reviewer.
 - **`setup-home-repo`** — Set up or adopt a Home Repo (`gateroom`) for a workspace on any machine, in four steps with an approval gate before any change.
 - **`setup-matt-pocock-skills`** — Configure this repo for the engineering skills: set up its issue tracker, triage label vocabulary, and domain doc layout.
 - **`tdd`**: Test-driven development. `references/` holds the PowerShell, C# and Azure Bicep mechanics; the Bicep gates need the **Bicep CLI** on PATH and the **PSRule.Rules.Azure** module (`Install-Module PSRule.Rules.Azure -Scope CurrentUser`) and run offline.
 - **`teach`** — Teach the user a new skill or concept, within this workspace.
-- **`techdebt`** — Inventory non-architectural tech debt and hand approved findings to to-tickets.
+- **`techdebt`** — Inventory non-architectural tech debt and hand approved findings to to-change-plan.
+- **`to-change-plan`** — Break a spec, plan, or the current conversation into a change plan, an ordered stack of small slices that are each reviewable and revertible on their own, with tidying apart from behaviour.
 - **`to-hld`** — Turn the current conversation and codebase understanding into a high-level design document: decisions plus logical mermaid diagrams, no interview.
 - **`to-pullrequest`** — Create a pull request on GitHub (`gh pr create`) or Azure DevOps (`az repos pr create`) with a drafted title/body that has been run through the `write` skill first, so AI-sounding prose never ships in a PR description.
 - **`to-questionnaire`** — Turn a decision you can't fully answer into a questionnaire for someone else to fill in.
-- **`to-spec`** — Turn the current conversation into a spec and publish it to the project issue tracker: no interview, just synthesis of what you've already discussed.
-- **`to-tickets`** — Break a plan, spec, or the current conversation into a set of tracer-bullet tickets, each declaring its blocking edges, published to the configured tracker (edges as text in one file per ticket locally, or native blocking links on a real tracker).
 - **`triage`** — Move issues and external PRs through a state machine of triage roles, categorise, verify, grill if needed, and write agent-ready briefs.
 - **`wait-what`** — Stop.
 - **`walk-me-through-it`** — Walk me through a diff like a senior mentoring a junior: pair-programming style, chunk by chunk, concise, open to questions.

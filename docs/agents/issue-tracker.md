@@ -34,6 +34,11 @@ GitHub shares one number space across issues and PRs, so a bare `#42` may be eit
 
 Create a GitHub issue.
 
+## When an unattended run ends
+
+- **Ready**: comment the draft PR link on the spec's issue, then remove `ready-for-agent`.
+- **Stopped at a rail**: comment the rail, the slices committed, the open findings and what a human must decide, with the branch link; then swap `ready-for-agent` for `ready-for-human`.
+
 ## When a skill says "fetch the relevant ticket"
 
 Read it as in **Read an issue** above.

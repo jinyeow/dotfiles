@@ -5,12 +5,8 @@ Personal cross-platform dotfiles and agentic-coding tooling (Claude Code / Codex
 ## Language
 
 **Frontier**:
-The set of tickets in a ticket breakdown whose blockers are all done — the tickets that can start right now. Defined by the `to-tickets` skill; the fleet launcher works this set.
+The set of tickets in a ticket breakdown whose blockers are all done — the tickets that can start right now. Defined by the `to-change-plan` skill when it publishes tickets.
 _Avoid_: Ready tickets, unblocked tickets
-
-**Likely files**:
-An optional field on a ticket (from `to-tickets`) listing the files a ticket is predicted to touch, filled in during the ticket-drafting exploration pass. Consumed only by the fleet launcher's pre-launch overlap check — never passed to the implementer as a scope restriction.
-_Avoid_: Scoped files, allowed files, file lock
 
 **Generation-time gap**:
 A quality problem that occurs because a skill produces text as a side effect of some other task ("open a PR", "create a ticket") whose task frame never matches a prose-quality skill's trigger description, so the auto-trigger never fires. Closed only by having the producing skill explicitly call the prose-quality skill as a step in its own flow — not by broadening the prose-quality skill's trigger description.

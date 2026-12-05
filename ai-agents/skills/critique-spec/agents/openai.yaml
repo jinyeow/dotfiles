@@ -1,0 +1,3 @@
+interface:
+  display_name: "Critique Spec"
+  short_description: "Lint a spec, then check it against the glossary and ADRs"

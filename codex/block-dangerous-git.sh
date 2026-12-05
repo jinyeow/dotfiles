@@ -26,6 +26,11 @@
 # Exit 0  → allow the command through.
 # Exit 2  → block the command (Codex sees the stderr message).
 #
+# After the rules, a commit or push (the shared defaultBranchGuard pattern) is checked against
+# the payload's cwd: on the repo's default branch (origin/HEAD) it is blocked, unless
+# `git config --type=bool --get agent.allowDefaultBranch` prints true there. No cwd, no repo, a
+# detached HEAD or no origin/HEAD allows. `git -C <path>` is not followed.
+#
 # Failure modes: payload problems (unparseable, no command) fail open. A missing, unreadable
 # or invalid rules file, or no perl to evaluate it, fails CLOSED, but only for commands that
 # mention git, so a broken install cannot silently disable the guardrail. Perl is used for
@@ -46,11 +51,16 @@ INPUT=$(cat)
 # pipeline itself succeeding (not just presence) so a broken stub falls through to
 # the next tier instead of silently producing an empty COMMAND (which would make
 # every blocked pattern below fail to match, disabling the guardrail).
+# Windows Python writes a pipe in the ANSI code page, which cannot encode characters such as
+# U+2028; the print then fails and the naive tier below truncates the command. UTF-8 both ways.
+export PYTHONIOENCODING=utf-8
 PYTHON_EXTRACT="import sys,json; d=json.load(sys.stdin); print(d.get('tool_input',{}).get('command',''))"
+PYTHON_CWD="import sys,json; d=json.load(sys.stdin); print(d.get('cwd') or '')"
+CWD=""
 if command -v python3 &>/dev/null && COMMAND=$(echo "$INPUT" | python3 -c "$PYTHON_EXTRACT" 2>/dev/null); then
-  :
+  CWD=$(echo "$INPUT" | python3 -c "$PYTHON_CWD" 2>/dev/null || echo "")
 elif command -v python &>/dev/null && COMMAND=$(echo "$INPUT" | python -c "$PYTHON_EXTRACT" 2>/dev/null); then
-  :
+  CWD=$(echo "$INPUT" | python -c "$PYTHON_CWD" 2>/dev/null || echo "")
 else
   # Naive extraction — good enough for single-line commands. `|| echo ""` keeps
   # this non-fatal under `set -euo pipefail` when no "command" key matches
@@ -89,7 +99,8 @@ done
 # Quote scrubbing and matching, mirroring claude/block-destructive-vcs.ps1: each double-quoted
 # (escape-aware) or single-quoted span, in one alternation, is deleted unless it matches the
 # shared keepQuoted pattern, in which case it is unquoted in place. Rules then match in order,
-# case-sensitively. Exit 0 = allow, 3 = blocked (reason on stdout), 4 = rules unusable.
+# case-sensitively. Exit 0 = allow, 3 = blocked (reason on stdout), 4 = rules unusable,
+# 5 = a commit or push for the default-branch check (opt-out key, then reason, on stdout).
 # shellcheck disable=SC2016 # Perl source, not shell expansions.
 PERL_MATCH='
 use strict; use warnings; use JSON::PP;
@@ -114,8 +125,22 @@ for my $rule (@{ $data->{rules} }) {
 for my $rule (@rules) {
   if ($scrubbed =~ $rule->[0]) { print $rule->[1]; exit 3; }
 }
+my $guard = $data->{defaultBranchGuard};
+if (ref $guard eq "HASH") {
+  my $re = eval { qr/$guard->{pattern}/ } or exit 4;
+  if ($scrubbed =~ $re) { print "$guard->{optOut}\n$guard->{reason}"; exit 5; }
+}
 exit 0;
 '
+
+on_default_branch() {
+  local dir=$1 opt_out=$2 branch default_ref
+  [ -n "$dir" ] && [ -d "$dir" ] || return 1
+  [ "$(git -C "$dir" config --type=bool --get "$opt_out" 2>/dev/null)" = true ] && return 1
+  branch=$(git -C "$dir" symbolic-ref --quiet --short HEAD 2>/dev/null) || return 1
+  default_ref=$(git -C "$dir" symbolic-ref --quiet --short refs/remotes/origin/HEAD 2>/dev/null) || return 1
+  [ "$branch" = "${default_ref#origin/}" ]
+}
 
 mentions_git() {
   echo "$COMMAND" | grep -qE '(^|[^[:alnum:]_])git([^[:alnum:]_]|$)'
@@ -133,6 +158,12 @@ REASON=$(GUARD_COMMAND="$COMMAND" perl -e "$PERL_MATCH" "$RULES_PATH" codex 2>/d
 case "$status" in
   0) exit 0 ;;
   3) block "$REASON" ;;
+  5)
+    if on_default_branch "$CWD" "${REASON%%$'\n'*}"; then
+      block "${REASON#*$'\n'}"
+    fi
+    exit 0
+    ;;
   *)
     if mentions_git; then
       block "the dangerous-git guardrail cannot read $RULES_PATH (unreadable or invalid), so git commands are refused until it is restored."

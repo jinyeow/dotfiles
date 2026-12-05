@@ -5,18 +5,19 @@ read-only second-opinion reviewer for Claude Code.
 
 ## How it fits with Claude Code
 
-Claude Code is the primary driver. Codex is registered as the `codex` MCP server so Claude
-can ask it for a cross-model review on demand: `code-review` offers it as a second opinion
+Claude Code is the primary driver. It asks Codex for a cross-model review on demand by calling
+`codex exec` read-only: `code-review` offers it as a second opinion when `codex` is on `PATH`
 (see the "Second opinion: Claude Code mechanics" section in `claude/CLAUDE.md`). The
-integration is one-way: Claude → Codex. The MCP registration below is currently Claude-only
-(`claude mcp add`). Pi has no Codex MCP registration. From Pi, `code-review`'s second-opinion
-step uses the `codex` CLI when it is on `PATH`, and skips the step when it finds no reviewer.
+integration is one-way: Claude → Codex. Codex 0.174.0 has no MCP server mode, so nothing is
+registered in Claude Code; setup removes the `codex` MCP entry that earlier setups added. From
+Pi, `code-review`'s second-opinion step uses the same CLI call, and skips the step when it finds
+no reviewer.
 
 Two permission postures, one config file:
 
 | Path | Posture | Where set |
 |---|---|---|
-| **Reviewer** (Claude calls Codex) | read-only, non-interactive, medium effort | `-c` overrides on the MCP registration: `codex mcp-server -c sandbox_mode="read-only" -c approval_policy="never" -c model_reasoning_effort="medium"` |
+| **Reviewer** (Claude calls Codex) | read-only, non-interactive, medium effort | flags on each call: `codex exec --sandbox read-only -c approval_policy=never -c model_reasoning_effort=medium` (`ai-agents/skills/_shared/reviewer-models.md`) |
 | **Standalone** (you run `codex`) | workspace-write, asks first | `config.toml` (`approval_policy = "on-request"`, `sandbox_mode = "workspace-write"`) |
 
 ## Shared conventions (single source)
@@ -57,7 +58,9 @@ destructive git commands: `git push` (all variants), `git reset --hard`, `git cl
 `git branch -D`, and `git checkout .` / `git restore .`. The rules come from
 `ai-agents/_shared/destructive-git-rules.json`, which the Claude and Pi guards also read.
 `setup.ps1` copies it to `~/.codex/destructive-git-rules.json` beside the hook. A missing or
-invalid rules file blocks every git command. See `codex/block-dangerous-git.sh`'s own
+invalid rules file blocks every git command. It also blocks a commit on the repo's default branch
+(`origin/HEAD`, checked in the payload's `cwd`), unless `git config agent.allowDefaultBranch true`
+is set in that repo, and blocks an agent setting that key. See `codex/block-dangerous-git.sh`'s own
 comments for its command extraction (the
 `python3`/`python` command-extraction tier now checks the pipeline actually succeeds, not just
 that an executable exists on PATH — a bare `command -v python3` check is also true for
@@ -206,13 +209,20 @@ orchestration contracts, not installed custom agents: the host must use a Codex 
 whose native delegation can isolate at least two workers, or report
 `unsupported-capability`. Quick mode is the default; debate and external Codex are opt-in.
 On a Codex host, `--codex` is rejected unless a separately configured adapter supplies a
-genuinely independent provider/context. The findings-store write path on a Codex host is an
-open gap. The store lives under `~/.codex/`, outside the workspace root. On Windows,
-`codex exec -s workspace-write` stays read-only (upstream
-[openai/codex#34961](https://github.com/openai/codex/issues/34961)), so a live probe could
-not test whether the orchestrator can write the store. Until a probe passes on a host where
-`workspace-write` works, `code-review`, `refine-until-ready` and `fix-findings` are not proven
-end-to-end on Codex.
+genuinely independent provider/context. The findings store is `~/.codex/findings-store/`,
+outside the workspace root, which `workspace-write` keeps read-only. `config.toml` lists the
+store in `[sandbox_workspace_write] writable_roots`, and setup creates the folder, because the
+sandbox does not create a missing writable root. The store cannot move into the workspace:
+Codex keeps `.agents/`, `.codex/` and `.git/` there read-only. In the Linux sandbox of
+`codex-cli 0.174.0` (`codex sandbox -c sandbox_mode="workspace-write"` with this config), a
+write to the store succeeds, and writes to the rest of `~/.codex/` and to `.agents/` fail. On
+Windows, `codex exec -s workspace-write` stayed read-only (upstream
+[openai/codex#34961](https://github.com/openai/codex/issues/34961)), and this setup is not yet
+tested there. A live run on Linux (`evals/afk/results/2026-12-05-phase8-codex/`) showed
+`code-review` on Codex writing the store, and `fix-findings` in Claude fixing from it. While
+Claude Code is the main harness, Codex only reviews and hands over findings. The `fixer` role
+below is for running Codex as the main harness. Its sandbox keeps `.git` read-only, so a Codex
+fix or commit needs approval.
 
 **Confirmed minimum version and invocation syntax** (smoke-tested 2026-08-12, closing the
 open item previously here): `codex-cli 0.147.0` is confirmed working — `codex features
@@ -272,22 +282,23 @@ re-run `setup.ps1 -Module codex`.
 
 1. `setup.ps1 -Module codex` (Windows) or `./setup.sh -m codex` (Linux/WSL) — installs the
    Codex CLI (native installer), copies `config.toml` + `AGENTS.md` into `~/.codex/`, projects
-   portable skills plus any `codex/skills/` variants into `~/.codex/skills/`, and registers
-   the read-only MCP reviewer at user scope in Claude Code. MCP registration only happens when
-   both the `claude` CLI is on PATH and `~/.claude/settings.json` already exists (i.e. the
-   claude module has run first); otherwise it is skipped with no changes to `~/.claude.json`.
+   portable skills plus any `codex/skills/` variants into `~/.codex/skills/`, and removes the
+   user-scope `codex` MCP entry that earlier setups registered in Claude Code. The removal only
+   happens when both the `claude` CLI is on PATH and `~/.claude/settings.json` already exists
+   (i.e. the claude module has run first); otherwise it is skipped with no changes to
+   `~/.claude.json`.
 2. `codex login` — interactive ChatGPT-account OAuth (run this yourself; one-time).
 
 `-Module ai-agents` (`-m ai-agents` on Linux) runs Claude, then Codex, then Pi in one
-invocation — Claude first satisfies the MCP-registration gate above — but `codex` remains
+invocation — Claude first satisfies the MCP-cleanup gate above — but `codex` remains
 independently invocable on its own.
 
 Verify:
 
 ```powershell
 codex --version
-claude mcp list                 # codex should be listed
 codex exec "reply with: ok"     # standalone smoke test (after login)
+codex exec --sandbox read-only -c approval_policy=never "reply with: ok"   # reviewer posture
 ```
 
 ## Model

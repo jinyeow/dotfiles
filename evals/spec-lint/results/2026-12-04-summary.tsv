@@ -1,0 +1,5 @@
+spec	expected	got	match	model
+good.md	pass	pass	yes	sonnet
+missing-ac-command.md	reject	reject (no command; no pass condition)	yes	sonnet
+missing-baseline.md	reject	reject (baseline missing)	yes	sonnet
+unsigned-one-way-door.md	reject	reject (no sign-off)	yes	sonnet

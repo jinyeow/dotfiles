@@ -12,7 +12,11 @@
     "+refspecs, whole-tree pathspecs), so quoting them cannot bypass a rule.",
     "runtimes: which guards apply the rule. Claude allows ordinary pushes; Codex and Pi have no",
     "authority to push at all. Rules are tried in order and the first match's reason is reported.",
-    "[^\\n;|&]* keeps a match inside one shell segment, so a phrase in a later command can't chain."
+    "[^\\n;|&]* keeps a match inside one shell segment, so a phrase in a later command can't chain.",
+    "defaultBranchGuard: after the rules, a scrubbed command matching its pattern (a commit or push",
+    "subcommand) is checked against the hook's working directory. Unless `git config --type=bool",
+    "--get <optOut>` prints true there, a commit or push on the default branch (origin/HEAD) is",
+    "asked about on Claude and blocked on Codex and Pi. No cwd, a detached HEAD or no origin/HEAD allows."
   ],
   "keepQuoted": "^(?:-{1,2}[A-Za-z][A-Za-z-]*|\\+[^\\s+]\\S*|\\.{1,2}/?|:/)$",
   "rules": [
@@ -57,6 +61,17 @@
       "runtimes": ["claude", "codex", "pi"],
       "pattern": "\\bgit\\b[^\\n;|&]*\\brestore\\b(?:(?![^\\n;|&]*(?<!\\S)(?:--staged|-S)(?=\\s|$))|(?=[^\\n;|&]*(?<!\\S)(?:--worktree|-W)(?=\\s|$)))[^\\n;|&]*(?<!\\S)(?:\\.{1,2}/?|:/)(?=\\s|$)",
       "reason": "Blocked `git restore .` - it discards every unstaged change in the working tree. Stash or commit first, or name specific files (`--staged` alone only unstages and is allowed)."
+    },
+    {
+      "id": "config-allow-default-branch",
+      "runtimes": ["claude", "codex", "pi"],
+      "pattern": "\\bgit\\b[^\\n;|&]*\\bconfig\\b(?![^\\n;|&]*\\s--get(?:\\s|$))[^\\n;|&]*\\bagent\\.allowDefaultBranch\\b",
+      "reason": "Blocked setting `agent.allowDefaultBranch` - only the user decides whether agents may commit on a repo's default branch."
     }
-  ]
+  ],
+  "defaultBranchGuard": {
+    "pattern": "\\bgit(?:\\s+(?:-[Cc]\\s+\\S+|--?[A-Za-z][\\w-]*(?:=\\S+)?))*\\s+(?:commit|push)(?=\\s|$)",
+    "optOut": "agent.allowDefaultBranch",
+    "reason": "This commits or pushes on the repo's default branch. Create a branch first, or ask the user. The user can allow it in this repo with `git config agent.allowDefaultBranch true`."
+  }
 }

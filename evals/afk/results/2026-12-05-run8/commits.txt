@@ -1,0 +1,3 @@
+dfe4da9 fix(winget): drop unrequested empty-list guard
+1cf04cc test(winget): assert dry run matches packages.json; document single list (AC4, AC5)
+a633e45 refactor(winget): read package IDs from packages.json (AC1, AC2, AC3)

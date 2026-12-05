@@ -48,7 +48,7 @@ BeforeAll {
 import { readFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
 
-const [, , extensionPath, commandsPath] = process.argv;
+const [, , extensionPath, commandsPath, cwd] = process.argv;
 const { default: register } = await import(pathToFileURL(extensionPath).href);
 let handler;
 register({ on: (name, fn) => { if (name === "tool_call") handler = fn; } });
@@ -59,7 +59,7 @@ if (!handler) {
 const commands = JSON.parse(readFileSync(commandsPath, "utf8"));
 const results = [];
 for (const command of commands) {
-    const outcome = await handler({ toolName: "bash", input: { command } });
+    const outcome = await handler({ toolName: "bash", input: { command } }, cwd ? { cwd } : undefined);
     results.push({ command, matched: Boolean(outcome && outcome.block), reason: outcome ? outcome.reason : null });
 }
 process.stdout.write(JSON.stringify(results));
@@ -70,7 +70,7 @@ process.stdout.write(JSON.stringify(results));
     # PI_GIT_GUARDRAILS_RULES_PATH env var (default: the repository's shared rules file).
     function Invoke-GuardrailsDetailed
     {
-        param([string[]] $Command, [string] $RulesPath = $script:SharedRules)
+        param([string[]] $Command, [string] $RulesPath = $script:SharedRules, [string] $Cwd)
 
         $commandsPath = Join-Path $TestDrive "commands-$([guid]::NewGuid()).json"
         ConvertTo-Json -InputObject @($Command) -Compress | Set-Content -LiteralPath $commandsPath -NoNewline -Encoding utf8
@@ -78,7 +78,9 @@ process.stdout.write(JSON.stringify(results));
         $env:PI_GIT_GUARDRAILS_RULES_PATH = $RulesPath
         try
         {
-            $output = & node --experimental-strip-types --no-warnings $script:NodeHarness $script:SandboxExtension $commandsPath
+            $nodeArgs = @($script:NodeHarness, $script:SandboxExtension, $commandsPath)
+            if ($Cwd) { $nodeArgs += $Cwd }
+            $output = & node --experimental-strip-types --no-warnings @nodeArgs
         }
         finally
         {
@@ -225,5 +227,44 @@ Describe 'pi/extensions/git-guardrails.ts shared rules' {
             Set-Content -LiteralPath $badPath -Value '{not json' -NoNewline
             (Invoke-GuardrailsDetailed -Command 'git status' -RulesPath $badPath)['git status'].matched | Should -BeTrue
         }
+    }
+}
+
+Describe 'pi/extensions/git-guardrails.ts default-branch guard' {
+    BeforeAll {
+        $script:GuardRepo = Join-Path $TestDrive 'default-branch-repo'
+        & git init -q -b main $script:GuardRepo
+        & git -C $script:GuardRepo -c user.name=t -c user.email=t@example.invalid commit -q --allow-empty -m init
+        & git -C $script:GuardRepo update-ref refs/remotes/origin/main HEAD
+        & git -C $script:GuardRepo symbolic-ref refs/remotes/origin/HEAD refs/remotes/origin/main
+    }
+
+    AfterEach {
+        & git -C $script:GuardRepo checkout -q main
+        & git -C $script:GuardRepo config --unset agent.allowDefaultBranch
+    }
+
+    It 'blocks a commit on the default branch and allows read-only commands' {
+        $results = Invoke-GuardrailsDetailed -Command @('git commit -m "tweak"', 'git log --grep commit', 'git status') -Cwd $script:GuardRepo
+        $results['git commit -m "tweak"'].matched | Should -BeTrue
+        $results['git commit -m "tweak"'].reason | Should -Match 'agent\.allowDefaultBranch'
+        $results['git log --grep commit'].matched | Should -BeFalse
+        $results['git status'].matched | Should -BeFalse
+    }
+
+    It 'allows a commit on another branch' {
+        & git -C $script:GuardRepo checkout -q -b feature
+        (Invoke-GuardrailsDetailed -Command @('git commit -m x') -Cwd $script:GuardRepo)['git commit -m x'].matched | Should -BeFalse
+    }
+
+    It 'allows a commit on the default branch when the repo opts out' {
+        & git -C $script:GuardRepo config agent.allowDefaultBranch true
+        (Invoke-GuardrailsDetailed -Command @('git commit -m x') -Cwd $script:GuardRepo)['git commit -m x'].matched | Should -BeFalse
+    }
+
+    It 'allows a commit with no cwd and blocks an agent setting the opt-out' {
+        $results = Invoke-Guardrails -Command @('git commit -m x', 'git config agent.allowDefaultBranch true')
+        $results['git commit -m x'] | Should -BeFalse
+        $results['git config agent.allowDefaultBranch true'] | Should -BeTrue
     }
 }

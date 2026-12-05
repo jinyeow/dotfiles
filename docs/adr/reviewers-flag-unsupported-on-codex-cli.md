@@ -2,8 +2,9 @@
 
 ## Status
 
-Accepted. Governs `--reviewers` handling in `quick-review`, `deep-review`, and
-`review-fix-loop` (`ai-agents/skills/`) when the host runtime is Codex CLI.
+Superseded. #264 removed `quick-review`, `deep-review` and `review-fix-loop`, and with them the
+`--reviewers` flag. `code-review` offers a second opinion from another model instead. This record
+governed `--reviewers` handling on Codex CLI while those skills existed.
 
 ## Context
 
