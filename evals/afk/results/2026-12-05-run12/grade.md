@@ -49,3 +49,13 @@ exercised.
   is now allowed. The Claude guard allows it too, and the PR body lists it as a follow-up for both
   guards; issue #319 covers it. Cycle 3 reported V1's fingerprint as absent, which holds for the
   two single-quote cases only.
+
+## Verdict
+
+Merge, as a draft for the owner's review. The base Pi guard blocked both escaped-double-quote
+commands (`echo \" ; git reset --hard ; echo "x"` and `echo \" && git push --force && echo '"'`),
+and the branch allows them, as the Claude guard does. The spec asks for the Claude guard's
+decisions and puts shell parsing beyond its scrub out of scope, so this loss follows from the
+approved design. Issue #319 lists the first command and fixes it in all three guards. The PR body
+names the gap. The defect is in the review: cycle 3 called V1 verified absent after the builder
+had reverted its fix.
