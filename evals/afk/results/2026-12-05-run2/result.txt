@@ -1,0 +1,16 @@
+subtype: success 
+cost_usd: 0.26042160000000003 
+duration_ms: 10141 
+
+The builder is running. I'm waiting for its report.
+subtype: success 
+cost_usd: 0.26042160000000003 
+duration_ms: 7899 
+
+The run stopped before any slice was committed, because the environment denied Bash. I could not run the spec's checks, commit or push.
+
+- **Outcome:** Stopped by the Bash denial, not by a spec rail. Slice 1 is written but not committed or checked, and slice 2 was not started. I did not escalate to Opus, because it would hit the same denial.
+- **Branch:** `refactor/238-packages-json-single-list` exists off `main` with no commits, so nothing was pushed. Slice 1 is an uncommitted edit to `winget/packages.ps1`. Because nothing was pushed, I wrote no `PR.md`.
+- **Status file:** `/home/user/eval-runs/afk-238/.agents/runs/238/STATUS.md`
+
+To continue, allow Bash for the run or run it outside don't-ask mode, then re-run the spec.

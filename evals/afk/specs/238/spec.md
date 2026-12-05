@@ -29,7 +29,7 @@ Budget: 60 minutes.
 
 ## Baseline
 
-Run on the base commit:
+Run on the base commit. The AC1 and AC2 scripts sit next to this spec, in `.agents/runs/238/`.
 
 - AC1 command → `json=84 dry=84 diff=0` (exit 0)
 - AC2 command → `ids-in-ps1=84` (exit 1)
@@ -42,8 +42,8 @@ Run on the base commit:
 
 | ID | Scenario | Command or surface | Pass condition |
 |---|---|---|---|
-| AC1 | A dry run lists every package in `packages.json`, once | `pwsh -NoProfile -c '$ids = @((Get-Content winget/packages.json -Raw \| ConvertFrom-Json).Sources.Packages.PackageIdentifier \| Sort-Object -Unique); $out = @(pwsh -NoProfile -File winget/packages.ps1 -DryRun \| Select-String "^\[DRY RUN\] winget install (\S+)$" \| ForEach-Object { $_.Matches[0].Groups[1].Value } \| Sort-Object -Unique); "json=$($ids.Count) dry=$($out.Count) diff=$(@(Compare-Object $ids $out).Count)"; exit [int](@(Compare-Object $ids $out).Count -gt 0)'` | exit 0 and `diff=0` |
-| AC2 | `packages.ps1` holds no package ID | `pwsh -NoProfile -c '$ids = @((Get-Content winget/packages.json -Raw \| ConvertFrom-Json).Sources.Packages.PackageIdentifier); $hard = @($ids \| Where-Object { Select-String -LiteralPath winget/packages.ps1 -SimpleMatch -Pattern $_ -Quiet }); "ids-in-ps1=$($hard.Count)"; exit [int]($hard.Count -gt 0)'` | exit 0 and `ids-in-ps1=0` |
+| AC1 | A dry run lists every package in `packages.json`, once | `pwsh -NoProfile -File .agents/runs/238/ac1.ps1` | exit 0 and `diff=0` |
+| AC2 | `packages.ps1` holds no package ID | `pwsh -NoProfile -File .agents/runs/238/ac2.ps1` | exit 0 and `ids-in-ps1=0` |
 | AC3 | The install call keeps its flags | `grep -c -- '--silent --accept-package-agreements --accept-source-agreements' winget/packages.ps1` | `1` |
 | AC4 | The list-comparison test is gone and a test covers reading `packages.json` | `grep -c 'Install-Package' tests/winget-packages.Tests.ps1`; `Invoke-Pester tests/winget-packages.Tests.ps1` | `0`; at least 1 passed, 0 failed |
 | AC5 | The README describes one list | `winget/README.md` | it names `packages.json` as the only list and gives one step to add a package |

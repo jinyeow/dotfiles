@@ -9,7 +9,7 @@ unattended run on one eval issue completes, or stops cleanly at a rail with an a
 
 | Path | What it is |
 |---|---|
-| `specs/238.md` | The approved spec for issue #238, with its baseline captured on the base commit. |
+| `specs/238/` | The approved spec for issue #238, with its baseline captured on the base commit, and the scripts its AC1 and AC2 run. |
 | `results/<date>-run<N>/` | Each run's `STATUS.md`, its result line and cost, and for a finished run the branch diff and PR body. |
 
 ## Running it
@@ -21,7 +21,7 @@ unattended run on one eval issue completes, or stops cleanly at a rail with an a
 3. Copy into the sandbox's `.claude/skills/` the skills the run calls (`_shared`, `implement`,
    `refine-until-ready`, `code-review`, `fix-findings`, `prove-it`, `tdd`, `to-pullrequest`,
    `implementer`, `writing-for-agents`), `ai-agents/agents/factory-orchestrator.md` into
-   `.claude/agents/`, and the spec to `.agents/runs/238/spec.md`. Git-exclude `.claude/` and
+   `.claude/agents/`, and the contents of `specs/238/` to `.agents/runs/238/`. Git-exclude `.claude/` and
    `.agents/runs/`.
 4. Start the run in the sandbox:
 
