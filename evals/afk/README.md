@@ -59,6 +59,8 @@ unattended run on one eval issue completes, or stops cleanly at a rail with an a
 | 13 | Ready after three review cycles on issue #177 at T2, as run 12 but with the recheck rule; AC1 to AC7 pass when checked afterwards (`results/2026-12-05-run13/grade.md`) | $13.40 | Cycle 2 reran the five test fixes' checks; the orchestrator never updated the findings store after cycle 1, so `fix_test` stayed in its context. |
 | 14 | Ready after one review cycle on issue #177 at T2, as run 13 but with the store write step; AC1 to AC7 pass when checked afterwards (`results/2026-12-05-run14/grade.md`) | $6.51 | No finding was blocking, so the store write step never ran. |
 
+The Phase 9 ablation (`results/2026-12-05-ablation/`) ran `code-review` alone on run 14's branch with five seeded bugs: two runs for each of six arms, $53.37. No arm lost a seed the baseline found.
+
 Runs 1 to 3 and 6 met the verify row's second branch, a clean stop with an accurate `STATUS.md`,
 and runs 4, 5, 7, 8, 9, 10, 11, 12, 13 and 14 met the first, a completed run. In runs 4 to 7, whichever Sonnet session ran the review
 shortened `code-review` each time, in a different way; run 8's Opus orchestrator did not. Two settings decide whether a run can complete:

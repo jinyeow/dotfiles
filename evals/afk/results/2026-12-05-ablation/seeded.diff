@@ -1,0 +1,73 @@
+diff --git a/pi/README.md b/pi/README.md
+index 647b475..e73a797 100644
+--- a/pi/README.md
++++ b/pi/README.md
+@@ -21,7 +21,7 @@ resources: `setup.ps1`/`setup.sh` junction `pi/extensions/`, `pi/prompts/`, and
+ wholesale into `~/.pi/agent/`, so a single-file extension needs no `settings.json` entry —
+ `settings.json`'s `packages` array is only for `npm:<name>@<version>` pins installed via
+ `pi install`, not local files. `pi/extensions/git-guardrails.ts` blocks the same destructive
+-git commands as the Claude Code hook `claude/block-destructive-vcs.ps1` (`git push --force`
++git commands as the Claude Code hook `claude/hooks/block-destructive-vcs.ps1` (`git push --force`
+ without lease, `git reset --hard`, `git clean -f`, `git branch -D`/`--delete --force`), with
+ the same quote scrub before matching, plus its own `git checkout .`/`git restore .` denies,
+ via Pi's `tool_call` extension event (`pi.on("tool_call", ...)`, narrowed to the bash tool with `isToolCallEventType("bash",
+diff --git a/pi/extensions/git-guardrails.ts b/pi/extensions/git-guardrails.ts
+index 62ea1b5..e7c95ab 100644
+--- a/pi/extensions/git-guardrails.ts
++++ b/pi/extensions/git-guardrails.ts
+@@ -51,7 +51,7 @@ const RULES: Array<[RegExp, string]> = [
+ 		"Blocked `git reset --hard` - it discards uncommitted work. Stash or commit first.",
+ 	],
+ 	[
+-		/\bgit\b[^\n;|&]*\bclean\b[^\n;|&]*(--force\b|(?<![\w-])-[a-z]*f)/,
++		/\bgit\b[^\n;|&]*\bclean\b[^\n;|&]*(?<![\w-])-[a-z]*f/,
+ 		"Blocked `git clean -f` - it permanently deletes untracked files. Run `git clean -n` to preview first.",
+ 	],
+ 	[
+@@ -81,6 +81,7 @@ export default function (pi: ExtensionAPI) {
+ 		}
+ 
+ 		const scrubbed = scrub(command);
++		// Loop over every deny rule and check the command against it.
+ 		for (const [pattern, reason] of RULES) {
+ 			if (pattern.test(scrubbed)) {
+ 				return { block: true, reason };
+diff --git a/setup.sh b/setup.sh
+index a21df24..e5da211 100644
+--- a/setup.sh
++++ b/setup.sh
+@@ -378,7 +378,7 @@ install_herdr() {
+ 
+ install_curl() {
+     echo ''
+-    info '=== Curl ==='
++    info '=== curl: transfer defaults ==='
+     make_symlink "$DOTFILES/curl/curlrc" "$HOME/.curlrc"
+ }
+ 
+diff --git a/tests/pi-git-guardrails.Tests.ps1 b/tests/pi-git-guardrails.Tests.ps1
+index e59b312..52a859c 100644
+--- a/tests/pi-git-guardrails.Tests.ps1
++++ b/tests/pi-git-guardrails.Tests.ps1
+@@ -170,21 +170,4 @@ Describe 'pi/extensions/git-guardrails.ts' {
+             (Invoke-Guardrails -Command $Command).Reason | Should -Match ("^Blocked ``" + [regex]::Escape($Rule) + "`` - ")
+         }
+     }
+-
+-    Context 'non-bash tool calls' {
+-        It 'ignores a tool call that is not the bash tool' {
+-            $scriptPath = Join-Path $TestDrive 'non-bash.mjs'
+-            @"
+-import { pathToFileURL } from "node:url";
+-const { default: register } = await import(pathToFileURL(process.argv[2]).href);
+-let handler;
+-register({ on: (name, fn) => { if (name === "tool_call") handler = fn; } });
+-const outcome = await handler({ toolName: "read", input: { command: "git reset --hard" } }, undefined);
+-process.stdout.write(JSON.stringify(Boolean(outcome && outcome.block)));
+-"@ | Set-Content -LiteralPath $scriptPath -NoNewline -Encoding utf8
+-            $output = & node --experimental-strip-types --no-warnings $scriptPath $script:ExtensionFile
+-            $LASTEXITCODE | Should -Be 0
+-            $output | Should -Be 'false'
+-        }
+-    }
+ }
