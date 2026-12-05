@@ -1,0 +1,16 @@
+subtype: success 
+cost_usd: 0.240937 
+duration_ms: 24013 
+
+Nothing was built, so the run is stopped. I'm giving you the final summary now.
+
+- **Outcome:** Stopped. The builder couldn't call the `implement` skill because it is marked `disable-model-invocation`. It refused to build the spec by hand. 0 of 2 slices are committed, and I ran no review or verify rounds. There are no open findings.
+- **Branch:** None exists, and nothing was pushed. I didn't write `PR.md`. The orchestrator's Bash access was also denied, so it couldn't have pushed the branch anyway.
+- **Status file:** `/home/user/eval-runs/afk-238/.agents/runs/238/STATUS.md`
+
+You need to decide one of these:
+- Run `/implement .agents/runs/238/spec.md` yourself in an interactive session.
+- Lift `disable-model-invocation` on `implement` for unattended runs.
+- Tell me explicitly to build it without the skill.
+
+For a re-run, also grant Bash to the orchestrator so it can push the branch.
