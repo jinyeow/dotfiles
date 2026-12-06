@@ -523,6 +523,26 @@ Describe 'session-start banner (claude/settings.json)' {
         $json.systemMessage | Should -Match 'ready-for-agent'
     }
 
+    It 'shows the Codex sign-in reminder: <Expected>, when <Name>' -Skip:(-not $script:BannerHasBash) -TestCases @(
+        @{ Name = 'a Factory session finds codex signed out'; Stub = 'FACTORY_CLOUD=1; codex() { return 1; };'; Expected = $true }
+        @{ Name = 'a Factory session finds codex signed in'; Stub = 'FACTORY_CLOUD=1; codex() { return 0; };'; Expected = $false }
+        @{ Name = 'a Factory session has no codex'; Stub = 'FACTORY_CLOUD=1; PATH=;'; Expected = $false }
+        @{ Name = 'another session finds codex signed out'; Stub = 'unset FACTORY_CLOUD; codex() { return 1; };'; Expected = $false }
+    ) {
+        param($Name, $Stub, $Expected)
+        $command = $script:BannerGroups[0].hooks[1].command
+        $out = (& $script:BannerBash -c "$Stub $command" | Out-String).Trim()
+        $LASTEXITCODE | Should -Be 0
+        if ($Expected)
+        {
+            ($out | ConvertFrom-Json).systemMessage | Should -Match ([regex]::Escape('codex login --device-auth'))
+        }
+        else
+        {
+            $out | Should -BeNullOrEmpty
+        }
+    }
+
     It 'lists the skill chain from ai-agents/AGENTS.md, in order, using skills that exist' {
         $command = $script:BannerGroups[0].hooks[0].command
         # A slash after a word character is a path, such as docs/agents, not a skill.

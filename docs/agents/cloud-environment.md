@@ -1,11 +1,14 @@
-# Claude Code cloud environment
+# Claude Code cloud environments
 
-This is a reference copy of the `dotfiles` cloud environment, which Claude Code cloud sessions on
-this repository run in. The environment's own settings are what run: change them in the
-environment menu in the session's title bar (Edit), then update this copy to match. It holds no
-secrets, and the environment stores none.
+This is a reference copy of two personal cloud environments for Claude Code cloud sessions:
+`dotfiles`, which sessions on this repository run in, and `Factory`, for sessions on any other
+repository. The environments' own settings are what run: change them in the environment menu in
+the session's title bar (Edit), then update this copy to match. It holds no secrets, and the
+environments store none.
 
-## Network
+## dotfiles
+
+### Network
 
 Access is limited. Package registries and MCP servers are reachable. These hosts are also allowed:
 
@@ -15,14 +18,14 @@ Access is limited. Package registries and MCP servers are reachable. These hosts
 | `api.openai.com` | Codex with an API key |
 | `auth.openai.com`, `chatgpt.com` | Codex signed in with a ChatGPT plan |
 
-## Codex sign-in
+### Codex sign-in
 
 The setup script installs Codex, which reviews read-only through `codex exec` when `code-review`
 asks for a second opinion. It does not sign Codex in. In a session, run
 `codex login --device-auth`, open the address it prints and enter its code. The sign-in is kept in
 `~/.codex/auth.json` and ends with the container.
 
-## Setup script
+### Setup script
 
 The script runs as root each time a container is built fresh, before Claude Code starts. Each step
 warns on failure and the script always exits 0, so a failed step does not stop the session.
@@ -100,5 +103,52 @@ fi
 
 # Codex CLI for Claude Code second opinions, called read-only with `codex exec`.
 npm install -g -q @openai/codex@0.174.0 >/dev/null || warn "Codex CLI"
+exit 0
+```
+
+## Factory
+
+Choose `Factory` for a cloud session on any repository other than this one. Its setup script
+clones this repository's `main` branch into `/opt/dotfiles` and runs `setup.sh -m claude,codex`,
+so the session has the factory skills, the `factory-orchestrator` agent, the hooks and
+`settings.json` from that branch. It also installs PowerShell, which the hooks run in, and Codex.
+
+### Network
+
+Access is limited. Package registries and MCP servers are reachable. These hosts are also allowed:
+
+| Host | Why |
+|---|---|
+| `api.openai.com` | Codex with an API key |
+| `auth.openai.com`, `chatgpt.com` | Codex signed in with a ChatGPT plan |
+
+### Variables
+
+| Variable | Value | Why |
+|---|---|---|
+| `FACTORY_CLOUD` | `1` | The `startup` SessionStart hook in `claude/settings.json` shows a reminder to run `codex login --device-auth` only when this is `1` and Codex is signed out |
+
+### Codex sign-in
+
+As in `dotfiles`, the setup script installs Codex and does not sign it in. Each session starts in
+a fresh container, so the reminder shows at the start of every session until you run
+`codex login --device-auth`.
+
+### Setup script
+
+```bash
+#!/bin/bash
+# The software factory's skills, agents and hooks from jinyeow/dotfiles, for sessions on any repo,
+# and the Codex CLI for second opinions. Sign in to Codex in each session: codex login --device-auth
+export DEBIAN_FRONTEND=noninteractive PATH="/opt/node22/bin:$PATH"
+warn() { echo "setup: $1 failed" >&2; }
+if ! command -v pwsh >/dev/null; then
+  { curl -sSfL -o /tmp/ms-prod.deb https://packages.microsoft.com/config/ubuntu/24.04/packages-microsoft-prod.deb \
+    && dpkg -i /tmp/ms-prod.deb && apt-get update -qq && apt-get install -y -qq powershell >/dev/null; } || warn "PowerShell"
+fi
+npm install -g -q @openai/codex@0.174.0 >/dev/null || warn "Codex CLI"
+if [ -d /opt/dotfiles/.git ]; then git -C /opt/dotfiles pull -q --ff-only || warn "dotfiles pull"
+else git clone -q --depth 1 https://github.com/jinyeow/dotfiles /opt/dotfiles || warn "dotfiles clone"; fi
+if [ -f /opt/dotfiles/setup.sh ]; then bash /opt/dotfiles/setup.sh -m claude,codex >/dev/null || warn "dotfiles setup"; fi
 exit 0
 ```
