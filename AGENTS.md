@@ -47,6 +47,7 @@ These are repository paths, so this routing works without runtime-specific impor
 | Setup and installers | [`setup.ps1`](setup.ps1); [`setup.sh`](setup.sh); [`tests/setup.Tests.ps1`](tests/setup.Tests.ps1); [`tests/setup-sh.Tests.ps1`](tests/setup-sh.Tests.ps1) |
 | Agent workflow configuration | [`docs/agents/`](docs/agents/); [`ai-agents/skills/setup-factory/SKILL.md`](ai-agents/skills/setup-factory/SKILL.md) |
 | Claude Code hooks and agents | [`claude/README.md`](claude/README.md); [`ai-agents/AGENTS.md`](ai-agents/AGENTS.md); [`claude/settings.json`](claude/settings.json); [`ai-agents/agents/`](ai-agents/agents/) |
+| Claude Code cloud environments | [`claude/cloud/environments/`](claude/cloud/environments/): a `README.md` and `setup.sh` per environment |
 | Codex CLI | [`codex/README.md`](codex/README.md); [`codex/config.toml`](codex/config.toml); [`codex/templates/`](codex/templates/) |
 | Pi | [`pi/README.md`](pi/README.md); [`pi/settings.json`](pi/settings.json); [`pi/extensions/`](pi/extensions/); [`pi/skills/`](pi/skills/) |
 
