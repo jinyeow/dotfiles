@@ -1,0 +1,1 @@
+{"type":"object","additionalProperties":false,"required":["findings"],"properties":{"findings":{"type":"array","items":{"type":"object","additionalProperties":false,"required":["line","title","failure_scenario"],"properties":{"line":{"type":"integer"},"title":{"type":"string"},"failure_scenario":{"type":"string"}}}}}}

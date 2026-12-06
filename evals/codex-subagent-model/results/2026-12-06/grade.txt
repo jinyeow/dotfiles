@@ -1,0 +1,20 @@
+fixture    model          effort    caught decoys other uncached  cached output  secs commands  missed
+inventory  gpt-5.6-luna   low        7/7/7      0     0    25626   46592   1026    22    2/2/2
+inventory  gpt-5.6-luna   medium     7/7/7      1     0    28721   49664   1291    28    1/2/4
+inventory  gpt-5.6-sol    low        7/7/7      0     0    37750   91264   1503    36    5/2/3
+inventory  gpt-5.6-sol    medium   7/7/7/7      0     0    43058  247872   2877    71 14/3/5/6
+inventory  gpt-6-luna     low        0/0/0      0     0    25375       0     15     3    0/0/0  cache-ignores-currency,cheapest-reversed,mutable-default,paginate-offset,parse-swallows,reserve-boundary,sql-injection
+inventory  gpt-6-luna     medium     7/7/7      1     0    27539   51200    860    21    2/2/2
+inventory  gpt-6.1-terra  low        4/7/7      0     3    26883   52480    448    13    1/2/2  cache-ignores-currency,cheapest-reversed,sql-injection
+inventory  gpt-6.1-terra  medium     7/7/7      0     0    27871   52480    509    15    2/2/2
+inventory  gpt-6.2-sol    low        7/7/7      0     0    29557   56064    796    22    2/2/2
+inventory  gpt-6.2-sol    medium     7/7/7      0     0    30149   85120    997    25    3/4/3
+util       gpt-5.6-luna   low        1/1/1      0     0    25636   71424    885    22    2/3/3  chunk-drops-last,median-even,regex-unanchored,replace-args-reversed,retry-returns-none,settings-mutates-defaults
+util       gpt-5.6-luna   medium     7/1/7      0     0    30211   76288   1793    38    3/2/3  chunk-drops-last,median-even,regex-unanchored,replace-args-reversed,retry-returns-none,settings-mutates-defaults
+util       gpt-5.6-sol    low        7/7/7      0     0    37099   55168   1424    32    2/2/5
+util       gpt-5.6-sol    medium     7/7/7      0     0    43626  264192   3103    74   12/4/7
+util       gpt-6-luna     medium     7/7/1      0     0    27660   51200    980    24    2/3/2  chunk-drops-last,median-even,regex-unanchored,replace-args-reversed,retry-returns-none,settings-mutates-defaults
+util       gpt-6.1-terra  low        7/7/7      0     0    10962   69376    461    14    2/2/2
+util       gpt-6.1-terra  medium     7/7/7      0     0    11322   69504    543    15    2/2/2
+util       gpt-6.2-sol    low        7/7/7      1     0    30060   85120   1038    27    3/3/3
+util       gpt-6.2-sol    medium     7/7/7      0     0    29805   85632   1354    33    3/3/5

@@ -346,4 +346,5 @@ per setting on each diff. `gpt-5.6-sol` at `medium` had one more run on the firs
 3 lines off in one run, and the review skills pass findings on by file and line, so it runs at
 `medium`. The luna models reported only the first bug in some runs, and `gpt-6-luna` at `low`
 answered without reading the diff. The trial did not compare prices per token, and it did not
-test fixers, other languages, large diffs or the full lens briefs.
+test fixers, other languages, large diffs or the full lens briefs. The fixtures, scripts and
+per-run results are in `evals/codex-subagent-model/`.

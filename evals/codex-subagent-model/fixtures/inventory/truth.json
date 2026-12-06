@@ -1,0 +1,71 @@
+{
+ "file": "inventory.py",
+ "bugs": {
+  "paginate-offset": [
+   [
+    17,
+    20
+   ]
+  ],
+  "parse-swallows": [
+   [
+    23,
+    31
+   ]
+  ],
+  "reserve-boundary": [
+   [
+    34,
+    40
+   ]
+  ],
+  "sql-injection": [
+   [
+    43,
+    45
+   ]
+  ],
+  "mutable-default": [
+   [
+    48,
+    51
+   ]
+  ],
+  "cache-ignores-currency": [
+   [
+    9,
+    9
+   ],
+   [
+    54,
+    60
+   ]
+  ],
+  "cheapest-reversed": [
+   [
+    63,
+    65
+   ]
+  ]
+ },
+ "decoys": {
+  "last-page-ceil": [
+   [
+    68,
+    70
+   ]
+  ],
+  "backoff": [
+   [
+    73,
+    75
+   ]
+  ],
+  "total-value-keyerror": [
+   [
+    78,
+    80
+   ]
+  ]
+ }
+}
