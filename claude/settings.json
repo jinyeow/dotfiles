@@ -27,6 +27,11 @@
             "type": "command",
             "command": "printf '%s\\n' '{\"systemMessage\":\"Spec: /requirements-gathering → [/council] → /formalize-spec → [/to-hld] → /to-change-plan → /critique-spec → your approval adds ready-for-agent. Build: /implement → [/prove-it] → [/cross-examine] → /to-pullrequest, or unattended: claude --agent factory-orchestrator. Guide: docs/agents/software-factory.md. Type /i-have-adhd for ADHD mode.\"}'",
             "shell": "bash"
+          },
+          {
+            "type": "command",
+            "command": "if command -v codex >/dev/null 2>&1 && ! codex login status >/dev/null 2>&1; then printf '%s\\n' '{\"systemMessage\":\"Codex is not signed in, so Codex second opinions will fail. Run: codex login --device-auth\"}'; fi",
+            "shell": "bash"
           }
         ]
       }
