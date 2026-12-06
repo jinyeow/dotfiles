@@ -62,13 +62,20 @@ env = { AZURE_MCP_COLLECT_TELEMETRY = "false" }
 # `agent_type: "reviewer"` (every review lens and the validation pass) or `agent_type: "fixer"`.
 # See codex/README.md ("Skills") for the dispatch shape.
 #
-# At the pinned codex-cli 0.147.0, an `[agents.<name>]` table only recognizes `config_file`,
+# At codex-cli 0.174.0, an `[agents.<name>]` table only recognizes `config_file`,
 # `description`, and `nickname_candidates` — per-role `model` / `model_reasoning_effort` / `sandbox_mode` / `developer_instructions`
 # / `mcp_servers` keys are silently DROPPED. The read-only/write-access intent below is carried
 # only in `description` (model-visible spawn guidance, not runtime-enforced); real enforcement
 # is the orchestrating session's own top-level `sandbox_mode` above — which may itself be
 # `workspace-write`, in which case nothing enforces a reviewer's read-only posture. See
 # codex/README.md ("Skills") for the schema evidence.
+#
+# The model and effort of every spawned subagent come from the two defaults below, unless the
+# spawn call selects its own. codex/README.md ("Subagent model") gives the trial results.
+[agents]
+default_subagent_model = "gpt-6.1-terra"
+default_subagent_reasoning_effort = "medium"
+
 [agents.reviewer]
 description = """
 code-review: runs one review lens, or the validation pass, read-only. For a lens, apply the

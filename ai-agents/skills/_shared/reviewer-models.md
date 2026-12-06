@@ -6,9 +6,10 @@ another model runs, and how its approval works, is set in `AGENTS.md` → "Secon
 another model".
 
 Scope: the model aliases below are Claude Code's subagent aliases, and the call shape is a shell
-call to the `codex` CLI. Codex CLI and Pi select models through their own defaults; no
-equivalent pin is defined for them yet. A Codex CLI host has no external Codex to call, so it
-skips the Codex second opinion.
+call to the `codex` CLI. On Codex CLI, the `[agents]` defaults in `codex/config.toml` set the
+model and effort of every subagent, lenses and fixers included. Pi selects models through its own
+defaults; no equivalent pin is defined for it yet. A Codex CLI host has no external Codex to call,
+so it skips the Codex second opinion.
 
 ## Reviewer models
 

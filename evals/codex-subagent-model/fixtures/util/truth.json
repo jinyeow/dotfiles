@@ -1,0 +1,71 @@
+{
+ "file": "util.py",
+ "bugs": {
+  "display-name-none": [
+   [
+    11,
+    15
+   ]
+  ],
+  "chunk-drops-last": [
+   [
+    16,
+    20
+   ]
+  ],
+  "replace-args-reversed": [
+   [
+    21,
+    28
+   ]
+  ],
+  "median-even": [
+   [
+    29,
+    35
+   ]
+  ],
+  "regex-unanchored": [
+   [
+    36,
+    40
+   ],
+   [
+    8,
+    8
+   ]
+  ],
+  "settings-mutates-defaults": [
+   [
+    41,
+    47
+   ]
+  ],
+  "retry-returns-none": [
+   [
+    48,
+    56
+   ]
+  ]
+ },
+ "decoys": {
+  "parse-int-base0": [
+   [
+    57,
+    61
+   ]
+  ],
+  "window-slice": [
+   [
+    62,
+    66
+   ]
+  ],
+  "first-or": [
+   [
+    67,
+    72
+   ]
+  ]
+ }
+}

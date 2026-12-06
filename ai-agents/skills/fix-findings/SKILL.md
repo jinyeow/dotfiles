@@ -165,7 +165,8 @@ fingerprints, and any scope breach.
   this skill never auto-fixes them.
 - **Model.** Fixer model selection is centralized in
   [`../_shared/reviewer-models.md`](../_shared/reviewer-models.md) § Fixer pin — read it before
-  dispatching. Other runtimes select through their own defaults — no equivalent pin is defined yet.
+  dispatching. On Codex CLI, the `[agents]` defaults in `codex/config.toml` set the fixer's model
+  and effort. Pi selects through its own defaults; no equivalent pin is defined for it yet.
 - **Sole writer + committer.** Fixers return results; you write the store and commit — this is what
   makes parallel fixers safe (findings-schema.md).
 - **Conflict-set, not raw file count** — a finding may span files; partition on what each fix touches.
