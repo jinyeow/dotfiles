@@ -18,7 +18,7 @@ are scoped on Pi through `pi-subagents`' `tools:` frontmatter allowlist (the sam
 Claude's named-tool allowlist); see `ai-agents/skills/_shared/lenses.md`. On Codex, the
 `reviewer` and `fixer` role tables in `codex/config.toml` are description-only spawn guidance.
 Per-role `sandbox_mode`, `developer_instructions` and `mcp_servers` are unsupported at
-codex-cli 0.147.0, so enforcement is the orchestrating session's own top-level `sandbox_mode`,
+codex-cli 0.174.0, so enforcement is the orchestrating session's own top-level `sandbox_mode`,
 which may itself be `workspace-write`. See `codex/README.md` ("Skills") for the schema
 evidence. The orchestrator's findings-store write path on Codex hosts remains an open gap. `walk-me-through-it`
 is portable too, as of #91: its `~/.claude/learner-profile.md` path now resolves to the

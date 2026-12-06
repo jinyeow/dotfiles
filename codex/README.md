@@ -312,20 +312,22 @@ API key — `codex login` (no flags) uses your ChatGPT account, which is what we
 
 ## Subagent model
 
-Every subagent that Codex spawns, the `reviewer` and `fixer` roles included, runs on
-`gpt-6.1-terra` at `medium` effort. The `[agents]` table in `config.toml` sets this with
+By default, every subagent that Codex spawns, the `reviewer` and `fixer` roles included, runs
+on `gpt-6.1-terra` at `medium` effort. The `[agents]` table in `config.toml` sets this with
 `default_subagent_model` and `default_subagent_reasoning_effort`. The `config.schema.json` of
 codex-cli 0.174.0 defines them as the model and effort of a spawned subagent when the spawn call
 selects none. A role table cannot set a model (see "Skills").
 
 A spawn from a `gpt-5.6-sol` session at `low` effort shows the effect. Without the two keys, the
 subagent ran on `gpt-6.2-sol` at `low`. With them, it ran on `gpt-6.1-terra` at `medium`. Both
-values come from the subagent's own session file in `~/.codex/sessions/` (2026-12-06).
+values come from the subagent's own session file in `~/.codex/sessions/` (2026-12-06). So without
+the keys, Codex uses its own default model for a subagent.
 
 The choice comes from a trial on 2026-12-06 with codex-cli 0.174.0. Each run gave one review prompt
 for correctness and security bugs to `codex exec` at one model and effort. There were two small
 Python diffs, each with 7 planted bugs and 3 decoys that look wrong but are correct, and 3 runs
-per setting on each diff. Tokens and time are medians on the harder diff.
+per setting on each diff. `gpt-5.6-sol` at `medium` had one more run on the first diff, and
+`gpt-6-luna` at `low` ran on the first diff only. Tokens and time are medians on the harder diff.
 
 | Model | Effort | Bugs found | False alarms | Uncached input / output tokens | Time |
 |---|---|---|---|---|---|

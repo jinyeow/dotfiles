@@ -1579,8 +1579,8 @@ Describe 'codex/config.toml subagent defaults' {
         $tables.Count | Should -Be 1 -Because 'exactly one [agents] table should exist'
 
         $block = [regex]::Match($content, '(?ms)^\[agents\]\r?\n(.*?)(?=^\[|\z)').Groups[1].Value
-        $block | Should -Match '(?m)^default_subagent_model = "gpt-6\.1-terra"\r?$'
-        $block | Should -Match '(?m)^default_subagent_reasoning_effort = "medium"\r?$'
+        $block | Should -Match '(?m)^default_subagent_model\s*=\s*"gpt-6\.1-terra"\s*(#.*)?\r?$'
+        $block | Should -Match '(?m)^default_subagent_reasoning_effort\s*=\s*"medium"\s*(#.*)?\r?$'
     }
 }
 
