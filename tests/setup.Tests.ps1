@@ -1568,6 +1568,22 @@ Describe 'codex/config.toml agents table' {
     }
 }
 
+Describe 'codex/config.toml subagent defaults' {
+    It 'sets the subagent model and effort in the [agents] table, where Codex reads them' {
+        # A role table ([agents.<name>]) drops unknown keys, so the defaults only work as keys
+        # of the plain [agents] table.
+        $repoRoot = Split-Path $script:SetupScript -Parent
+        $content = Get-Content -LiteralPath (Join-Path $repoRoot 'codex' 'config.toml') -Raw
+
+        $tables = [regex]::Matches($content, '(?m)^\[agents\]\r?$')
+        $tables.Count | Should -Be 1 -Because 'exactly one [agents] table should exist'
+
+        $block = [regex]::Match($content, '(?ms)^\[agents\]\r?\n(.*?)(?=^\[|\z)').Groups[1].Value
+        $block | Should -Match '(?m)^default_subagent_model = "gpt-6\.1-terra"\r?$'
+        $block | Should -Match '(?m)^default_subagent_reasoning_effort = "medium"\r?$'
+    }
+}
+
 Describe 'codex/config.toml mcp_servers.bicep table' {
     It 'registers the bicep MCP server via dnx with the expected args' {
         $repoRoot = Split-Path $script:SetupScript -Parent

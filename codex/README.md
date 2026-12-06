@@ -253,7 +253,7 @@ proves the `spawn_agent`/`wait` dispatch primitive, not per-role behavior.
 The review skills' custom agents are two `[agents.<name>]` tables in `config.toml`:
 `reviewer` (read-only, used for every `code-review` lens and its validation pass) and `fixer`
 (workspace-write, used by `fix-findings`). Each resolves by table name as `spawn_agent`'s
-`agent_type`. At the pinned codex-cli 0.147.0, codex-rs's `config.schema.json` defines
+`agent_type`. At codex-cli 0.174.0, as at 0.147.0, codex-rs's `config.schema.json` defines
 `AgentRoleToml` with `additionalProperties: false`, limited to `config_file`, `description`
 and `nickname_candidates` (the same three fields as `agent_roles.rs`'s `AgentRoleConfig`).
 Other keys such as `sandbox_mode`, `developer_instructions` and `mcp_servers` parse without
@@ -309,3 +309,39 @@ codex exec --sandbox read-only -c approval_policy=never "reply with: ok"   # rev
 
 `gpt-5.6-sol`, set in `config.toml`. Newer models may require ChatGPT login rather than an
 API key — `codex login` (no flags) uses your ChatGPT account, which is what we want.
+
+## Subagent model
+
+Every subagent that Codex spawns, the `reviewer` and `fixer` roles included, runs on
+`gpt-6.1-terra` at `medium` effort. The `[agents]` table in `config.toml` sets this with
+`default_subagent_model` and `default_subagent_reasoning_effort`. The `config.schema.json` of
+codex-cli 0.174.0 defines them as the model and effort of a spawned subagent when the spawn call
+selects none. A role table cannot set a model (see "Skills").
+
+A spawn from a `gpt-5.6-sol` session at `low` effort shows the effect. Without the two keys, the
+subagent ran on `gpt-6.2-sol` at `low`. With them, it ran on `gpt-6.1-terra` at `medium`. Both
+values come from the subagent's own session file in `~/.codex/sessions/` (2026-12-06).
+
+The choice comes from a trial on 2026-12-06 with codex-cli 0.174.0. Each run gave one review prompt
+for correctness and security bugs to `codex exec` at one model and effort. There were two small
+Python diffs, each with 7 planted bugs and 3 decoys that look wrong but are correct, and 3 runs
+per setting on each diff. Tokens and time are medians on the harder diff.
+
+| Model | Effort | Bugs found | False alarms | Uncached input / output tokens | Time |
+|---|---|---|---|---|---|
+| `gpt-6.1-terra` | `medium` | 42 of 42 | 0 | 11k / 0.5k | 16 s |
+| `gpt-6.1-terra` | `low` | 42 of 42 | 0 | 11k / 0.5k | 14 s |
+| `gpt-6.2-sol` | `low` | 42 of 42 | 1 | 30k / 1.0k | 28 s |
+| `gpt-6.2-sol` | `medium` | 42 of 42 | 0 | 30k / 1.4k | 33 s |
+| `gpt-5.6-sol` | `low` | 42 of 42 | 0 | 37k / 1.4k | 32 s |
+| `gpt-5.6-sol` | `medium` | 49 of 49 | 0 | 44k / 3.1k | 74 s |
+| `gpt-6-luna` | `medium` | 36 of 42 | 1 | 28k / 1.0k | 24 s |
+| `gpt-5.6-luna` | `medium` | 36 of 42 | 1 | 29k / 1.8k | 38 s |
+| `gpt-5.6-luna` | `low` | 24 of 42 | 0 | 26k / 0.9k | 22 s |
+| `gpt-6-luna` | `low` | 0 of 21 | 0 | 25k / 0 | 3 s |
+
+`gpt-6.1-terra` found every planted bug with the fewest tokens. At `low` it gave line numbers 2 or
+3 lines off in one run, and the review skills pass findings on by file and line, so it runs at
+`medium`. The luna models reported only the first bug in some runs, and `gpt-6-luna` at `low`
+answered without reading the diff. The trial did not compare prices per token, and it did not
+test fixers, other languages, large diffs or the full lens briefs.
