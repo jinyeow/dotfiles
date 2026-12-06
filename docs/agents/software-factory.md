@@ -20,7 +20,8 @@ domain docs.
 
 For a Claude Code cloud session on another repository, choose the `Factory` cloud environment. It
 installs the same skills, agent, hooks and Codex in each new container, as
-[`cloud-environment.md`](cloud-environment.md) describes. Run `codex login --device-auth` in each
+[`claude/cloud/environments/factory/README.md`](../../claude/cloud/environments/factory/README.md)
+describes. Run `codex login --device-auth` in each
 session to use Codex.
 
 `/router` names the skill that fits a situation if you are unsure where to start.

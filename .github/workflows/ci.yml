@@ -241,6 +241,8 @@ jobs:
       - run: |
           shellcheck \
             setup.sh \
+            claude/cloud/environments/dotfiles/setup.sh \
+            claude/cloud/environments/factory/setup.sh \
             claude/no-claude-session-trailer.sh \
             claude/statusline-command.sh \
             codex/ai-reference-guard.sh \
