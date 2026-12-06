@@ -197,6 +197,7 @@ See [`AGENTS.d/git-worktrees.md`](AGENTS.d/git-worktrees.md) — only applies to
 
 - Use conventional commits.
 - When committing ticketed work, see [`AGENTS.d/commits.md`](AGENTS.d/commits.md) — only applies inside a git repo.
+- Name each work branch `<type>/<issue>-<slug>`: the conventional-commit type, the issue or work-item number, and a short kebab-case description, such as `feat/12-plan-command`. Work with no issue uses `<type>/<slug>`. In a cloud session, create this branch and push to it instead of the session's generated `claude/` branch.
 
 ## Pull requests
 
