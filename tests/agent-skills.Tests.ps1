@@ -523,10 +523,11 @@ Describe 'session-start banner (claude/settings.json)' {
         $json.systemMessage | Should -Match 'ready-for-agent'
     }
 
-    It 'shows the Codex sign-in reminder: <Expected>, when codex is <Name>' -Skip:(-not $script:BannerHasBash) -TestCases @(
-        @{ Name = 'signed out'; Stub = 'codex() { return 1; };'; Expected = $true }
-        @{ Name = 'signed in'; Stub = 'codex() { return 0; };'; Expected = $false }
-        @{ Name = 'not installed'; Stub = 'PATH=;'; Expected = $false }
+    It 'shows the Codex sign-in reminder: <Expected>, when <Name>' -Skip:(-not $script:BannerHasBash) -TestCases @(
+        @{ Name = 'a Factory session finds codex signed out'; Stub = 'FACTORY_CLOUD=1; codex() { return 1; };'; Expected = $true }
+        @{ Name = 'a Factory session finds codex signed in'; Stub = 'FACTORY_CLOUD=1; codex() { return 0; };'; Expected = $false }
+        @{ Name = 'a Factory session has no codex'; Stub = 'FACTORY_CLOUD=1; PATH=;'; Expected = $false }
+        @{ Name = 'another session finds codex signed out'; Stub = 'unset FACTORY_CLOUD; codex() { return 1; };'; Expected = $false }
     ) {
         param($Name, $Stub, $Expected)
         $command = $script:BannerGroups[0].hooks[1].command

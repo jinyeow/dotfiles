@@ -30,7 +30,7 @@
           },
           {
             "type": "command",
-            "command": "if command -v codex >/dev/null 2>&1 && ! codex login status >/dev/null 2>&1; then printf '%s\\n' '{\"systemMessage\":\"Codex is not signed in, so Codex second opinions will fail. Run: codex login --device-auth\"}'; fi",
+            "command": "if [ \"${FACTORY_CLOUD:-}\" = 1 ] && command -v codex >/dev/null 2>&1 && ! codex login status >/dev/null 2>&1; then printf '%s\\n' '{\"systemMessage\":\"Codex is not signed in, so Codex second opinions will fail. Run: codex login --device-auth\"}'; fi",
             "shell": "bash"
           }
         ]
