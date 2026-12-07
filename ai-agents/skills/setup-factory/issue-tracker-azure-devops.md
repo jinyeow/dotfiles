@@ -47,7 +47,7 @@ Below, `<org>`, `<project>`, `<item-type>` and `<closed>` stand for the four val
 
 ## Signing in with a personal Microsoft account
 
-If `az boards` returns `TF400813: The user '<id>' is not authorized to access this resource` for a member of the organization, check the sign-in. The `azure-devops` extension (seen at 1.0.12) sends `X-VSS-ForceMsaPassThrough: true` on every request. With an `az login` as a personal Microsoft account in an organization backed by Microsoft Entra ID, Azure DevOps then resolves the user as an account outside the organization. `az rest` calls do not send the header, and they work with the same sign-in. Sign in with a work or school account, or try a personal access token (`az devops login --organization <org>`), which has not been tested for this case.
+If `az boards` returns `TF400813: The user '<id>' is not authorized to access this resource` for a member of the organization, check the sign-in. The `azure-devops` extension (seen at 1.0.12) sends `X-VSS-ForceMsaPassThrough: true` on every request. With an `az login` as a personal Microsoft account in an organization backed by Microsoft Entra ID, Azure DevOps then resolves the user as an account outside the organization. `az rest` calls do not send the header, and they work with the same sign-in. Sign in with a work or school account, or try a personal access token (`az devops login --organization <org>`), which has not been tested for this case. To confirm the cause and patch a local copy of the extension, see `docs/azure-devops-cli-msa-sign-in.md` in the dotfiles repo.
 
 ## Pull requests
 
