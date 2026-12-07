@@ -19,7 +19,7 @@ Config for [Zellij](https://zellij.dev/) — a terminal workspace / multiplexer.
 ## Install
 
 ```powershell
-# Windows — junctions %APPDATA%\Zellij\config -> dotfiles/zellij/ (live, no copy)
+# Windows: hearth copies dotfiles/zellij/ to %APPDATA%\Zellij\config (re-run after an edit)
 .\setup.ps1 -Module zellij
 ```
 

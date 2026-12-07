@@ -21,7 +21,7 @@ Verify with `claude doctor` (install method = native) and `Get-Command claude`
 `setup.ps1 -Module claude` and `setup.sh -m claude` independently bootstrap the
 Claude Code CLI when it is missing, using the native installer above (never
 npm/Volta). The installer is run before any Claude configuration, skills, agents,
-or other resources are linked. If bootstrap fails or the executable is still not
+or other resources are placed. If bootstrap fails or the executable is still not
 available, setup emits the manual install and re-run commands and stops without
 mutating `~/.claude`. Re-run the module after putting `claude` on `PATH`.
 
@@ -38,11 +38,11 @@ not download or change the machine.
 | `settings.json` | `~/.claude/settings.json` | Theme, effort level, editor mode, hooks, statusline, sets `model: "opus"` (latest Opus) with per-model effort in `modelSettings` |
 | `CLAUDE.md` | `~/.claude/CLAUDE.md` | Claude-specific instructions; imports the installed `~/.claude/AGENTS.md` via `@~/.claude/AGENTS.md`, which loads whether `CLAUDE.md` is a symlink or a copy |
 | `../ai-agents/AGENTS.md` | `~/.claude/AGENTS.md` | Shared coding conventions (single source). The `codex` module installs the same file to `~/.codex/AGENTS.md` so Claude Code and Codex CLI agree. See `../codex/README.md`. |
-| `../ai-agents/AGENTS.d/` | `~/.claude/AGENTS.d/` | Progressive-disclosure satellite files `AGENTS.md` links out to on demand (e.g. git worktrees, project brain), linked as one directory (a junction on Windows, a symlink on Linux). Also copied to `~/.codex/AGENTS.d/`, and linked to `~/.pi/agent/AGENTS.d/` for Pi's `workspace-wiki.ts` extension. |
+| `../ai-agents/AGENTS.d/` | `~/.claude/AGENTS.d/` | Progressive-disclosure satellite files `AGENTS.md` links out to on demand (e.g. git worktrees, project brain), placed as one directory. Also placed in `~/.codex/AGENTS.d/`, and in `~/.pi/agent/AGENTS.d/` for Pi's `workspace-wiki.ts` extension. |
 | `statusline-command.sh` | `~/.claude/statusline-command.sh` | Token usage statusline script |
 | `no-claude-session-trailer.sh` | `~/.claude/no-claude-session-trailer.sh` | PreToolUse hook (wired in `settings.json`) that hard-blocks AI/Claude/Codex/Copilot/co-authored-by references from landing in a commit, PR, or Azure Boards item, and denies git's `--no-verify` outright (issue #219) |
 | `../ai-agents/_shared/banned-ai-terms.txt` | `~/.claude/banned-ai-terms.txt` | Wordlist `no-claude-session-trailer.sh` reads as a sibling file — shared with the same hook's Codex and Pi ports |
-| `block-destructive-vcs.ps1` | `~/.claude/block-destructive-vcs.ps1` | PreToolUse(Bash\|PowerShell) hook that denies destructive git (`push --force`, `+<refspec>` or `--mirror`, `reset --hard`, `clean -f`, `branch -D`, `checkout -- .`, `restore .`). Reads its rules from `ai-agents/_shared/destructive-git-rules.json` through its symlink target |
+| `block-destructive-vcs.ps1` | `~/.claude/block-destructive-vcs.ps1` | PreToolUse(Bash\|PowerShell) hook that denies destructive git (`push --force`, `+<refspec>` or `--mirror`, `reset --hard`, `clean -f`, `branch -D`, `checkout -- .`, `restore .`). Reads its rules from a sibling `destructive-git-rules.json`, else from `ai-agents/_shared/` through its symlink target or `$env:DOTFILES` |
 | `block-pwsh-in-bash.ps1` | `~/.claude/block-pwsh-in-bash.ps1` | Denies PowerShell mis-sent to the Bash tool, pointing at the PowerShell tool. `block-destructive-vcs.ps1` runs it in the same process for Bash calls |
 | `block-git-commit-heredoc.ps1` | `~/.claude/block-git-commit-heredoc.ps1` | Denies `git commit -F -` with a here-string as an argument on the PowerShell tool, and names the forms that work. `block-destructive-vcs.ps1` runs it in the same process for PowerShell calls |
 | `lint-powershell.ps1` | `~/.claude/lint-powershell.ps1` | PostToolUse(Edit\|Write) hook that runs PSScriptAnalyzer on edited `.ps1/.psm1/.psd1` and feeds findings back |
@@ -52,23 +52,27 @@ not download or change the machine.
 | `block-bundled-lenses.ps1` | `~/.claude/block-bundled-lenses.ps1` | PreToolUse(Agent) hook in the `factory-orchestrator` agent's frontmatter that denies a subagent carrying two or more `code-review` lenses |
 | `ai-agents/skills/<name>/` | `~/.claude/skills/<name>/` | Portable custom skills (also projected to Codex and Pi) |
 | `claude/skills/<name>/` | `~/.claude/skills/<name>/` | Claude-native skills and projected Claude support content |
-| `ai-agents/_shared/` | — | Holds `banned-ai-terms.txt`, symlinked individually (see above), and `destructive-git-rules.json`, which `block-destructive-vcs.ps1` reads through its symlink target; not projected as a skill |
-| `ai-agents/agents/<name>.md` | `~/.claude/agents/<name>.md` | User-scope subagents (whole dir junctioned/symlinked) |
-| `output-styles/<name>.md` | `~/.claude/output-styles/<name>.md` | Output styles (whole dir junctioned); active style pinned by `outputStyle` in `settings.json` |
+| `ai-agents/_shared/` | — | Holds `banned-ai-terms.txt` and `destructive-git-rules.json`, each placed individually beside the hooks that read them (see above); not projected as a skill |
+| `ai-agents/agents/<name>.md` | `~/.claude/agents/<name>.md` | User-scope subagents (whole dir placed) |
+| `output-styles/<name>.md` | `~/.claude/output-styles/<name>.md` | Output styles (whole dir placed); active style pinned by `outputStyle` in `settings.json` |
 
 **Install method.** `settings.json`, `CLAUDE.md`, `AGENTS.md`,
 `statusline-command.sh`, `no-claude-session-trailer.sh`, `banned-ai-terms.txt`, and the eight pwsh hook scripts
 (`block-destructive-vcs.ps1`, `block-pwsh-in-bash.ps1`, `block-git-commit-heredoc.ps1`, `lint-powershell.ps1`,
 `warn-legacy-files.ps1`, `warn-hardcoded-secrets.ps1`, `warn-reasoning-extraction.ps1`, `block-bundled-lenses.ps1`) are
-**symlinked** into `~/.claude`, and each skill directory is
-**junctioned** (Windows) / symlinked (Linux). Windows file symlinks require **Developer
-Mode** (Settings → For developers) — junctions don't need it but can't link files. Because
-the live files are links to the repo, edits flow both ways and there is **no drift**: Claude
-Code writing `settings.json`, or `/memory` appending to `CLAUDE.md`, updates the repo file
-directly. Just `git diff` / commit when you want to capture the changes. (This replaces the
-old copy-based install + planned live→repo sync.) When a file leaves this list, the next
-`setup.ps1 -Module claude` run removes its link from `~/.claude`. It removes only file links
-that point into the repo's `claude/` or `ai-agents/` folders.
+placed in `~/.claude`.
+On Linux, `setup.sh` symlinks them and each skill directory, so edits flow both ways: Claude
+Code writing `settings.json`, or `/memory` appending to `CLAUDE.md`, updates the repo file.
+
+On Windows, `setup.ps1` runs hearth (`hearth.jsonc`'s `claude` module), which copies them,
+and `destructive-git-rules.json` beside `block-destructive-vcs.ps1`.
+A change made on the machine, such as Claude Code writing `settings.json` or an agent made
+with `/agents`, changes only the copy, and `hearth plan claude` lists it as Drift until you
+copy it back to the repo. `herdr integration install claude` also writes to
+`~/.claude/settings.json`, so after you change `claude/settings.json` in the repo,
+`hearth apply claude` stops on a Conflict: run `hearth apply claude --force --backup`, then
+`setup.ps1 -Module herdr` to add herdr's hook back. When a file leaves `hearth.jsonc`, the next
+apply deletes the copy it placed, and `--backup` keeps a copy of it.
 
 ## Settings
 
@@ -101,7 +105,7 @@ self-skips if absent). All allow silently and only emit JSON when they act.
 
 | Event / matcher | Script | Behaviour |
 |---|---|---|
-| `SessionStart` | `skills/project-brain/scripts/session-start.ps1` | Resolves the session cwd to a project-brain initiative and injects its `core.md` + `STATUS.md` via `additionalContext`. Lives inside the `project-brain` skill directory (junctioned with the skill, not a top-level symlink); fails safe — any error or no match exits 0 with no output |
+| `SessionStart` | `skills/project-brain/scripts/session-start.ps1` | Resolves the session cwd to a project-brain initiative and injects its `core.md` + `STATUS.md` via `additionalContext`. Lives inside the `project-brain` skill directory (placed with the skill, not a top-level file); fails safe — any error or no match exits 0 with no output |
 | `SessionStart` (`startup`) | inline `printf` in `settings.json` | Prints only a `systemMessage`, so you see a one-line banner with the skill chain from `ai-agents/AGENTS.md` (Authoring agent tooling) and a reminder that `/i-have-adhd` exists. Plain stdout from a SessionStart hook would go into Claude's context instead. It runs on a new session only, not on resume, `/clear` or compaction. `tests/agent-skills.Tests.ps1` checks that the chain matches `AGENTS.md` and that each skill exists. A second inline command in the same entry shows a `systemMessage` to run `codex login --device-auth` when `FACTORY_CLOUD` is `1`, `codex` is on `PATH` and `codex login status` fails. The Factory cloud environment (`claude/cloud/environments/factory/README.md`) sets `FACTORY_CLOUD=1` and installs Codex in a fresh container, so the reminder shows at the start of each of its sessions. Elsewhere it prints nothing |
 | `PreToolUse` (Bash\|PowerShell) | `no-claude-session-trailer.sh` | Hard-blocks AI/Claude/Codex/Copilot/co-authored-by references (`ai-agents/_shared/banned-ai-terms.txt`) from a `git commit`, PR create/update (`gh pr`/`az repos pr`), or Azure Boards update (`az boards`/`az devops invoke`) — the wordlist is matched only against recognized message-bearing flag values (`-m`/`--title`/`--body`/`--fields`/etc., plus `gh pr create\|edit`'s own `-t`/`-b`), not the whole raw command line, so a path segment like `claude/settings.json` can't self-block; denies `git … commit`/`push` using `--no-verify` outright, and `-n` clustered anywhere in a short-flag token (e.g. `-nm`) as `--no-verify`'s short form (`git push -n` means `--dry-run`, not `--no-verify`, and stays allowed), since that bypasses the global git hooks carrying the same scan (see `git/README.md`); an exported `SKIP_AI_REFERENCE_SCAN`/`SKIP_GITLEAKS=1` bypassing those same hooks is denied too. Scoped to work repos only (`git config --type=bool work.aiReferenceScan` must be `true`; `git/gitconfig-work` sets it, and unset or false means no scan), mirroring `git/README.md`'s `commit-msg` scoping — the check runs against the actual target repo of the command's `git commit`/`git push` (or, failing that, its `git … --no-verify`) when it carries `-C <path>`, `--git-dir` or `--work-tree` (quoted or bare, single- or multi-word; all passed on in their original order, as git applies them), not just the hook's inherited cwd, so `git -C "<work-repo>" commit --no-verify -m "..."` from an unrelated cwd is still caught; `cd <path> && git ...` shell-state tracking remains a known, accepted limitation. The wordlist's `!` lines are exempt names (`CLAUDE.md`, `CLAUDE.local.md`, `.claude`, `.codex`), deleted from the message content before the match, so `docs: update CLAUDE.md` passes. Fails closed only when the wordlist itself is missing/unreadable — the installed sibling path resolves it, but a run straight from this repo (no wordlist sibling under `claude/`) fails closed the same way (issue #219) |
 | `PreToolUse` (Bash\|PowerShell) | `block-destructive-vcs.ps1` | Denies destructive **git** — `push --force` or a `+<refspec>` push (allows `--force-with-lease`), `reset --hard`, `clean -f`, `branch -D`, `checkout -- .`, `restore .` (allows `restore --staged .`). jj is left ungated (its op-log makes rewrites recoverable). The rules come from `ai-agents/_shared/destructive-git-rules.json`, which the Codex and Pi guards also read. A missing or invalid rules file denies every git command. Strips quoted substrings before matching (escape-aware, so an escaped quote in a message doesn't mangle the match), except content that matches the shared `keepQuoted` pattern (one word with no blank: a flag, a subcommand, a `+refspec`, a `.` pathspec), which is unquoted in place, so a quoted flag is still denied. The same scrub drops `#` comments, reads backslash escapes, `$'...'` strings and line continuations, keeps `$(...)` and backtick substitutions from a quoted string (except a `$(cat <<'EOF' ...)` message), and matches the quoted argument of `bash -c`, `sh -c`, `zsh -c`, `eval` or `ssh <host>` as a command, as the rules file's `_comment` describes; the Codex and Pi guards scrub the same way. Then asks before a commit or push on the repo's default branch (`origin/HEAD`, checked in the payload's `cwd`), unless `git config agent.allowDefaultBranch true` is set in that repo; an agent setting that key is denied |
@@ -210,8 +214,8 @@ ai-agents/skills/
     references/         ← optional: progressive-disclosure docs loaded on demand
 ```
 
-The installer junctions (Windows) or symlinks (Linux) each skill directory into
-`~/.claude/skills/`, making it available in every project. To add a portable skill, create its subdirectory under `ai-agents/skills/`; for a
+The installer places each skill directory in `~/.claude/skills/` (a symlink on Linux, a
+copy by hearth on Windows), making it available in every project. To add a portable skill, create its subdirectory under `ai-agents/skills/`; for a
 Claude-native skill, use `claude/skills/`. The review-support contract lives at the portable
 `ai-agents/skills/_shared/` and is projected alongside every other portable skill — see
 `../ai-agents/README.md`.
@@ -287,12 +291,13 @@ ai-agents/agents/
 existing whole-directory link that points to the historical `ai-agents/shared/agents/` tree;
 external links, malformed/dangling unknown links, and real user-owned entries are preserved.
 
-Unlike skills (junctioned per-subdirectory), the **whole `agents/` dir is junctioned**
-(Windows) / **symlinked** (Linux) into `~/.claude/agents/`. Agent definitions are flat files
-in a dir nothing else writes to, so a whole-dir link keeps live == repo *and* lets an agent
-created interactively via `/agents` (Personal scope) land straight in the repo — no drift,
-no manual relocation. To add an agent, drop a `.md` here and re-run `setup.ps1 -Module claude`
-(only needed the first time, to create the junction).
+Unlike skills (linked per-subdirectory on Linux), the **whole `agents/` dir is symlinked**
+into `~/.claude/agents/` on Linux. Agent definitions are flat files in a dir nothing else
+writes to, so a whole-dir link keeps live == repo *and* lets an agent created interactively
+via `/agents` (Personal scope) land straight in the repo. On Windows, hearth copies the
+folder: an agent made with `/agents` lands only in `~/.claude/agents/`, so copy it here. To
+add an agent, drop a `.md` here and re-run `setup.ps1 -Module claude` (Windows) or
+`setup.sh -m claude` (Linux).
 
 **Gotcha — bodies are self-contained.** A subagent's markdown body is **not** able to
 `@import AGENTS.md` the way `CLAUDE.md` does. The only sanctioned way to share content into an

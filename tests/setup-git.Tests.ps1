@@ -8,16 +8,21 @@ BeforeAll {
 }
 
 Describe 'setup.ps1 git module' {
-    It 'runs the git module in -DryRun, installs ~/.gitattributes and wires the hook links' {
+    It 'runs the git module in -DryRun' {
         $output = & pwsh -NoProfile -File $script:SetupScript -Module git -DryRun 2>&1 | Out-String
         $LASTEXITCODE | Should -Be 0
         $output | Should -Match '=== Git'
-        # The work-only hooks live in ~/.git_templates/work-hooks, so they need no link of their own.
-        $output | Should -Not -Match '\.git_work_hooks'
+    }
+
+    It 'places ~/.gitattributes and ~/.git_templates through hearth.jsonc' {
         # core.attributesfile points at ~/.gitattributes, and the config-based hooks in
-        # git/gitconfig run scripts under ~/.git_templates/hooks.
-        $output | Should -Match 'git.gitattributes -> .*\.gitattributes'
-        $output | Should -Match '\.git_templates -> .*git.templates'
+        # git/gitconfig run scripts under ~/.git_templates/hooks. The work-only hooks live in
+        # ~/.git_templates/work-hooks, so they need no placement of their own.
+        $manifest = Get-Content -Raw (Join-Path (Split-Path $PSScriptRoot -Parent) 'hearth.jsonc') | ConvertFrom-Json
+        $placements = @($manifest.modules.git | ForEach-Object { "$($_.source) -> $($_.target.windows)" })
+        $placements | Should -Contain 'git/gitattributes -> {home}/.gitattributes'
+        $placements | Should -Contain 'git/templates -> {home}/.git_templates'
+        $placements | Should -Not -Match '\.git_work_hooks'
     }
 }
 

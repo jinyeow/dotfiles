@@ -35,9 +35,9 @@ Windows Terminal settings.
 
 ## Notes
 
-Installed via `Copy-Dotfile` (not a junction) because Windows Terminal writes
-back to `settings.json` when you change settings in the UI. After making UI
-changes you want to keep, copy the file back to the repo manually:
+Installed as a copy, by hearth, because Windows Terminal writes back to
+`settings.json` when you change settings in the UI. `hearth plan windowsterminal`
+shows those changes as Drift. To keep them, copy the file back to the repo:
 
 ```powershell
 Copy-Item "$env:LOCALAPPDATA\Packages\Microsoft.WindowsTerminal_8wekyb3d8bbwe\LocalState\settings.json" `

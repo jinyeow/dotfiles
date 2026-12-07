@@ -19,9 +19,9 @@ form — the keybinds and hooks) plus pre-generated `scripts/`, so `psmux.conf` 
 `source-file '~/.psmux/plugins/<name>/plugin.conf'` — no resolver, no `@plugin`, no `run ppm.ps1`,
 no network, no `Prefix+I/U/M`. `ppm` itself is not carried at all.
 
-`setup.ps1 -Module psmux` **copies** every dir here into `~/.psmux/plugins/` (a generic loop over the
-subdirectories — adding a plugin dir needs no installer edit). Copied, not junctioned: `psmux-continuum`
-rewrites its own `scripts/` at load, so a junction would mutate the committed repo. `psmux-sidebar` is
+`setup.ps1 -Module psmux` **copies** every dir here into `~/.psmux/plugins/` (hearth places the whole
+folder, so adding a plugin dir needs no installer edit). A copy keeps the committed repo unchanged when
+`psmux-continuum` rewrites its own `scripts/` at load; those rewrites show as Drift in `hearth plan psmux`. `psmux-sidebar` is
 stateless by contrast — its `scripts/` are static and its PPM loader (`psmux-sidebar.ps1`) is never run,
 so `psmux.conf` `source-file`s its `plugin.conf` directly (Prefix+Tab toggles a directory-tree pane).
 

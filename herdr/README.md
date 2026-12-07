@@ -19,9 +19,9 @@ on PATH.
 
 ## What the module does
 
-1. **Symlinks `config.toml`** to `~/.config/herdr/config.toml` (herdr uses `~/.config` on
-   every platform, including Windows — it does **not** use `%APPDATA%`). Only this file is
-   linked; herdr keeps its runtime state (`session.json`, `herdr.sock`, `*.log`) in the same
+1. **Places `config.toml`** at `~/.config/herdr/config.toml` (herdr uses `~/.config` on
+   every platform, including Windows — it does **not** use `%APPDATA%`): a symlink on Linux,
+   a copy by hearth on Windows. Only this file is placed; herdr keeps its runtime state (`session.json`, `herdr.sock`, `*.log`) in the same
    directory and that must stay untracked.
 2. **Wires agent integrations** by running `herdr integration install <agent>` for each AI
    agent found on PATH:
@@ -34,7 +34,8 @@ on PATH.
    registration in each agent's settings), which is why they are not committed to this repo:
    the generated blocks carry machine-absolute paths, so regenerating them per machine keeps
    them correct. `codex/config.toml` carries `[features] hooks = true` (needed to turn on
-   Codex's hook system) because that file is copied, not symlinked.
+   Codex's hook system) because that file is a copy that setup replaces, so a line added
+   only to the live file would not last.
 
 ## config.toml
 
@@ -115,7 +116,7 @@ cleanly with no `herdr agent focus` call and no stray popup.
   audited the same way as `previous_agent`/`next_agent` above.
 - **Path resolution**: the command runs
   `pwsh -NoProfile -File "%DOTFILES%\herdr\agent-picker.ps1"` — `config.toml` is
-  symlinked into `~/.config/herdr/`, but the picker script is not, so it is
+  placed in `~/.config/herdr/`, but the picker script is not, so it is
   addressed via `%DOTFILES%` (the persistent User env var `setup.ps1` sets to the
   stable clone) rather than a hardcoded path.
 - **Windows-only**: confirmed live — `herdr config check` and

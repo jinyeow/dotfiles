@@ -96,17 +96,6 @@ Describe 'setup.ps1 bat module' {
         (Get-Content -Path $script:LogFile -Raw -ErrorAction SilentlyContinue) | Should -BeNullOrEmpty
     }
 
-    It 'skips theme provisioning entirely under -Backup' {
-        $env:PATH = $script:ShimDir + [IO.Path]::PathSeparator + $env:PATH
-        $output = & pwsh -NoProfile -File $script:SetupScript -Module bat -Backup 2>&1 | Out-String
-        $LASTEXITCODE | Should -Be 0
-        $output | Should -Match 'bat is installed'
-        $output | Should -Match 'Backup mode — skipping theme provisioning'
-        $output | Should -Not -Match 'Catppuccin'
-        # The shim was never asked for --config-dir, so no themes dir should exist.
-        (Test-Path (Join-Path $script:ConfigDir 'themes')) | Should -Be $false
-    }
-
     It 'reports what it would do under -DryRun without downloading or creating the themes dir' {
         $env:PATH = $script:ShimDir + [IO.Path]::PathSeparator + $env:PATH
         $output = & pwsh -NoProfile -File $script:SetupScript -Module bat -DryRun 2>&1 | Out-String

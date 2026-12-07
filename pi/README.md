@@ -17,8 +17,8 @@ Pi credentials and session/authentication state remain in Pi's user directory an
 never copied by setup.
 
 Extensions, prompt templates, and themes are projected as their existing whole-directory
-resources: `setup.ps1`/`setup.sh` junction `pi/extensions/`, `pi/prompts/`, and `pi/themes/`
-wholesale into `~/.pi/agent/`, so a single-file extension needs no `settings.json` entry —
+resources: `setup.sh` links `pi/extensions/`, `pi/prompts/`, and `pi/themes/` wholesale into
+`~/.pi/agent/`, and `setup.ps1` copies them there with hearth, so a single-file extension needs no `settings.json` entry —
 `settings.json`'s `packages` array is only for `npm:<name>@<version>` pins installed via
 `pi install`, not local files. `pi/extensions/git-guardrails.ts` blocks destructive git
 commands from the shared `ai-agents/_shared/destructive-git-rules.json` (`git push`, `git reset --hard`,
@@ -62,9 +62,9 @@ accepted limitation.
 
 The wordlist (`ai-agents/_shared/banned-ai-terms.txt`, one case-insensitive `\b`-bounded ERE
 per line; `!` lines are exempt names such as `CLAUDE.md` and `.claude`, deleted from the
-message content before the match) is read from a sibling file projected next to `~/.pi/agent/` (a `New-FileSymlink`
-entry in `setup.ps1`, deliberately OUTSIDE the whole-directory `extensions/` junction so the
-symlink doesn't land inside this tracked repo). Path resolution tries a
+message content before the match) is read from a sibling file projected next to `~/.pi/agent/` (its own entry in `setup.sh` and
+`hearth.jsonc`, deliberately OUTSIDE the whole-directory `extensions/` link so the file doesn't
+land inside this tracked repo). Path resolution tries a
 relative-to-this-module candidate first, falling back to a `$HOME`-derived candidate, since
 directory-junction resolution behavior for `import.meta.url` isn't guaranteed consistent
 across loaders. A missing or unreadable wordlist (both candidates absent) fails closed

@@ -1177,7 +1177,7 @@ Describe 'setup.sh make_symlink backup behavior' -Skip:$IsWindows {
 
     It 'backs up a pre-existing plain CLAUDE.md before migrating it to a symlink' -Skip:(-not $script:CanCreateSymlink) {
         # AC: existing agent/configuration files are backed up before destructive migration, on
-        # the Linux/WSL installer too (mirrors the setup.ps1 New-FileSymlink characterization).
+        # the Linux/WSL installer.
         $tmpHome = Join-Path ([IO.Path]::GetTempPath()) ('setup-sh-claude-backup-' + [guid]::NewGuid())
         $shim = Join-Path $tmpHome 'bin'
         New-Item -ItemType Directory -Path $shim -Force | Out-Null

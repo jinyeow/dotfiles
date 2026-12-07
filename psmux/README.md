@@ -17,7 +17,7 @@ Zellij remains installed as a fallback during the transition (see `zellij/`).
 
 | File | Installed as |
 |---|---|
-| `psmux.conf` | `~/.psmux.conf` (symlink) |
+| `psmux.conf` | `~/.psmux.conf` (copy on Windows) |
 
 **psmux auto-loads `~/.psmux.conf`, not `~/.tmux.conf`** — verified: when both exist,
 `.psmux.conf` wins.
@@ -25,8 +25,8 @@ Zellij remains installed as a fallback during the transition (see `zellij/`).
 ## Install
 
 ```powershell
-# Windows — symlinks ~/.psmux.conf, copies the vendored plugins to ~/.psmux/plugins/
-# (needs Developer Mode for the symlink)
+# Windows: hearth copies psmux.conf to ~/.psmux.conf and the vendored plugins to
+# ~/.psmux/plugins/
 .\setup.ps1 -Module psmux
 ```
 

@@ -127,8 +127,8 @@ email by hand:
 git config user.email <work-email>
 ```
 
-`git config --global` writes to `~/.gitconfig`. On Windows that file is the stub that
-`setup.ps1` generates and overwrites. On Linux it is a symlink to the tracked
+`git config --global` writes to `~/.gitconfig`. On Windows that file is a copy of the
+tracked `gitconfig` that `setup.ps1` replaces. On Linux it is a symlink to the tracked
 `gitconfig`. So write machine-local values to the local file instead:
 
 ```sh
@@ -533,11 +533,10 @@ Caveats:
 ./setup.sh  -m git        # Linux / WSL
 ```
 
-On Windows, `setup.ps1` installs `~/.gitconfig` and `~/.gitconfig-work` as `[include]`
-stubs pointing to the repo files (changes are live immediately, works cross-volume). It
-copies `gitignore`, `gitignore-work`, `gitmessage` and `gitattributes` to their `~/.`
-names, so re-run it after editing one of them. It junctions `~/.git_templates` →
-`git/templates/`, so hook edits are live.
+On Windows, `setup.ps1` runs hearth, which copies `gitconfig`, `gitconfig-work`,
+`gitignore`, `gitignore-work`, `gitmessage` and `gitattributes` to their `~/.` names and
+`git/templates/` to `~/.git_templates`, with the AI-term wordlist beside its `hooks/`
+folder. Re-run it after editing one of them, a hook included.
 
 On Linux, `setup.sh` symlinks every file, and `~/.git_templates` → `git/templates/`.
 

@@ -18,6 +18,95 @@ Describe 'setup.ps1 argument validation' {
     }
 }
 
+Describe 'setup.ps1 file placement through hearth' {
+    BeforeAll {
+        $script:RepoRoot = Split-Path $PSScriptRoot -Parent
+        $script:PwshExe = Join-Path $PSHOME ($IsWindows ? 'pwsh.exe' : 'pwsh')
+
+        # A stand-in hearth that echoes its arguments and exits with $ExitCode. Declared
+        # `function script:` so the It blocks can call it under Pester 5.
+        function script:New-HearthShim ([int]$ExitCode)
+        {
+            $dir = Join-Path ([IO.Path]::GetTempPath()) ('setup-hearth-shim-' + [guid]::NewGuid())
+            New-Item -ItemType Directory -Path $dir -Force | Out-Null
+            if ($IsWindows)
+            {
+                Set-Content -Path (Join-Path $dir 'hearth.cmd') -Encoding ASCII -Value "@echo off`r`necho SHIM-CALLED %*`r`nexit /b $ExitCode"
+            }
+            else
+            {
+                $shim = Join-Path $dir 'hearth'
+                Set-Content -Path $shim -Encoding ASCII -Value "#!/bin/sh`necho SHIM-CALLED `"`$@`"`nexit $ExitCode"
+                chmod +x $shim
+            }
+            return $dir
+        }
+
+        function script:Invoke-SetupWithPath ([string]$Path, [string[]]$SetupArgs)
+        {
+            $origPath = $env:PATH
+            try
+            {
+                $env:PATH = $Path
+                $output = & $script:PwshExe -NoProfile -File $script:SetupScript @SetupArgs 2>&1 | Out-String
+                return [pscustomobject]@{ Output = $output; ExitCode = $LASTEXITCODE }
+            }
+            finally
+            {
+                $env:PATH = $origPath
+                Remove-Item -Path $Path -Recurse -Force -ErrorAction SilentlyContinue
+            }
+        }
+    }
+
+    It 'runs hearth apply for the module with --backup' {
+        $result = Invoke-SetupWithPath -Path (New-HearthShim -ExitCode 0) -SetupArgs '-Module', 'curl'
+        $result.ExitCode | Should -Be 0
+        $result.Output | Should -Match ([regex]::Escape("SHIM-CALLED apply curl --repo $script:RepoRoot --backup"))
+        $result.Output | Should -Not -Match '\[ERROR\]'
+    }
+
+    It 'runs hearth plan under -DryRun and treats its changes exit code as success' {
+        $result = Invoke-SetupWithPath -Path (New-HearthShim -ExitCode 2) -SetupArgs '-Module', 'curl', '-DryRun'
+        $result.ExitCode | Should -Be 0
+        $result.Output | Should -Match ([regex]::Escape("SHIM-CALLED plan curl --repo $script:RepoRoot"))
+        $result.Output | Should -Not -Match 'SHIM-CALLED apply'
+        $result.Output | Should -Not -Match '\[ERROR\]'
+        $result.Output | Should -Not -Match 'hearth skipped'
+    }
+
+    It 'points to hearth import and --force when hearth skips targets' {
+        $result = Invoke-SetupWithPath -Path (New-HearthShim -ExitCode 3) -SetupArgs '-Module', 'curl'
+        $result.Output | Should -Match ([regex]::Escape('hearth import curl'))
+        $result.Output | Should -Match ([regex]::Escape('hearth apply curl --force'))
+    }
+
+    It 'reports a failed hearth run' {
+        $result = Invoke-SetupWithPath -Path (New-HearthShim -ExitCode 1) -SetupArgs '-Module', 'curl'
+        $result.Output | Should -Match '\[ERROR\].*hearth apply curl failed \(exit 1\)'
+    }
+
+    It 'stops the file step with install steps when hearth is not on PATH' {
+        $emptyDir = Join-Path ([IO.Path]::GetTempPath()) ('setup-hearth-nopath-' + [guid]::NewGuid())
+        New-Item -ItemType Directory -Path $emptyDir -Force | Out-Null
+        $result = Invoke-SetupWithPath -Path $emptyDir -SetupArgs '-Module', 'curl'
+        $result.ExitCode | Should -Be 0
+        $result.Output | Should -Match '\[ERROR\].*hearth not found'
+        $result.Output | Should -Match ([regex]::Escape('https://github.com/jinyeow/hearth#install'))
+    }
+
+    It 'applies exactly the modules that hearth.jsonc defines' {
+        $manifest = Get-Content -Raw (Join-Path $script:RepoRoot 'hearth.jsonc') | ConvertFrom-Json
+        $ast = [System.Management.Automation.Language.Parser]::ParseFile($script:SetupScript, [ref]$null, [ref]$null)
+        $applied = $ast.FindAll({
+                param($node)
+                $node -is [System.Management.Automation.Language.CommandAst] -and $node.GetCommandName() -eq 'Invoke-HearthApply'
+            }, $true) | ForEach-Object { $_.CommandElements[-1].Value }
+
+        @($applied | Sort-Object) | Should -Be @($manifest.modules.PSObject.Properties.Name | Sort-Object)
+    }
+}
+
 Describe 'setup.ps1 -CleanBackups' -Skip:(-not $IsWindows) {
     # -DryRun keeps the run read-only: the real Documents folder is still scanned, and only
     # the temp home's backups are asserted.
@@ -200,7 +289,7 @@ Describe 'setup.ps1 Claude bootstrap boundary' {
         $installEnd = $source.IndexOf('function Install-Pi', $installStart)
         $installBody = $source.Substring($installStart, $installEnd - $installStart)
         $installBody.IndexOf('if (-not (Confirm-ClaudeCli))') | Should -BeGreaterOrEqual 0
-        $installBody.IndexOf('if (-not (Confirm-ClaudeCli))') | Should -BeLessThan $installBody.IndexOf('$fileLinks = [ordered]@{')
+        $installBody.IndexOf('if (-not (Confirm-ClaudeCli))') | Should -BeLessThan $installBody.IndexOf('Invoke-HearthApply claude')
     }
 
     It 'previews the native bootstrap without mutating Claude state in dry-run' {
@@ -234,7 +323,7 @@ Describe 'setup.ps1 Codex bootstrap boundary' {
         $installEnd = $source.IndexOf('function Install-Context7', $installStart)
         $installBody = $source.Substring($installStart, $installEnd - $installStart)
         $installBody.IndexOf('if (-not (Confirm-CodexCli))') | Should -BeGreaterOrEqual 0
-        $installBody.IndexOf('if (-not (Confirm-CodexCli))') | Should -BeLessThan $installBody.IndexOf('Copy-Dotfile')
+        $installBody.IndexOf('if (-not (Confirm-CodexCli))') | Should -BeLessThan $installBody.IndexOf('Invoke-HearthApply codex')
     }
 
     It 'previews the native bootstrap without mutating Codex state in dry-run' {
@@ -425,11 +514,13 @@ Describe 'setup.ps1 Codex hooks.json guardrail bash resolution (Windows)' -Skip:
         # is neither hermetic nor idempotent across `It` blocks in the same job (a second real
         # install attempt fails with "Refusing to retarget junction" once the first has installed
         # it) — mock Confirm-CodexCli so Install-Codex always proceeds straight to steps 2+
-        # (hooks.json merge etc.), which is what these tests actually exercise. The fake
+        # (hooks.json merge etc.), which is what these tests actually exercise. hearth places
+        # the hook scripts, and is not on a CI runner's PATH either, so it is mocked too. The fake
         # $env:USERPROFILE has no .claude\settings.json, so step 5 (MCP registration) safely
         # no-ops instead of touching the real ~/.claude.json.
         . $script:SetupScript -Module bogus *>$null
         Mock Confirm-CodexCli { $true }
+        Mock Invoke-HearthApply {}
     }
 
     It 'rewrites the merged guardrail command to a resolved absolute Git-for-Windows bash path' {
@@ -447,11 +538,7 @@ Describe 'setup.ps1 Codex hooks.json guardrail bash resolution (Windows)' -Skip:
             $command | Should -Match '(?i)"[^"]*[\\/]bin[\\/]bash\.exe"'
             $command | Should -Not -Match '(?i)System32|WindowsApps'
             $command | Should -Match '(?i)"[^"]*block-dangerous-git\.sh"'
-            # The hook fails closed (denies every git command) without its rules file beside it.
-            $rulesSource = Join-Path (Split-Path $script:SetupScript -Parent) 'ai-agents\_shared\destructive-git-rules.json'
-            $rulesDest = Join-Path $tmpHome '.codex\destructive-git-rules.json'
-            Test-Path -LiteralPath $rulesDest | Should -BeTrue
-            (Get-FileHash -LiteralPath $rulesDest).Hash | Should -Be (Get-FileHash -LiteralPath $rulesSource).Hash
+            Should -Invoke Invoke-HearthApply -ParameterFilter { $HearthModule -eq 'codex' }
         }
         finally
         {
@@ -884,462 +971,9 @@ Describe 'setup.ps1 Codex hooks.json guardrail bash resolution (Windows)' -Skip:
     }
 }
 
-Describe 'setup.ps1 pi module' {
-    It 'returns before repository projection when the skills destination is unmanaged' {
-        $tmpHome = Join-Path ([IO.Path]::GetTempPath()) ('setup-pi-unmanaged-' + [guid]::NewGuid())
-        $skills = Join-Path $tmpHome '.pi\agent\skills'
-        New-Item -ItemType Directory -Path (Split-Path $skills -Parent) -Force | Out-Null
-        Set-Content -LiteralPath $skills -Value 'user-owned'
-        $origUP = $env:USERPROFILE
-        try
-        {
-            $env:USERPROFILE = $tmpHome
-            $output = & pwsh -NoProfile -File $script:SetupScript -Module pi -DryRun 2>&1 | Out-String
-            $LASTEXITCODE | Should -Be 0
-            $output | Should -Match 'Pi skills destination is unmanaged and is not a directory'
-            $output | Should -Not -Match '\.pi[\\/]agent[\\/](settings\.json|extensions|prompts|themes)'
-            Get-Content -LiteralPath $skills | Should -Be 'user-owned'
-        }
-        finally
-        {
-            $env:USERPROFILE = $origUP
-            Remove-Item -Path $tmpHome -Recurse -Force -ErrorAction SilentlyContinue
-        }
-    }
-
-    It 'previews Pi shared and native per-skill projection without mutating the home' {
-        $tmpHome = Join-Path ([IO.Path]::GetTempPath()) ('setup-pi-dryrun-' + [guid]::NewGuid())
-        New-Item -ItemType Directory -Path $tmpHome -Force | Out-Null
-        $origUP = $env:USERPROFILE
-        try
-        {
-            $env:USERPROFILE = $tmpHome
-            $output = & pwsh -NoProfile -File $script:SetupScript -Module pi -DryRun 2>&1 | Out-String
-            $LASTEXITCODE | Should -Be 0
-            $output | Should -Match '=== Pi ==='
-            $output | Should -Match '(would install Pi via npm|pi is already installed)'
-            $output | Should -Match 'pi[\\/]agent[\\/]settings\.json'
-            foreach ($name in @('council', 'code-review'))
-            {
-                $output | Should -Match "pi[\\/]agent[\\/]skills[\\/]$name -> .*ai-agents[\\/]skills[\\/]$name"
-            }
-            Test-Path (Join-Path $tmpHome '.pi') | Should -BeFalse
-            $output | Should -Not -Match "Unknown module 'pi'"
-        }
-        finally
-        {
-            $env:USERPROFILE = $origUP
-            Remove-Item -Path $tmpHome -Recurse -Force -ErrorAction SilentlyContinue
-        }
-    }
-
-    It 'does not classify a link under the Claude-only historical root ai-agents\claude\skills as managed' -Skip:(-not $IsWindows) {
-        # Regression for issue #71: Pi's installer (current or historical) never wrote into
-        # ai-agents\claude\skills — that root belongs only to Claude's projection history. A
-        # link that happens to resolve under it must stay untouched by Pi's cleanup, not be
-        # silently removed as "obsolete managed".
-        $repoRoot = Split-Path $script:SetupScript -Parent
-        $claudeOnlySource = Join-Path $repoRoot 'ai-agents\claude\skills'
-        $claudeOnlySkill = Join-Path $claudeOnlySource 'legacy-only'
-        $createdParent = -not (Test-Path $claudeOnlySource)
-        $tmpHome = Join-Path ([IO.Path]::GetTempPath()) ('setup-pi-clauderoot-' + [guid]::NewGuid())
-        $piSkills = Join-Path $tmpHome '.pi\agent\skills'
-        New-Item -ItemType Directory -Path $claudeOnlySkill, $piSkills -Force | Out-Null
-        $link = Join-Path $piSkills 'legacy-only'
-        $origUP = $env:USERPROFILE
-        try
-        {
-            New-Item -ItemType Junction -Path $link -Target $claudeOnlySkill -ErrorAction Stop | Out-Null
-            $env:USERPROFILE = $tmpHome
-            $output = & pwsh -NoProfile -File $script:SetupScript -Module pi -DryRun 2>&1 | Out-String
-            $LASTEXITCODE | Should -Be 0
-            $output | Should -Not -Match 'remove obsolete Pi skill junction.*legacy-only'
-            Test-Path -LiteralPath $link | Should -BeTrue
-        }
-        finally
-        {
-            $env:USERPROFILE = $origUP
-            Remove-Item -Path $tmpHome -Recurse -Force -ErrorAction SilentlyContinue
-            Remove-Item -Path $claudeOnlySkill -Recurse -Force -ErrorAction SilentlyContinue
-            if ($createdParent) { Remove-Item -Path $claudeOnlySource -Force -ErrorAction SilentlyContinue }
-        }
-    }
-}
-
-Describe 'setup.ps1 Claude skill projection safety' {
-    It 'preserves an unmanaged same-name skill directory' {
-        $tmpHome = Join-Path ([IO.Path]::GetTempPath()) ('setup-claude-unmanaged-dir-' + [guid]::NewGuid())
-        $link = Join-Path $tmpHome '.claude\skills\council'
-        New-Item -ItemType Directory -Path $link -Force | Out-Null
-        $origUP = $env:USERPROFILE
-        try
-        {
-            $env:USERPROFILE = $tmpHome
-            $output = & pwsh -NoProfile -File $script:SetupScript -Module claude -DryRun 2>&1 | Out-String
-            $output | Should -Match 'Preserved unmanaged Claude skill: .*\.claude[\\/]skills[\\/]council'
-            $output | Should -Not -Match '\[DRY RUN\] junction .*\.claude[\\/]skills[\\/]council ->'
-        }
-        finally
-        {
-            $env:USERPROFILE = $origUP
-            Remove-Item -Path $tmpHome -Recurse -Force -ErrorAction SilentlyContinue
-        }
-    }
-
-    It 'projects portable and Claude-native skills plus Claude support' -Skip:(-not $IsWindows) {
-        $tmpHome = Join-Path ([IO.Path]::GetTempPath()) ('setup-claude-layout-' + [guid]::NewGuid())
-        New-Item -ItemType Directory -Path $tmpHome -Force | Out-Null
-        $origUP = $env:USERPROFILE
-        try
-        {
-            $env:USERPROFILE = $tmpHome
-            $output = & pwsh -NoProfile -File $script:SetupScript -Module claude -DryRun 2>&1 | Out-String
-            $LASTEXITCODE | Should -Be 0
-            $output | Should -Match '\.claude\\skills\\council -> .*ai-agents\\skills\\council'
-            $output | Should -Match '\.claude\\skills\\code-review -> .*ai-agents\\skills\\code-review'
-            # _shared moved portable with the review skills (#115): now sourced from
-            # ai-agents\skills\_shared, not the removed claude\skills\_shared, and not the
-            # unrelated, still-source-only ai-agents\_shared (no `skills\` segment).
-            $output | Should -Match '\.claude\\skills\\_shared -> .*ai-agents\\skills\\_shared'
-            $output | Should -Not -Match '\.claude\\skills\\_shared -> .*ai-agents\\_shared'
-            $output | Should -Match '\.claude\\skills\\refine-until-ready -> .*ai-agents\\skills\\refine-until-ready'
-            $output | Should -Match '\.claude\\skills\\fix-findings -> .*ai-agents\\skills\\fix-findings'
-        }
-        finally
-        {
-            $env:USERPROFILE = $origUP
-            Remove-Item -Path $tmpHome -Recurse -Force -ErrorAction SilentlyContinue
-        }
-    }
-
-    It 'preserves an external same-name skill link' -Skip:(-not $IsWindows) {
-        $tmpHome = Join-Path ([IO.Path]::GetTempPath()) ('setup-claude-external-link-' + [guid]::NewGuid())
-        $foreign = Join-Path $tmpHome 'foreign-council'
-        $link = Join-Path $tmpHome '.claude\skills\council'
-        New-Item -ItemType Directory -Path $foreign, (Split-Path $link -Parent) -Force | Out-Null
-        New-Item -ItemType Junction -Path $link -Target $foreign | Out-Null
-        $origUP = $env:USERPROFILE
-        try
-        {
-            $env:USERPROFILE = $tmpHome
-            $output = & pwsh -NoProfile -File $script:SetupScript -Module claude -DryRun 2>&1 | Out-String
-            $output | Should -Match 'Preserved unmanaged Claude skill link: .*\.claude\\skills\\council'
-            $output | Should -Not -Match '\[DRY RUN\] junction .*\.claude\\skills\\council ->'
-        }
-        finally
-        {
-            $env:USERPROFILE = $origUP
-            Remove-Item -Path $tmpHome -Recurse -Force -ErrorAction SilentlyContinue
-        }
-    }
-
-    It 'warns distinctly when a preserved unmanaged skill link target is missing (dangling)' -Skip:(-not $IsWindows) {
-        # Regression for issue #67 finding 1: a junction whose target was never under a managed
-        # or historical skill root (an ad-hoc/dev-worktree path) is "unmanaged — preserve", which
-        # is indistinguishable from a legitimate user link even when the target no longer exists.
-        # Real-world case: ~/.claude/skills/{grill-me,to-issues,to-prd} pointed at a dev-worktree
-        # path deleted since commit afa79c4 and sat dangling, silently, for months.
-        $tmpHome = Join-Path ([IO.Path]::GetTempPath()) ('setup-claude-dangling-link-' + [guid]::NewGuid())
-        $foreignParent = Join-Path $tmpHome 'foreign-dev-worktree'
-        $foreign = Join-Path $foreignParent 'council'
-        $link = Join-Path $tmpHome '.claude\skills\council'
-        New-Item -ItemType Directory -Path $foreign, (Split-Path $link -Parent) -Force | Out-Null
-        New-Item -ItemType Junction -Path $link -Target $foreign | Out-Null
-        Remove-Item -LiteralPath $foreignParent -Recurse -Force
-        $origUP = $env:USERPROFILE
-        try
-        {
-            $env:USERPROFILE = $tmpHome
-            $output = & pwsh -NoProfile -File $script:SetupScript -Module claude -DryRun 2>&1 | Out-String
-            $output | Should -Match 'Preserved unmanaged Claude skill link \(target missing\): .*\.claude\\skills\\council'
-            $output | Should -Not -Match '\[DRY RUN\] junction .*\.claude\\skills\\council ->'
-        }
-        finally
-        {
-            $env:USERPROFILE = $origUP
-            Remove-Item -Path $tmpHome -Recurse -Force -ErrorAction SilentlyContinue
-        }
-    }
-
-    It 'migrates a legacy claude\skills link to the current projection' -Skip:(-not $IsWindows) {
-        # Released installs junctioned ~/.claude/skills/<name> at the old top-level claude\skills
-        # source. Those links are repository-managed and must be replaced by the current
-        # ai-agents projection, not preserved as dangling unmanaged links.
-        $repoRoot = Split-Path $script:SetupScript -Parent
-        $oldSource = Join-Path $repoRoot 'ai-agents\claude\skills'
-        $oldSkill = Join-Path $oldSource 'council'
-        $tmpHome = Join-Path ([IO.Path]::GetTempPath()) ('setup-claude-legacy-link-' + [guid]::NewGuid())
-        $link = Join-Path $tmpHome '.claude\skills\council'
-        New-Item -ItemType Directory -Path $oldSkill, (Split-Path $link -Parent) -Force | Out-Null
-        $origUP = $env:USERPROFILE
-        try
-        {
-            New-Item -ItemType Junction -Path $link -Target $oldSkill -ErrorAction Stop | Out-Null
-            $env:USERPROFILE = $tmpHome
-            $output = & pwsh -NoProfile -File $script:SetupScript -Module claude -DryRun 2>&1 | Out-String
-            $LASTEXITCODE | Should -Be 0
-            $output | Should -Not -Match 'Preserved unmanaged Claude skill link: .*\.claude\\skills\\council'
-            $output | Should -Match '\[DRY RUN\] junction .*\.claude\\skills\\council -> .*ai-agents\\skills\\council'
-        }
-        finally
-        {
-            $env:USERPROFILE = $origUP
-            Remove-Item -Path $tmpHome -Recurse -Force -ErrorAction SilentlyContinue
-            Remove-Item -Path $oldSource -Recurse -Force -ErrorAction SilentlyContinue
-        }
-    }
-
-    It 'leaves a junction already pointing at the current projection untouched' -Skip:(-not $IsWindows) {
-        # Idempotency: a re-run over an already-migrated home must recognize the junction as
-        # current — not re-create it, and not misclassify it as an unmanaged entry.
-        $repoRoot = Split-Path $script:SetupScript -Parent
-        $tmpHome = Join-Path ([IO.Path]::GetTempPath()) ('setup-claude-idempotent-' + [guid]::NewGuid())
-        $link = Join-Path $tmpHome '.claude\skills\council'
-        New-Item -ItemType Directory -Path (Split-Path $link -Parent) -Force | Out-Null
-        $origUP = $env:USERPROFILE
-        try
-        {
-            New-Item -ItemType Junction -Path $link -Target (Join-Path $repoRoot 'ai-agents\skills\council') -ErrorAction Stop | Out-Null
-            $env:USERPROFILE = $tmpHome
-            $output = & pwsh -NoProfile -File $script:SetupScript -Module claude -DryRun 2>&1 | Out-String
-            $LASTEXITCODE | Should -Be 0
-            $output | Should -Match 'Junction:\s+.*\.claude\\skills\\council \(already current\)'
-            $output | Should -Not -Match '\[DRY RUN\] junction .*\.claude\\skills\\council ->'
-            $output | Should -Not -Match 'Preserved unmanaged Claude skill'
-        }
-        finally
-        {
-            $env:USERPROFILE = $origUP
-            Remove-Item -Path $tmpHome -Recurse -Force -ErrorAction SilentlyContinue
-        }
-    }
-
-    It 'removes an obsolete legacy claude\skills junction but preserves unmanaged entries' -Skip:(-not $IsWindows) {
-        $repoRoot = Split-Path $script:SetupScript -Parent
-        $oldSource = Join-Path $repoRoot 'ai-agents\claude\skills'
-        $oldSkill = Join-Path $oldSource 'legacy-only'
-        $tmpHome = Join-Path ([IO.Path]::GetTempPath()) ('setup-claude-legacy-obsolete-' + [guid]::NewGuid())
-        $claudeSkills = Join-Path $tmpHome '.claude\skills'
-        New-Item -ItemType Directory -Path $oldSkill, $claudeSkills, (Join-Path $claudeSkills 'unmanaged') -Force | Out-Null
-        $oldLink = Join-Path $claudeSkills 'legacy-only'
-        $origUP = $env:USERPROFILE
-        try
-        {
-            New-Item -ItemType Junction -Path $oldLink -Target $oldSkill -ErrorAction Stop | Out-Null
-            $env:USERPROFILE = $tmpHome
-            $output = & pwsh -NoProfile -File $script:SetupScript -Module claude -DryRun 2>&1 | Out-String
-            $LASTEXITCODE | Should -Be 0
-            $output | Should -Match 'remove obsolete Claude skill junction.*legacy-only'
-            $output | Should -Not -Match 'remove obsolete Claude skill junction.*unmanaged'
-        }
-        finally
-        {
-            $env:USERPROFILE = $origUP
-            Remove-Item -Path $tmpHome -Recurse -Force -ErrorAction SilentlyContinue
-            Remove-Item -Path $oldSource -Recurse -Force -ErrorAction SilentlyContinue
-        }
-    }
-
-    It 'does not classify a link under the Codex-only historical root ai-agents\codex\skills as managed' -Skip:(-not $IsWindows) {
-        # Regression for issue #71: Claude's own installer (current or historical) never wrote
-        # into ai-agents\codex\skills — that root belongs only to Codex's projection history.
-        # A link that happens to resolve under it must stay untouched by Claude's cleanup, not
-        # be silently removed as "obsolete managed".
-        $repoRoot = Split-Path $script:SetupScript -Parent
-        $codexOnlySource = Join-Path $repoRoot 'ai-agents\codex\skills'
-        $codexOnlySkill = Join-Path $codexOnlySource 'legacy-only'
-        $createdParent = -not (Test-Path $codexOnlySource)
-        $tmpHome = Join-Path ([IO.Path]::GetTempPath()) ('setup-claude-codexroot-' + [guid]::NewGuid())
-        $claudeSkills = Join-Path $tmpHome '.claude\skills'
-        New-Item -ItemType Directory -Path $codexOnlySkill, $claudeSkills -Force | Out-Null
-        $link = Join-Path $claudeSkills 'legacy-only'
-        $origUP = $env:USERPROFILE
-        try
-        {
-            New-Item -ItemType Junction -Path $link -Target $codexOnlySkill -ErrorAction Stop | Out-Null
-            $env:USERPROFILE = $tmpHome
-            $output = & pwsh -NoProfile -File $script:SetupScript -Module claude -DryRun 2>&1 | Out-String
-            $LASTEXITCODE | Should -Be 0
-            $output | Should -Not -Match 'remove obsolete Claude skill junction.*legacy-only'
-            Test-Path -LiteralPath $link | Should -BeTrue
-        }
-        finally
-        {
-            $env:USERPROFILE = $origUP
-            Remove-Item -Path $tmpHome -Recurse -Force -ErrorAction SilentlyContinue
-            Remove-Item -Path $codexOnlySkill -Recurse -Force -ErrorAction SilentlyContinue
-            if ($createdParent) { Remove-Item -Path $codexOnlySource -Force -ErrorAction SilentlyContinue }
-        }
-    }
-
-    It 'does not classify a link under a same-basename-prefix sibling root as managed' -Skip:(-not $IsWindows) {
-        # Regression guard: string-prefix matching without a trailing separator would let
-        # ai-agents\skills-extra be misclassified as inside ai-agents\skills. A directory
-        # separator must terminate the root before the prefix counts as a match.
-        $repoRoot = Split-Path $script:SetupScript -Parent
-        $siblingSource = Join-Path $repoRoot 'ai-agents\skills-extra'
-        $siblingSkill = Join-Path $siblingSource 'legacy-only'
-        $createdParent = -not (Test-Path $siblingSource)
-        $tmpHome = Join-Path ([IO.Path]::GetTempPath()) ('setup-claude-prefixguard-' + [guid]::NewGuid())
-        $claudeSkills = Join-Path $tmpHome '.claude\skills'
-        New-Item -ItemType Directory -Path $siblingSkill, $claudeSkills -Force | Out-Null
-        $link = Join-Path $claudeSkills 'legacy-only'
-        $origUP = $env:USERPROFILE
-        try
-        {
-            New-Item -ItemType Junction -Path $link -Target $siblingSkill -ErrorAction Stop | Out-Null
-            $env:USERPROFILE = $tmpHome
-            $output = & pwsh -NoProfile -File $script:SetupScript -Module claude -DryRun 2>&1 | Out-String
-            $LASTEXITCODE | Should -Be 0
-            $output | Should -Not -Match 'remove obsolete Claude skill junction.*legacy-only'
-            Test-Path -LiteralPath $link | Should -BeTrue
-        }
-        finally
-        {
-            $env:USERPROFILE = $origUP
-            Remove-Item -Path $tmpHome -Recurse -Force -ErrorAction SilentlyContinue
-            Remove-Item -Path $siblingSkill -Recurse -Force -ErrorAction SilentlyContinue
-            if ($createdParent) { Remove-Item -Path $siblingSource -Force -ErrorAction SilentlyContinue }
-        }
-    }
-}
-
-Describe 'setup.ps1 Claude agent directory migration' {
-    It 'uses the canonical source and documents historical-link migration' {
-        $source = Get-Content -LiteralPath $script:SetupScript -Raw
-        $source | Should -Match 'ai-agents\\agents'
-        $source | Should -Match 'ai-agents\\shared\\agents'
-        $source | Should -Match 'New-ManagedDirectoryJunction'
-    }
-
-    It 'preserves a user-owned agents directory' {
-        $tmpHome = Join-Path ([IO.Path]::GetTempPath()) ('setup-claude-agents-owned-' + [guid]::NewGuid())
-        $agents = Join-Path $tmpHome '.claude\\agents'
-        New-Item -ItemType Directory -Path $agents -Force | Out-Null
-        Set-Content -LiteralPath (Join-Path $agents 'custom.md') -Value 'user-owned'
-        $origUP = $env:USERPROFILE
-        try
-        {
-            $env:USERPROFILE = $tmpHome
-            $output = & pwsh -NoProfile -File $script:SetupScript -Module claude -DryRun 2>&1 | Out-String
-            $LASTEXITCODE | Should -Be 0
-            $output | Should -Match 'Preserved unmanaged directory: .*[\\/]\.claude[\\/]agents'
-            Get-Content -LiteralPath (Join-Path $agents 'custom.md') | Should -Be 'user-owned'
-        }
-        finally
-        {
-            $env:USERPROFILE = $origUP
-            Remove-Item -Path $tmpHome -Recurse -Force -ErrorAction SilentlyContinue
-        }
-    }
-
-    It 'preserves an external agents link' -Skip:(-not $IsWindows) {
-        $tmpHome = Join-Path ([IO.Path]::GetTempPath()) ('setup-claude-agents-external-' + [guid]::NewGuid())
-        $foreign = Join-Path $tmpHome 'foreign-agents'
-        $link = Join-Path $tmpHome '.claude\\agents'
-        New-Item -ItemType Directory -Path $foreign, (Split-Path $link -Parent) -Force | Out-Null
-        New-Item -ItemType Junction -Path $link -Target $foreign | Out-Null
-        $origUP = $env:USERPROFILE
-        try
-        {
-            $env:USERPROFILE = $tmpHome
-            $output = & pwsh -NoProfile -File $script:SetupScript -Module claude -DryRun 2>&1 | Out-String
-            $output | Should -Match 'Preserved unmanaged directory link: .*\\.claude[\\/]agents'
-            $output | Should -Not -Match '\[DRY RUN\] junction .*\\.claude[\\/]agents ->'
-        }
-        finally
-        {
-            $env:USERPROFILE = $origUP
-            Remove-Item -Path $tmpHome -Recurse -Force -ErrorAction SilentlyContinue
-        }
-    }
-
-    It 'previews migration of a dangling historical agents link' -Skip:(-not $IsWindows) {
-        $tmpHome = Join-Path ([IO.Path]::GetTempPath()) ('setup-claude-agents-historical-' + [guid]::NewGuid())
-        $link = Join-Path $tmpHome '.claude\\agents'
-        $historical = Join-Path (Split-Path $script:SetupScript -Parent) 'ai-agents\\shared\\agents'
-        New-Item -ItemType Directory -Path (Split-Path $link -Parent) -Force | Out-Null
-        $origUP = $env:USERPROFILE
-        try
-        {
-            New-Item -ItemType SymbolicLink -Path $link -Target $historical -ErrorAction Stop | Out-Null
-            $env:USERPROFILE = $tmpHome
-            $output = & pwsh -NoProfile -File $script:SetupScript -Module claude -DryRun 2>&1 | Out-String
-            $output | Should -Match '\[DRY RUN\] junction .*\\.claude[\\/]agents -> .*ai-agents[\\/]agents'
-            $output | Should -Not -Match 'Preserved unmanaged directory link'
-        }
-        finally
-        {
-            $env:USERPROFILE = $origUP
-            Remove-Item -Path $tmpHome -Recurse -Force -ErrorAction SilentlyContinue
-        }
-    }
-
-    It 'recognizes the original claude\agents source as a historical root' {
-        # Regression for issue #67: a live machine's ~/.claude/agents junction can predate even
-        # ai-agents/shared/agents — the very first agents source was claude\agents, before the
-        # #54 ai-agents-module migration. That target no longer exists, so a link still pointing
-        # at it must be recognized as historical (repairable), not silently preserved forever.
-        $source = Get-Content -LiteralPath $script:SetupScript -Raw
-        $source | Should -Match 'claude\\agents'
-    }
-
-    It 'migrates a dangling link to the original claude\agents source' -Skip:(-not $IsWindows) {
-        $tmpHome = Join-Path ([IO.Path]::GetTempPath()) ('setup-claude-agents-original-' + [guid]::NewGuid())
-        $link = Join-Path $tmpHome '.claude\\agents'
-        $repoRoot = Split-Path $script:SetupScript -Parent
-        $originalParent = Join-Path $repoRoot 'claude'
-        $original = Join-Path $originalParent 'agents'
-        New-Item -ItemType Directory -Path $original, (Split-Path $link -Parent) -Force | Out-Null
-        $origUP = $env:USERPROFILE
-        try
-        {
-            New-Item -ItemType Junction -Path $link -Target $original -ErrorAction Stop | Out-Null
-            Remove-Item -LiteralPath $original -Recurse -Force
-            $env:USERPROFILE = $tmpHome
-            $output = & pwsh -NoProfile -File $script:SetupScript -Module claude -DryRun 2>&1 | Out-String
-            $output | Should -Match '\[DRY RUN\] junction .*\\.claude[\\/]agents -> .*ai-agents[\\/]agents'
-            $output | Should -Not -Match 'Preserved unmanaged directory link'
-        }
-        finally
-        {
-            $env:USERPROFILE = $origUP
-            Remove-Item -Path $tmpHome -Recurse -Force -ErrorAction SilentlyContinue
-            Remove-Item -Path $original -Recurse -Force -ErrorAction SilentlyContinue
-        }
-    }
-
-    It 'warns distinctly when a preserved unmanaged agents link target is missing (dangling)' -Skip:(-not $IsWindows) {
-        # Sibling regression to the skill-link dangling-preserve fix (issue #67 finding 1): an
-        # agents directory junction whose target was never a recognized historical root is
-        # "unmanaged — preserve", indistinguishable from a legitimate user link even when the
-        # target no longer exists.
-        $tmpHome = Join-Path ([IO.Path]::GetTempPath()) ('setup-claude-agents-dangling-' + [guid]::NewGuid())
-        $foreignParent = Join-Path $tmpHome 'foreign-dev-worktree'
-        $foreign = Join-Path $foreignParent 'agents'
-        $link = Join-Path $tmpHome '.claude\\agents'
-        New-Item -ItemType Directory -Path $foreign, (Split-Path $link -Parent) -Force | Out-Null
-        New-Item -ItemType Junction -Path $link -Target $foreign | Out-Null
-        Remove-Item -LiteralPath $foreignParent -Recurse -Force
-        $origUP = $env:USERPROFILE
-        try
-        {
-            $env:USERPROFILE = $tmpHome
-            $output = & pwsh -NoProfile -File $script:SetupScript -Module claude -DryRun 2>&1 | Out-String
-            $output | Should -Match 'Preserved unmanaged directory link \(target missing\): .*\\.claude[\\/]agents'
-            $output | Should -Not -Match '\[DRY RUN\] junction .*\\.claude[\\/]agents ->'
-        }
-        finally
-        {
-            $env:USERPROFILE = $origUP
-            Remove-Item -Path $tmpHome -Recurse -Force -ErrorAction SilentlyContinue
-        }
-    }
-}
-
 Describe 'setup.ps1 psmux module' {
     It 'runs the psmux module in -DryRun without error and prints its section header' {
-        # Isolated on a throwaway USERPROFILE, like the -Backup test below. Without this, a
+        # Isolated on a throwaway USERPROFILE. Without this, a
         # $env:USERPROFILE/$env:HOME left empty by another test file earlier in a full `Invoke-
         # Pester -Path tests` run (setup-sh.Tests.ps1's `Remove-Item Env:\HOME` clears HOME
         # instead of restoring its prior value) leaks in: setup.ps1's non-Windows fallback is
@@ -1355,28 +989,6 @@ Describe 'setup.ps1 psmux module' {
             $LASTEXITCODE | Should -Be 0
             $output | Should -Match '=== psmux'
             $output | Should -Not -Match "Unknown module 'psmux'"
-        }
-        finally
-        {
-            $env:USERPROFILE = $origUP
-            Remove-Item -Path $tmpHome -Recurse -Force -ErrorAction SilentlyContinue
-        }
-    }
-
-    It 'does not forward-copy vendored plugins into a live ~/.psmux/plugins during -Backup' {
-        # Regression: the plugin copy loop checked -DryRun but not -Backup, so `-Module psmux
-        # -Backup` (a reverse live -> repo sync) still forward-copied repo -> live, mutating the
-        # filesystem during what is supposed to be a read-from-live/write-to-repo run.
-        $tmpHome = Join-Path ([IO.Path]::GetTempPath()) ('setup-psmux-backup-' + [guid]::NewGuid())
-        New-Item -ItemType Directory -Path $tmpHome -Force | Out-Null
-        $origUP = $env:USERPROFILE
-        try
-        {
-            $env:USERPROFILE = $tmpHome
-            $output = & pwsh -NoProfile -File $script:SetupScript -Module psmux -Backup 2>&1 | Out-String
-            $LASTEXITCODE | Should -Be 0
-            $output | Should -Match 'Skipped \(vendored copy, no drift\)'
-            (Test-Path (Join-Path $tmpHome '.psmux')) | Should -Be $false
         }
         finally
         {
@@ -1407,159 +1019,6 @@ Describe 'setup.ps1 powershell module profile stub' {
         {
             $env:DOTFILES = $origDotfiles
             Remove-Item -Path $tmpRepo -Recurse -Force -ErrorAction SilentlyContinue
-        }
-    }
-
-    Context 'install (dot-sourced in -DryRun, copy mocked)' -Skip:(-not $IsWindows) {
-        BeforeAll {
-            . $script:SetupScript -Module bogus -DryRun *>$null
-            Mock Copy-Dotfile {}
-            Mock New-Junction {}
-        }
-
-        It 'copies the repo stub to the <Name> profile' -ForEach @(
-            @{ Name = 'pwsh 7'; File = 'Microsoft.PowerShell_profile.ps1' }
-            @{ Name = 'VSCode'; File = 'Microsoft.VSCode_profile.ps1' }
-        ) {
-            Install-PowerShell *>$null
-            $expectedDest = Join-Path ([Environment]::GetFolderPath('MyDocuments')) 'PowerShell' $File
-            Should -Invoke Copy-Dotfile -Times 1 -Exactly -ParameterFilter {
-                $Source -eq $script:StubSource -and $Dest -eq $expectedDest
-            }
-        }
-    }
-}
-
-Describe 'setup.ps1 zellij/yazi -Backup mode' {
-    It 'does not create the Zellij config parent directory during -Backup' {
-        # Regression: the parent-dir mkdir ahead of New-Junction only checked -DryRun, not
-        # -Backup, even though New-Junction itself skips entirely under -Backup — so a -Backup
-        # run still mutated the filesystem by creating an otherwise-unused empty directory.
-        $tmpHome = Join-Path ([IO.Path]::GetTempPath()) ('setup-zellij-backup-' + [guid]::NewGuid())
-        $appData = Join-Path $tmpHome 'AppData'
-        $zellijParent = Join-Path $appData 'Zellij'
-        New-Item -ItemType Directory -Path $tmpHome -Force | Out-Null
-        $origUP, $origAD = $env:USERPROFILE, $env:APPDATA
-        try
-        {
-            $env:USERPROFILE = $tmpHome
-            $env:APPDATA = $appData
-            $output = & pwsh -NoProfile -File $script:SetupScript -Module zellij -Backup 2>&1 | Out-String
-            $LASTEXITCODE | Should -Be 0
-            # Assert on the Zellij parent specifically, not $appData: redirecting USERPROFILE to
-            # $tmpHome means the child pwsh writes its own module cache to $appData\Local\Microsoft\
-            # PowerShell on Windows, so $appData is not a clean signal. $appData\Zellij is exactly
-            # the dir the guarded mkdir would create — the precise regression target.
-            (Test-Path $zellijParent) | Should -Be $false
-        }
-        finally
-        {
-            $env:USERPROFILE = $origUP; $env:APPDATA = $origAD
-            Remove-Item -Path $tmpHome -Recurse -Force -ErrorAction SilentlyContinue
-        }
-    }
-
-    It 'does not create the yazi config parent directory during -Backup' {
-        $tmpHome = Join-Path ([IO.Path]::GetTempPath()) ('setup-yazi-backup-' + [guid]::NewGuid())
-        $appData = Join-Path $tmpHome 'AppData'
-        $yaziParent = Join-Path $appData 'yazi'
-        New-Item -ItemType Directory -Path $tmpHome -Force | Out-Null
-        $origUP, $origAD = $env:USERPROFILE, $env:APPDATA
-        try
-        {
-            $env:USERPROFILE = $tmpHome
-            $env:APPDATA = $appData
-            $output = & pwsh -NoProfile -File $script:SetupScript -Module yazi -Backup 2>&1 | Out-String
-            $LASTEXITCODE | Should -Be 0
-            # Assert on the yazi parent specifically, not $appData: the child pwsh writes its own
-            # module cache under $appData\Local on Windows once USERPROFILE is redirected, so only
-            # $appData\yazi (the dir the guarded mkdir would create) is the precise regression target.
-            (Test-Path $yaziParent) | Should -Be $false
-        }
-        finally
-        {
-            $env:USERPROFILE = $origUP; $env:APPDATA = $origAD
-            Remove-Item -Path $tmpHome -Recurse -Force -ErrorAction SilentlyContinue
-        }
-    }
-}
-
-Describe 'setup.ps1 dry-run directory-creation cosmetics' {
-    It 'marks a not-yet-existing parent directory as [DRY RUN] rather than a bare "Created:"' {
-        # Regression: Copy-Dotfile (and Install-Psmux's plugin-dir creation, covered by the
-        # psmux -DryRun test above) printed "Created:    $dir" even under -DryRun, when nothing
-        # was actually created — the message just lied. codex's config.toml/AGENTS.md copy is a
-        # Copy-Dotfile call whose parent (~/.codex) does not exist yet in a fresh HOME.
-        $tmpHome = Join-Path ([IO.Path]::GetTempPath()) ('setup-codex-dryrun-' + [guid]::NewGuid())
-        New-Item -ItemType Directory -Path $tmpHome -Force | Out-Null
-        $origUP = $env:USERPROFILE
-        try
-        {
-            $env:USERPROFILE = $tmpHome
-            $output = & pwsh -NoProfile -File $script:SetupScript -Module codex -DryRun 2>&1 | Out-String
-            $LASTEXITCODE | Should -Be 0
-            $output | Should -Match '\[DRY RUN\] would create:\s+\S*\.codex\b'
-        }
-        finally
-        {
-            $env:USERPROFILE = $origUP
-            Remove-Item -Path $tmpHome -Recurse -Force -ErrorAction SilentlyContinue
-        }
-    }
-}
-
-Describe 'setup.ps1 codex module shared skills' {
-    It 'junctions portable shared skill subdirectories into ~/.codex/skills'  -Skip:(-not $IsWindows) {
-        $tmpHome = Join-Path ([IO.Path]::GetTempPath()) ('setup-codex-skills-' + [guid]::NewGuid())
-        New-Item -ItemType Directory -Path $tmpHome -Force | Out-Null
-        $origUP = $env:USERPROFILE
-        try
-        {
-            $env:USERPROFILE = $tmpHome
-            $output = & pwsh -NoProfile -File $script:SetupScript -Module codex -DryRun 2>&1 | Out-String
-            $LASTEXITCODE | Should -Be 0
-            # Patterns anchor on the "link -> target" separator so `tdd` can't false-match a
-            # future `tdd-something` skill (`\b` treats the hyphen as a word boundary).
-            $output | Should -Match '\[DRY RUN\] junction .*\.codex\\skills\\tdd ->'
-            foreach ($name in @('council', 'code-review', 'refine-until-ready', 'fix-findings', '_shared'))
-            {
-                $output | Should -Match "\\.codex\\skills\\$name -> .*ai-agents\\skills\\$name"
-            }
-            # Claude-only skills are not sourced into Codex.
-            $output | Should -Not -Match '\.codex\\skills\\azure-boards-organiser ->'
-        }
-        finally
-        {
-            $env:USERPROFILE = $origUP
-            Remove-Item -Path $tmpHome -Recurse -Force -ErrorAction SilentlyContinue
-        }
-    }
-
-    It 'junctions only the Codex-native flavour when an ai-agents/codex skill collides with shared'  -Skip:(-not $IsWindows) {
-        # A name in both sources must yield ONE junction (the codex/skills one) — junctioning
-        # the shared dir first and letting the native one replace it would back up and re-create
-        # the junction on every run, accumulating stale .bak.* junctions.
-        $repoRoot = Split-Path $script:SetupScript -Parent
-        $codexSkillsDir = Join-Path $repoRoot 'codex\skills'
-        $createdParent = -not (Test-Path $codexSkillsDir)
-        $fixture = Join-Path $codexSkillsDir 'tdd'
-        $tmpHome = Join-Path ([IO.Path]::GetTempPath()) ('setup-codex-collision-' + [guid]::NewGuid())
-        New-Item -ItemType Directory -Path $fixture, $tmpHome -Force | Out-Null
-        $origUP = $env:USERPROFILE
-        try
-        {
-            $env:USERPROFILE = $tmpHome
-            $output = & pwsh -NoProfile -File $script:SetupScript -Module codex -DryRun 2>&1 | Out-String
-            $LASTEXITCODE | Should -Be 0
-            $output | Should -Match '\.codex\\skills\\tdd -> .*codex\\skills\\tdd'
-            $output | Should -Not -Match '\.codex\\skills\\tdd -> .*ai-agents\\skills\\tdd'
-        }
-        finally
-        {
-            $env:USERPROFILE = $origUP
-            Remove-Item -Path $fixture -Recurse -Force -ErrorAction SilentlyContinue
-            if ($createdParent) { Remove-Item -Path $codexSkillsDir -Force -ErrorAction SilentlyContinue }
-            Remove-Item -Path $tmpHome -Recurse -Force -ErrorAction SilentlyContinue
         }
     }
 }
@@ -1927,227 +1386,8 @@ esac
     }
 }
 
-Describe 'setup.ps1 Codex skill migration' {
-    It 'previews removal of obsolete managed Codex skill junctions but preserves unmanaged entries' -Skip:(-not $IsWindows) {
-        # ai-agents\codex\skills is Codex's own former native-skills root (issue #71) — the root
-        # that is actually historical for Codex's installer, unlike ai-agents\claude\skills.
-        $repoRoot = Split-Path $script:SetupScript -Parent
-        $oldSource = Join-Path $repoRoot 'ai-agents\codex\skills'
-        $oldSkill = Join-Path $oldSource 'legacy-only'
-        $tmpHome = Join-Path ([IO.Path]::GetTempPath()) ('setup-codex-migration-' + [guid]::NewGuid())
-        $codexSkills = Join-Path $tmpHome '.codex\skills'
-        New-Item -ItemType Directory -Path $oldSkill, $codexSkills, (Join-Path $codexSkills 'unmanaged') -Force | Out-Null
-        $oldLink = Join-Path $codexSkills 'legacy-only'
-        $origUP = $env:USERPROFILE
-        try
-        {
-            New-Item -ItemType Junction -Path $oldLink -Target $oldSkill -ErrorAction Stop | Out-Null
-            $env:USERPROFILE = $tmpHome
-            $output = & pwsh -NoProfile -File $script:SetupScript -Module codex -DryRun 2>&1 | Out-String
-            $LASTEXITCODE | Should -Be 0
-            $output | Should -Match 'remove obsolete Codex skill junction.*legacy-only'
-            $output | Should -Not -Match 'remove obsolete Codex skill junction.*unmanaged'
-        }
-        finally
-        {
-            $env:USERPROFILE = $origUP
-            Remove-Item -Path $tmpHome -Recurse -Force -ErrorAction SilentlyContinue
-            Remove-Item -Path $oldSource -Recurse -Force -ErrorAction SilentlyContinue
-        }
-    }
-
-    It 'does not classify a link under the Claude-only historical root ai-agents\claude\skills as managed' -Skip:(-not $IsWindows) {
-        # Regression for issue #71: Codex's installer (current or historical) never wrote into
-        # ai-agents\claude\skills — that root belongs only to Claude's projection history. A
-        # link that happens to resolve under it must stay untouched by Codex's cleanup, not be
-        # silently removed as "obsolete managed".
-        $repoRoot = Split-Path $script:SetupScript -Parent
-        $claudeOnlySource = Join-Path $repoRoot 'ai-agents\claude\skills'
-        $claudeOnlySkill = Join-Path $claudeOnlySource 'legacy-only'
-        $createdParent = -not (Test-Path $claudeOnlySource)
-        $tmpHome = Join-Path ([IO.Path]::GetTempPath()) ('setup-codex-clauderoot-' + [guid]::NewGuid())
-        $codexSkills = Join-Path $tmpHome '.codex\skills'
-        New-Item -ItemType Directory -Path $claudeOnlySkill, $codexSkills -Force | Out-Null
-        $link = Join-Path $codexSkills 'legacy-only'
-        $origUP = $env:USERPROFILE
-        try
-        {
-            New-Item -ItemType Junction -Path $link -Target $claudeOnlySkill -ErrorAction Stop | Out-Null
-            $env:USERPROFILE = $tmpHome
-            $output = & pwsh -NoProfile -File $script:SetupScript -Module codex -DryRun 2>&1 | Out-String
-            $LASTEXITCODE | Should -Be 0
-            $output | Should -Not -Match 'remove obsolete Codex skill junction.*legacy-only'
-            Test-Path -LiteralPath $link | Should -BeTrue
-        }
-        finally
-        {
-            $env:USERPROFILE = $origUP
-            Remove-Item -Path $tmpHome -Recurse -Force -ErrorAction SilentlyContinue
-            Remove-Item -Path $claudeOnlySkill -Recurse -Force -ErrorAction SilentlyContinue
-            if ($createdParent) { Remove-Item -Path $claudeOnlySource -Force -ErrorAction SilentlyContinue }
-        }
-    }
-}
-
-Describe 'setup.ps1 claude module output styles' {
-    It 'junctions claude/output-styles into ~/.claude/output-styles' -Skip:(-not $IsWindows) {
-        $tmpHome = Join-Path ([IO.Path]::GetTempPath()) ('setup-claude-styles-' + [guid]::NewGuid())
-        New-Item -ItemType Directory -Path $tmpHome -Force | Out-Null
-        $origUP = $env:USERPROFILE
-        try
-        {
-            $env:USERPROFILE = $tmpHome
-            $output = & pwsh -NoProfile -File $script:SetupScript -Module claude -DryRun 2>&1 | Out-String
-            $LASTEXITCODE | Should -Be 0
-            $output | Should -Match '\[DRY RUN\] junction .*\.claude\\output-styles'
-        }
-        finally
-        {
-            $env:USERPROFILE = $origUP
-            Remove-Item -Path $tmpHome -Recurse -Force -ErrorAction SilentlyContinue
-        }
-    }
-}
-
-Describe 'setup.ps1 claude module AGENTS.d' {
-    It 'junctions ai-agents/AGENTS.d into ~/.claude/AGENTS.d' -Skip:(-not $IsWindows) {
-        $tmpHome = Join-Path ([IO.Path]::GetTempPath()) ('setup-claude-agentsd-' + [guid]::NewGuid())
-        New-Item -ItemType Directory -Path $tmpHome -Force | Out-Null
-        $origUP = $env:USERPROFILE
-        try
-        {
-            $env:USERPROFILE = $tmpHome
-            $output = & pwsh -NoProfile -File $script:SetupScript -Module claude -DryRun 2>&1 | Out-String
-            $LASTEXITCODE | Should -Be 0
-            $output | Should -Match '\[DRY RUN\] junction .*\.claude\\AGENTS\.d'
-        }
-        finally
-        {
-            $env:USERPROFILE = $origUP
-            Remove-Item -Path $tmpHome -Recurse -Force -ErrorAction SilentlyContinue
-        }
-    }
-}
-
-Describe 'setup.ps1 claude module obsolete file links (issue #292)' {
-    # Symlink creation needs Developer Mode or elevation. Probe in the Describe body so the
-    # result exists when Pester evaluates each It's -Skip during discovery.
-    $script:CanCreateSymlink = $false
-    $probeDir = Join-Path ([IO.Path]::GetTempPath()) ('setup-symlink-probe-' + [guid]::NewGuid())
-    New-Item -ItemType Directory -Path $probeDir -Force | Out-Null
-    try
-    {
-        New-Item -ItemType SymbolicLink -Path (Join-Path $probeDir 'link') -Target $probeDir -ErrorAction Stop | Out-Null
-        $script:CanCreateSymlink = $true
-    }
-    catch
-    {
-        $script:CanCreateSymlink = $false
-    }
-    finally
-    {
-        Remove-Item -Path $probeDir -Recurse -Force -ErrorAction SilentlyContinue
-    }
-
-    BeforeAll {
-        $script:RepoRoot = Split-Path $script:SetupScript -Parent
-    }
-
-    BeforeEach {
-        $script:TmpHome = Join-Path ([IO.Path]::GetTempPath()) ('setup-claude-obsolete-links-' + [guid]::NewGuid())
-        $script:ClaudeDir = Join-Path $script:TmpHome '.claude'
-        $script:Foreign = Join-Path $script:TmpHome 'foreign-hook.ps1'
-        New-Item -ItemType Directory -Path $script:ClaudeDir -Force | Out-Null
-        Set-Content -Path $script:Foreign -Value 'foreign' -Encoding UTF8
-        # A hook the repo no longer has: the link dangles, as ~/.claude/inject-handoff.ps1 did.
-        $script:RetiredLink = Join-Path $script:ClaudeDir 'retired-hook.ps1'
-        $script:ForeignLink = Join-Path $script:ClaudeDir 'foreign-hook.ps1'
-        $script:DirLink = Join-Path $script:ClaudeDir 'retired-dir'
-        # Runs only for the Its below, which are skipped when symlinks cannot be created.
-        New-Item -ItemType SymbolicLink -Path $script:RetiredLink -Target (Join-Path $script:RepoRoot 'claude\retired-hook.ps1') | Out-Null
-        New-Item -ItemType SymbolicLink -Path $script:ForeignLink -Target $script:Foreign | Out-Null
-        # Directory links into the repo (AGENTS.d, agents, output-styles) have their own handling.
-        # A directory symlink, since junctions exist only on Windows.
-        New-Item -ItemType SymbolicLink -Path $script:DirLink -Target (Join-Path $script:RepoRoot 'ai-agents' 'AGENTS.d') | Out-Null
-    }
-    AfterEach {
-        Remove-Item -Path $script:TmpHome -Recurse -Force -ErrorAction SilentlyContinue
-    }
-
-    It 'reports the obsolete repo link under -DryRun and leaves the rest' -Skip:(-not ($IsWindows -and $script:CanCreateSymlink)) {
-        $origUP = $env:USERPROFILE
-        try
-        {
-            $env:USERPROFILE = $script:TmpHome
-            $output = & pwsh -NoProfile -File $script:SetupScript -Module claude -DryRun 2>&1 | Out-String
-            $LASTEXITCODE | Should -Be 0 -Because $output
-            $output | Should -Match '\[DRY RUN\] remove obsolete Claude file link: .*\.claude\\retired-hook\.ps1'
-            $output | Should -Not -Match 'obsolete Claude file link: .*foreign-hook\.ps1'
-            $output | Should -Not -Match 'obsolete Claude file link: .*retired-dir'
-            $output | Should -Not -Match 'obsolete Claude file link: .*settings\.json'
-            (Get-Item -LiteralPath $script:RetiredLink -Force) | Should -Not -BeNullOrEmpty
-        }
-        finally
-        {
-            $env:USERPROFILE = $origUP
-        }
-    }
-
-    It 'removes only the obsolete repo file link' -Skip:(-not $script:CanCreateSymlink) {
-        . $script:SetupScript -Module bogus *>$null
-        $managedRoots = @((Join-Path $script:RepoRoot 'claude'), (Join-Path $script:RepoRoot 'ai-agents'))
-
-        Remove-ObsoleteManagedFileLinks -Dir $script:ClaudeDir -DesiredNames @('settings.json') -ManagedRoots $managedRoots -Runtime 'Claude' *>$null
-
-        (Get-Item -LiteralPath $script:RetiredLink -Force -ErrorAction SilentlyContinue) | Should -BeNullOrEmpty
-        (Get-Item -LiteralPath $script:ForeignLink -Force) | Should -Not -BeNullOrEmpty
-        (Get-Item -LiteralPath $script:DirLink -Force) | Should -Not -BeNullOrEmpty
-    }
-}
-
-Describe 'setup.ps1 pi module AGENTS.d (issue #218)' {
-    It 'junctions ai-agents/AGENTS.d into ~/.pi/agent/AGENTS.d' -Skip:(-not $IsWindows) {
-        $tmpHome = Join-Path ([IO.Path]::GetTempPath()) ('setup-pi-agentsd-' + [guid]::NewGuid())
-        New-Item -ItemType Directory -Path $tmpHome -Force | Out-Null
-        $origUP = $env:USERPROFILE
-        try
-        {
-            $env:USERPROFILE = $tmpHome
-            $output = & pwsh -NoProfile -File $script:SetupScript -Module pi -DryRun 2>&1 | Out-String
-            $LASTEXITCODE | Should -Be 0
-            $output | Should -Match '\[DRY RUN\] junction .*\.pi\\agent\\AGENTS\.d'
-        }
-        finally
-        {
-            $env:USERPROFILE = $origUP
-            Remove-Item -Path $tmpHome -Recurse -Force -ErrorAction SilentlyContinue
-        }
-    }
-}
-
-Describe 'setup.ps1 codex module AGENTS.d' {
-    It 'copies each ai-agents/AGENTS.d file into ~/.codex/AGENTS.d' -Skip:(-not $IsWindows) {
-        $tmpHome = Join-Path ([IO.Path]::GetTempPath()) ('setup-codex-agentsd-' + [guid]::NewGuid())
-        New-Item -ItemType Directory -Path $tmpHome -Force | Out-Null
-        $origUP = $env:USERPROFILE
-        try
-        {
-            $env:USERPROFILE = $tmpHome
-            $output = & pwsh -NoProfile -File $script:SetupScript -Module codex -DryRun 2>&1 | Out-String
-            $LASTEXITCODE | Should -Be 0
-            $output | Should -Match '\[DRY RUN\] copy .*ai-agents\\AGENTS\.d\\git-worktrees\.md .*\.codex\\AGENTS\.d\\git-worktrees\.md'
-            $output | Should -Match '\[DRY RUN\] copy .*ai-agents\\AGENTS\.d\\project-brain\.md .*\.codex\\AGENTS\.d\\project-brain\.md'
-        }
-        finally
-        {
-            $env:USERPROFILE = $origUP
-            Remove-Item -Path $tmpHome -Recurse -Force -ErrorAction SilentlyContinue
-        }
-    }
-}
-
 Describe 'setup.ps1 herdr module' {
-    It 'dry-run links config.toml and, when herdr + an agent are present, wires the integration' {
+    It 'dry-run places config.toml with hearth and, when herdr + an agent are present, wires the integration' {
         $tmpHome = Join-Path ([IO.Path]::GetTempPath()) ('setup-herdr-dryrun-' + [guid]::NewGuid())
         New-Item -ItemType Directory -Path $tmpHome -Force | Out-Null
         $origUP = $env:USERPROFILE
@@ -2156,9 +1396,9 @@ Describe 'setup.ps1 herdr module' {
             $env:USERPROFILE = $tmpHome
             $output = & pwsh -NoProfile -File $script:SetupScript -Module herdr -DryRun 2>&1 | Out-String
             $LASTEXITCODE | Should -Be 0
-            $output | Should -Match '\[DRY RUN\] symlink .*herdr[\\/]config\.toml'
+            $output | Should -Match '=== Herdr'
             # The agent-integration wiring only runs when herdr itself is on PATH; assert its
-            # dry-run line only then, so CI (which has no herdr) still exercises the symlink path.
+            # dry-run line only then, so CI (which has no herdr) still runs the module.
             if (Get-Command -Name herdr -ErrorAction Ignore)
             {
                 foreach ($agent in @('claude', 'codex'))
@@ -2532,85 +1772,18 @@ Describe 'setup.ps1 -Module all' {
     }
 }
 
-Describe 'relative reparse-target comparison' {
+Describe 'Backup-Existing' {
     BeforeAll {
-        # Load helper functions without running a real module.
-        . $script:SetupScript -Module bogus *>$null
-    }
-
-    It 'canonicalizes a relative target against the link parent' {
-        $root = Join-Path ([IO.Path]::GetTempPath()) ('link-target-resolution-' + [guid]::NewGuid())
-        $link = Join-Path $root 'nested/live-link'
-        $expected = [IO.Path]::GetFullPath((Join-Path $root 'target'))
-        Resolve-LinkTargetPath -Link $link -Target '../target' | Should -Be $expected
-    }
-
-    It 'fails closed when a target cannot be resolved' {
-        Resolve-LinkTargetPath -Link ([IO.Path]::GetTempPath()) -Target ([string][char]0) | Should -BeNullOrEmpty
-    }
-}
-
-Describe 'New-FileSymlink failure recovery' {
-    # Probe real symlink privilege (Developer Mode / admin) here, directly in the Describe body,
-    # so it runs during Pester's discovery phase — the same phase that evaluates each It's -Skip
-    # parameter below. A probe set inside BeforeAll runs only in the later run phase, after -Skip
-    # has already been evaluated against an unset variable, which would skip these tests
-    # unconditionally regardless of host privilege.
-    #
-    # New-FileSymlink itself swallows the privilege error and rolls back, so a failed backup
-    # count on an unprivileged host would otherwise look like a regression rather than a skip.
-    # The probe runs on every OS, so the backup test below also runs on Linux.
-    $script:CanCreateSymlink = $false
-    $probeDir = Join-Path ([IO.Path]::GetTempPath()) ('setup-symlink-probe-' + [guid]::NewGuid())
-    New-Item -ItemType Directory -Path $probeDir -Force | Out-Null
-    try
-    {
-        New-Item -ItemType SymbolicLink -Path (Join-Path $probeDir 'link') -Target $probeDir -ErrorAction Stop | Out-Null
-        $script:CanCreateSymlink = $true
-    }
-    catch
-    {
-        $script:CanCreateSymlink = $false
-    }
-    finally
-    {
-        Remove-Item -Path $probeDir -Recurse -Force -ErrorAction SilentlyContinue
-    }
-
-    BeforeAll {
-        # -Module bogus keeps the top-level script from exiting early (`$Module.Count` is 1) and
-        # does no real filesystem work (falls to the `default` unknown-module warn branch), so
-        # it's safe to dot-source in-process to pull New-FileSymlink / Backup-Existing into this
-        # Describe's scope without running any of the actual install modules.
+        # -Module bogus runs no module, so dot-sourcing only loads the functions.
         . $script:SetupScript -Module bogus *>$null
     }
 
     BeforeEach {
-        $script:Tmp = Join-Path ([IO.Path]::GetTempPath()) ('symlink-restore-' + [guid]::NewGuid())
+        $script:Tmp = Join-Path ([IO.Path]::GetTempPath()) ('backup-existing-' + [guid]::NewGuid())
         New-Item -ItemType Directory -Path $script:Tmp -Force | Out-Null
-        $script:Link = Join-Path $script:Tmp 'live.conf'
-        $script:Target = Join-Path $script:Tmp 'target.conf'
-        Set-Content -Path $script:Link -Value 'ORIGINAL CONTENT' -Encoding UTF8
-        Set-Content -Path $script:Target -Value 'TARGET CONTENT' -Encoding UTF8
     }
     AfterEach {
         Remove-Item -Path $script:Tmp -Recurse -Force -ErrorAction SilentlyContinue
-    }
-
-    It 'restores the original file when New-Item -ItemType SymbolicLink fails' {
-        # Regression: Backup-Existing renamed the live file away BEFORE the symlink attempt.
-        # When New-Item then failed (e.g. no Developer Mode on Windows), the user's real config
-        # was left renamed to a .bak file with nothing in its place.
-        Mock New-Item {
-            throw 'A required privilege is not held by the client (simulated: no Developer Mode)'
-        } -ParameterFilter { $ItemType -eq 'SymbolicLink' }
-
-        New-FileSymlink -Link $script:Link -Target $script:Target
-
-        (Test-Path -LiteralPath $script:Link) | Should -Be $true
-        (Get-Content -LiteralPath $script:Link -Raw).Trim() | Should -Be 'ORIGINAL CONTENT'
-        # No stray .bak file should be left behind once restored.
-        @(Get-ChildItem -Path $script:Tmp -Filter '*.bak.*') | Should -BeNullOrEmpty
     }
 
     It 'removes an existing link instead of renaming it to a backup' -Skip:(-not $IsWindows) {
@@ -2628,16 +1801,5 @@ Describe 'New-FileSymlink failure recovery' {
         Get-Item -LiteralPath $liveLink -Force -ErrorAction SilentlyContinue | Should -BeNullOrEmpty
         @(Get-ChildItem -Path $script:Tmp -Filter 'live-dir.bak.*' -Force) | Should -BeNullOrEmpty
         Get-Content -LiteralPath $targetFile | Should -Be 'repo'
-    }
-
-    It 'backs up a pre-existing plain file before migrating it to a symlink' -Skip:(-not $script:CanCreateSymlink) {
-        # AC: existing agent/configuration files (e.g. ~/.claude/CLAUDE.md, AGENTS.md) are backed
-        # up before the destructive migration to a symlink, not silently overwritten.
-        New-FileSymlink -Link $script:Link -Target $script:Target
-
-        $backups = @(Get-ChildItem -Path $script:Tmp -Filter 'live.conf.bak.*')
-        $backups.Count | Should -Be 1
-        (Get-Content -LiteralPath $backups[0].FullName -Raw).Trim() | Should -Be 'ORIGINAL CONTENT'
-        (Get-Item -LiteralPath $script:Link).Attributes -band [IO.FileAttributes]::ReparsePoint | Should -Not -Be 0
     }
 }
