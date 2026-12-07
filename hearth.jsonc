@@ -1,0 +1,95 @@
+// hearth Manifest (https://github.com/jinyeow/hearth). Windows targets only: setup.sh still
+// places the Linux files.
+{
+  "$schema": "https://raw.githubusercontent.com/jinyeow/hearth/main/schema/hearth.schema.json",
+  "version": 1,
+  "modules": {
+    "git": [
+      { "source": "git/gitconfig", "target": { "windows": "{home}/.gitconfig" } },
+      { "source": "git/gitconfig-work", "target": { "windows": "{home}/.gitconfig-work" } },
+      { "source": "git/gitignore", "target": { "windows": "{home}/.gitignore" } },
+      { "source": "git/gitignore-work", "target": { "windows": "{home}/.gitignore-work" } },
+      { "source": "git/gitmessage", "target": { "windows": "{home}/.gitmessage" } },
+      { "source": "git/gitattributes", "target": { "windows": "{home}/.gitattributes" } },
+      { "source": "git/templates", "target": { "windows": "{home}/.git_templates" } },
+    ],
+    "neovim": [
+      // The PowerShell profile sets XDG_CONFIG_HOME to ~/.config, so Neovim started from it
+      // reads {config}/nvim, not %LOCALAPPDATA%\nvim.
+      { "source": "nvim", "target": { "windows": "{config}/nvim" } },
+    ],
+    "vim": [
+      { "source": "vim", "target": { "windows": "{home}/vimfiles" } },
+    ],
+    "powershell": [
+      { "source": "powershell/profile-stub.ps1", "target": { "windows": "{documents}/PowerShell/Microsoft.PowerShell_profile.ps1" } },
+      { "source": "powershell/profile-stub.ps1", "target": { "windows": "{documents}/PowerShell/Microsoft.VSCode_profile.ps1" } },
+      { "source": "powershell/Profile", "target": { "windows": "{documents}/PowerShell/Profile" } },
+    ],
+    "tig": [
+      { "source": "tig/tigrc", "target": { "windows": "{home}/.tigrc" } },
+      { "source": "tig/tigrc.vim", "target": { "windows": "{home}/.tigrc.vim" } },
+    ],
+    "zellij": [
+      { "source": "zellij", "target": { "windows": "{appdata}/Zellij/config" } },
+    ],
+    "psmux": [
+      { "source": "psmux/psmux.conf", "target": { "windows": "{home}/.psmux.conf" } },
+      { "source": "psmux/plugins", "target": { "windows": "{home}/.psmux/plugins" } },
+    ],
+    "herdr": [
+      { "source": "herdr/config.toml", "target": { "windows": "{home}/.config/herdr/config.toml" } },
+    ],
+    "yazi": [
+      { "source": "yazi", "target": { "windows": "{appdata}/yazi/config" } },
+    ],
+    "curl": [
+      { "source": "curl/curlrc", "target": { "windows": "{home}/.curlrc" } },
+    ],
+    "windowsterminal": [
+      { "source": "windowsterminal/settings.json", "target": { "windows": "{localappdata}/Packages/Microsoft.WindowsTerminal_8wekyb3d8bbwe/LocalState/settings.json" } },
+    ],
+    "claude": [
+      { "source": "claude/settings.json", "target": { "windows": "{home}/.claude/settings.json" } },
+      { "source": "claude/CLAUDE.md", "target": { "windows": "{home}/.claude/CLAUDE.md" } },
+      { "source": "ai-agents/AGENTS.md", "target": { "windows": "{home}/.claude/AGENTS.md" } },
+      { "source": "ai-agents/AGENTS.d", "target": { "windows": "{home}/.claude/AGENTS.d" } },
+      { "source": "claude/statusline-command.sh", "target": { "windows": "{home}/.claude/statusline-command.sh" } },
+      { "source": "claude/no-claude-session-trailer.sh", "target": { "windows": "{home}/.claude/no-claude-session-trailer.sh" } },
+      { "source": "ai-agents/_shared/banned-ai-terms.txt", "target": { "windows": "{home}/.claude/banned-ai-terms.txt" } },
+      { "source": "claude/block-destructive-vcs.ps1", "target": { "windows": "{home}/.claude/block-destructive-vcs.ps1" } },
+      { "source": "claude/block-pwsh-in-bash.ps1", "target": { "windows": "{home}/.claude/block-pwsh-in-bash.ps1" } },
+      { "source": "claude/block-git-commit-heredoc.ps1", "target": { "windows": "{home}/.claude/block-git-commit-heredoc.ps1" } },
+      { "source": "claude/lint-powershell.ps1", "target": { "windows": "{home}/.claude/lint-powershell.ps1" } },
+      { "source": "claude/warn-legacy-files.ps1", "target": { "windows": "{home}/.claude/warn-legacy-files.ps1" } },
+      { "source": "claude/warn-hardcoded-secrets.ps1", "target": { "windows": "{home}/.claude/warn-hardcoded-secrets.ps1" } },
+      { "source": "claude/warn-reasoning-extraction.ps1", "target": { "windows": "{home}/.claude/warn-reasoning-extraction.ps1" } },
+      { "source": "claude/block-bundled-lenses.ps1", "target": { "windows": "{home}/.claude/block-bundled-lenses.ps1" } },
+      { "source": "ai-agents/skills", "target": { "windows": "{home}/.claude/skills" } },
+      { "source": "claude/skills", "target": { "windows": "{home}/.claude/skills" } },
+      { "source": "ai-agents/agents", "target": { "windows": "{home}/.claude/agents" } },
+      { "source": "claude/output-styles", "target": { "windows": "{home}/.claude/output-styles" } },
+    ],
+    "codex": [
+      { "source": "codex/config.toml", "target": { "windows": "{home}/.codex/config.toml" } },
+      { "source": "ai-agents/AGENTS.md", "target": { "windows": "{home}/.codex/AGENTS.md" } },
+      { "source": "ai-agents/AGENTS.d", "target": { "windows": "{home}/.codex/AGENTS.d" } },
+      { "source": "codex/block-dangerous-git.sh", "target": { "windows": "{home}/.codex/block-dangerous-git.sh" } },
+      { "source": "ai-agents/_shared/destructive-git-rules.json", "target": { "windows": "{home}/.codex/destructive-git-rules.json" } },
+      { "source": "codex/ai-reference-guard.sh", "target": { "windows": "{home}/.codex/ai-reference-guard.sh" } },
+      { "source": "ai-agents/_shared/banned-ai-terms.txt", "target": { "windows": "{home}/.codex/banned-ai-terms.txt" } },
+      { "source": "ai-agents/skills", "target": { "windows": "{home}/.codex/skills" } },
+      { "source": "codex/skills", "target": { "windows": "{home}/.codex/skills" } },
+    ],
+    "pi": [
+      { "source": "pi/settings.json", "target": { "windows": "{home}/.pi/agent/settings.json" } },
+      { "source": "pi/extensions", "target": { "windows": "{home}/.pi/agent/extensions" } },
+      { "source": "pi/prompts", "target": { "windows": "{home}/.pi/agent/prompts" } },
+      { "source": "pi/themes", "target": { "windows": "{home}/.pi/agent/themes" } },
+      { "source": "ai-agents/AGENTS.d", "target": { "windows": "{home}/.pi/agent/AGENTS.d" } },
+      { "source": "ai-agents/_shared/banned-ai-terms.txt", "target": { "windows": "{home}/.pi/agent/banned-ai-terms.txt" } },
+      { "source": "ai-agents/skills", "target": { "windows": "{home}/.pi/agent/skills" } },
+      { "source": "pi/skills", "target": { "windows": "{home}/.pi/agent/skills" } },
+    ],
+  },
+}

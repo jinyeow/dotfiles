@@ -44,7 +44,7 @@ These are repository paths, so this routing works without runtime-specific impor
 | curl | [`curl/README.md`](curl/README.md); [`curl/curlrc`](curl/curlrc). `setup.ps1` copies it to `~/.curlrc` (re-run after an edit); `setup.sh` symlinks it |
 | Windows Terminal | [`windowsterminal/README.md`](windowsterminal/README.md); [`windowsterminal/settings.json`](windowsterminal/settings.json). Copied, since Windows Terminal writes the live file back |
 | winget packages | [`winget/README.md`](winget/README.md); [`winget/packages.json`](winget/packages.json); [`winget/packages.ps1`](winget/packages.ps1). The Windows package list; the `winget` module only prints the bootstrap command |
-| Setup and installers | [`setup.ps1`](setup.ps1); [`setup.sh`](setup.sh); [`tests/setup.Tests.ps1`](tests/setup.Tests.ps1); [`tests/setup-sh.Tests.ps1`](tests/setup-sh.Tests.ps1) |
+| Setup and installers | [`setup.ps1`](setup.ps1); [`setup.sh`](setup.sh); [`hearth.jsonc`](hearth.jsonc); [`tests/setup.Tests.ps1`](tests/setup.Tests.ps1); [`tests/setup-sh.Tests.ps1`](tests/setup-sh.Tests.ps1) |
 | Agent workflow configuration | [`docs/agents/`](docs/agents/); [`ai-agents/skills/setup-factory/SKILL.md`](ai-agents/skills/setup-factory/SKILL.md) |
 | Claude Code hooks and agents | [`claude/README.md`](claude/README.md); [`ai-agents/AGENTS.md`](ai-agents/AGENTS.md); [`claude/settings.json`](claude/settings.json); [`ai-agents/agents/`](ai-agents/agents/) |
 | Claude Code cloud environments | [`claude/cloud/environments/`](claude/cloud/environments/) |
