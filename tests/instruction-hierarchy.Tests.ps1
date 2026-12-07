@@ -49,6 +49,15 @@ Describe 'repository instruction hierarchy' {
         ($claude -split "`n").Count | Should -BeLessThan 15
     }
 
+    It 'imports the shared conventions in the global Claude adapter by their installed path' {
+        $globalClaude = Get-Content -Raw (Join-Path $script:RepoRoot 'claude/CLAUDE.md')
+
+        # Claude Code resolves a relative import against a symlink's target and a copy's own
+        # folder, so only the installed path loads the file in both cases.
+        $globalClaude | Should -Match '(?m)^@~/\.claude/AGENTS\.md\s*$'
+        $globalClaude | Should -Not -Match '(?m)^@\.\./'
+    }
+
     It 'keeps the agent-skill configuration in docs/agents behind an Agent skills block' {
         $agents = Get-Content -Raw $script:AgentsPath
 

@@ -36,7 +36,7 @@ not download or change the machine.
 | File / Directory | Installed to | Notes |
 |---|---|---|
 | `settings.json` | `~/.claude/settings.json` | Theme, effort level, editor mode, hooks, statusline, sets `model: "opus"` (latest Opus) with per-model effort in `modelSettings` |
-| `CLAUDE.md` | `~/.claude/CLAUDE.md` | Claude-specific instructions; imports `../ai-agents/AGENTS.md` via `@../ai-agents/AGENTS.md` |
+| `CLAUDE.md` | `~/.claude/CLAUDE.md` | Claude-specific instructions; imports the installed `~/.claude/AGENTS.md` via `@~/.claude/AGENTS.md`, which loads whether `CLAUDE.md` is a symlink or a copy |
 | `../ai-agents/AGENTS.md` | `~/.claude/AGENTS.md` | Shared coding conventions (single source). The `codex` module installs the same file to `~/.codex/AGENTS.md` so Claude Code and Codex CLI agree. See `../codex/README.md`. |
 | `../ai-agents/AGENTS.d/` | `~/.claude/AGENTS.d/` | Progressive-disclosure satellite files `AGENTS.md` links out to on demand (e.g. git worktrees, project brain), linked as one directory (a junction on Windows, a symlink on Linux). Also copied to `~/.codex/AGENTS.d/`, and linked to `~/.pi/agent/AGENTS.d/` for Pi's `workspace-wiki.ts` extension. |
 | `statusline-command.sh` | `~/.claude/statusline-command.sh` | Token usage statusline script |

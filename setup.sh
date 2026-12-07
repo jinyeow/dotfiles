@@ -717,7 +717,7 @@ install_claude() {
     fi
     make_symlink "$DOTFILES/claude/settings.json"          "$HOME/.claude/settings.json"
     make_symlink "$DOTFILES/claude/CLAUDE.md"              "$HOME/.claude/CLAUDE.md"
-    # Shared conventions — CLAUDE.md imports this via `@../ai-agents/AGENTS.md` (resolves to ~/.claude/AGENTS.md).
+    # Shared conventions — CLAUDE.md imports this installed path via `@~/.claude/AGENTS.md`.
     make_symlink "$DOTFILES/ai-agents/AGENTS.md" "$HOME/.claude/AGENTS.md"
     # Satellite files AGENTS.md links out to on demand (git worktrees, project brain, commits),
     # linked as one directory so the links resolve live — setup.ps1 junctions the same directory.

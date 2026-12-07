@@ -25,7 +25,7 @@ Two permission postures, one config file:
 Your personal coding conventions live in **`ai-agents/AGENTS.md`**, not here. Both tools
 read the same content:
 
-- Claude Code: `~/.claude/CLAUDE.md` imports it via `@../ai-agents/AGENTS.md`.
+- Claude Code: `~/.claude/CLAUDE.md` imports it via `@~/.claude/AGENTS.md`.
 - Codex: it is installed to `~/.codex/AGENTS.md`, which Codex reads for every project.
 
 So `setup.ps1 -Module codex` copies `ai-agents/AGENTS.md` → `~/.codex/AGENTS.md`. Edit the
