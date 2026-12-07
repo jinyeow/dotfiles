@@ -13,8 +13,7 @@ if (-not $org) { throw "config.json has no 'org'. Copy config.example.json and s
 ```
 
 `--organization $org` goes on every call and is **not** optional: this machine has no `az devops` default
-organisation, so omitting it fails with `--organization must be specified`. `--org` is not accepted by
-`az boards query` either — it fails the same misleading way. If `config.json` is missing, **stop** and tell
+organisation, so omitting it fails with `--organization must be specified`. If `config.json` is missing, **stop** and tell
 the user to copy `config.example.json` (see SKILL.md → Configuration) — do not guess team/iteration values.
 
 If an Azure DevOps MCP server is connected this session, use its tools for all reads/writes; otherwise use the PowerShell `az` blocks below.
