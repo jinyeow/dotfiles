@@ -78,6 +78,21 @@ Two sections — **Blocked** (tagged) and **At-risk** (stalled) — each row: ID
 
 All writes are **confirm-first**:
 
-- **Add / remove `blocked` tag** — read `System.Tags`, edit the semicolon-separated list, write back: `az boards work-item update --id <ID> --fields 'System.Tags=blocked; networking'`.
+- **Add `blocked` tag** — `az boards work-item update --id <ID> --fields 'System.Tags=blocked'`. `--fields` adds the tag to the existing ones.
+- **Remove `blocked` tag** — `--fields` cannot remove a tag, so replace the whole list through REST. Read `System.Tags`, drop `blocked`, then:
+  ```powershell
+  $remaining = 'networking'   # the other tags, semicolon-separated; '' clears every tag
+  $patchFile = Join-Path ([System.IO.Path]::GetTempPath()) "tags-$Id.json"
+  ConvertTo-Json -InputObject @(@{ op = 'replace'; path = '/fields/System.Tags'; value = $remaining }) -Compress |
+      Set-Content -Path $patchFile -Encoding utf8NoBOM
+  $azArgs = @(
+    'rest','--method','patch'
+    '--resource','499b84ac-1321-427f-aa17-267ca6975798'
+    '--headers','Content-Type=application/json-patch+json'
+    '--url', "$org/_apis/wit/workitems/$Id`?api-version=7.1"
+    '--body', "@$patchFile"
+  )
+  az @azArgs -o none
+  ```
 - **Reassign** — `az boards work-item update --id <ID> --fields System.AssignedTo=<upn>`.
 - **Escalate (leave a comment)** — CLI comment support is limited; prefer the MCP server, falling back to REST per SKILL.md's backend order. Note the tier used.

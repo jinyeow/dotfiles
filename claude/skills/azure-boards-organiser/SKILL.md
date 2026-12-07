@@ -58,10 +58,6 @@ $cfg = Get-Content "$HOME/.claude/skills/azure-boards-organiser/config.json" -Ra
 if (-not $cfg.org) { throw "config.json has no 'org'. Copy config.example.json and set it to your organisation URL." }
 ```
 
-> **`--org` is not an accepted abbreviation for `--organization` on `az boards query`.** It fails with the
-> same `--organization must be specified` message as passing nothing, so a typo here looks like a config
-> problem. Always spell it out.
-
 > **Flatten every WIQL here-string before passing it to `az`.** A `--wiql` value containing newlines is
 > truncated at the first one on Windows, so every flag after it — including `--organization` — never reaches
 > `az`. Append `-replace '\s*\r?\n\s*', ' '` to the here-string.
@@ -120,7 +116,7 @@ Pick the backend per operation, in this order:
 | Acceptance Criteria | Microsoft.VSTS.Common.AcceptanceCriteria | HTML field |
 | Description | System.Description | HTML field |
 | Repro Steps | Microsoft.VSTS.TCM.ReproSteps | HTML field (Bug) |
-| Tags | System.Tags | Semicolon-separated |
+| Tags | System.Tags | Semicolon-separated. Writing it with `--fields` adds the tags given and never removes one; see `/blocked-work` for removal. |
 | Created Date | System.CreatedDate | |
 | Changed Date | System.ChangedDate | |
 | Parent | System.Parent | Work item ID of parent. Queryable but **read-only** — set parentage via `az boards work-item relation add --id <child> --relation-type parent --target-id <parent>`, never through `--fields`. |
