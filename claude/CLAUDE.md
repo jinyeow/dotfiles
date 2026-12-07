@@ -1,6 +1,6 @@
 # Claude Code — global user instructions
 
-@../ai-agents/AGENTS.md
+@~/.claude/AGENTS.md
 
 The shared coding conventions live in `ai-agents/AGENTS.md` (imported above), so Claude Code and
 Codex CLI follow the same rules. Everything below is Claude-specific.

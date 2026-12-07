@@ -1088,8 +1088,8 @@ function Install-Claude
         # the link lets those edits land straight in the repo.
         'settings.json' = 'claude\settings.json'
         'CLAUDE.md' = 'claude\CLAUDE.md'
-        # Shared coding conventions. CLAUDE.md imports this via `@../ai-agents/AGENTS.md` (resolves
-        # to ~/.claude/AGENTS.md). The codex module installs the same source to ~/.codex/AGENTS.md.
+        # Shared coding conventions. CLAUDE.md imports this installed path via
+        # `@~/.claude/AGENTS.md`. The codex module installs the same source to ~/.codex/AGENTS.md.
         'AGENTS.md' = 'ai-agents\AGENTS.md'
         'statusline-command.sh' = 'claude\statusline-command.sh'
         # PreToolUse hook wired in settings.json; hard-blocks AI/Claude/Codex/Copilot/co-authored-by
