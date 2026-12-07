@@ -56,7 +56,7 @@ An Azure DevOps Boards tracker needs the organization, the project and the proce
 az boards query --organization <org> --project <project> --wiql "SELECT [System.Id] FROM WorkItems WHERE [System.TeamProject] = '<project>'"
 ```
 
-Done when it exits 0. If it fails, stop and tell the user what's missing: the Azure CLI, its `azure-devops` extension (`az extension add --name azure-devops`), a sign-in (`az login`), or access to the project.
+Done when it exits 0. If it fails, stop and tell the user what's missing: the Azure CLI, its `azure-devops` extension (`az extension add --name azure-devops`), a sign-in (`az login`), or access to the project. A `TF400813` error for a member of the organization usually means a personal Microsoft account sign-in; the template's "Signing in with a personal Microsoft account" section explains it.
 
 **Section B: Label vocabulary.** Always run it: the spec chain needs the approval label even in a repo that never uses `/triage`. `/formalize-spec` publishes a spec with no label, `/critique-spec` adds `ready-for-agent` when the user approves it, and `/formalize-spec` removes it when a spec is amended. Ask exactly one question:
 

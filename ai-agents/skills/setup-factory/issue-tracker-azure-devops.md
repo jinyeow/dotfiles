@@ -24,11 +24,11 @@ Below, `<org>`, `<project>`, `<item-type>` and `<closed>` stand for the four val
 
 ## Rules for every call
 
-- Pass `--organization <org>` on every call, and also `--project <project>` on `az boards query` and `az boards work-item create`. Spell out `--organization`: on `az boards query`, `--org` fails with an error that reads like a sign-in problem.
+- Pass `--organization <org>` on every call, and also `--project <project>` on `az boards query` and `az boards work-item create`.
 - The description and discussion fields hold HTML. Before you write markdown to them, escape `&`, `<` and `>` first. Then wrap paragraphs in `<p>`, headings in `<h2>` or `<h3>`, list items in `<ul><li>`, and code blocks in `<pre><code>`. When you read them, strip the tags.
 - `az boards query` runs flat WIQL only (`FROM WorkItems`), so it cannot follow links. To find children, query `[System.Parent] = <id>`.
 - `System.Parent` is read-only. Set a parent with a relation (see **Make a work item a child of a parent**).
-- Tags are one semicolon-separated field, `System.Tags`. To add or remove a tag, read the field, edit the list, and write the whole list back.
+- Tags are one semicolon-separated field, `System.Tags`. `az boards work-item update --fields "System.Tags=..."` adds the tags you give to the ones already there, and never removes one. To remove a tag, replace the whole list through the REST API (see **Apply / remove labels**).
 
 ## Conventions
 
@@ -39,9 +39,15 @@ Below, `<org>`, `<project>`, `<item-type>` and `<closed>` stand for the four val
 - **Blocking**: a predecessor link. `az boards work-item relation add --organization <org> --id <blocked> --relation-type predecessor --target-id <blocker>`. A work item is unblocked when each of its predecessors is in `<closed>` or `Removed`.
 - **Count open blockers**: `az boards work-item relation show --organization <org> --id <n>` lists the relations with their names. Read each `Predecessor` with **Read a work item** and count those still open.
 - **Comment on a work item**: `az boards work-item update --organization <org> --id <n> --discussion "<html>"`.
-- **Apply / remove labels**: labels are tags. Read `System.Tags`, add or remove the tag, then `az boards work-item update --organization <org> --id <n> --fields "System.Tags=<tag>; <tag>"` with the full list.
+- **Apply / remove labels**: labels are tags.
+  - Apply: `az boards work-item update --organization <org> --id <n> --fields "System.Tags=<tag>"`.
+  - Remove: read `System.Tags` and drop the tag. Write the remaining list (empty to clear every tag) to a file, `patch.json`: `[{"op": "replace", "path": "/fields/System.Tags", "value": "<tag>; <tag>"}]`. Then run `az rest --method patch --resource 499b84ac-1321-427f-aa17-267ca6975798 --headers "Content-Type=application/json-patch+json" --url "<org>_apis/wit/workitems/<n>?api-version=7.1" --body @patch.json`.
 - **Edit the body**: read the description, edit it, then `az boards work-item update --organization <org> --id <n> --description "<html>"`.
 - **Close**: `az boards work-item update --organization <org> --id <n> --state "<closed>" --discussion "<html explanation>"`.
+
+## Signing in with a personal Microsoft account
+
+If `az boards` returns `TF400813: The user '<id>' is not authorized to access this resource` for a member of the organization, check the sign-in. The `azure-devops` extension (seen at 1.0.12) sends `X-VSS-ForceMsaPassThrough: true` on every request. With an `az login` as a personal Microsoft account in an organization backed by Microsoft Entra ID, Azure DevOps then resolves the user as an account outside the organization. `az rest` calls do not send the header, and they work with the same sign-in. Sign in with a work or school account, or try a personal access token (`az devops login --organization <org>`), which has not been tested for this case.
 
 ## Pull requests
 
