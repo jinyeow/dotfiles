@@ -22,13 +22,14 @@ PowerShell 7 profile and prompt for Windows (and Linux where applicable).
 | File | Notes |
 |---|---|
 | `Microsoft.PowerShell_profile.ps1` | Shared profile — used on all machines |
+| `profile-stub.ps1` | The profile stub the installer copies into the profile locations. It dot-sources the shared profile through `$env:DOTFILES` |
 | `Profile/Set-Prompt.ps1` | Prompt definition (jj/git + Azure context) |
 | `Profile/AzCliAccount.ps1` | Azure CLI named-profile switch (`azs`) — defines functions only; the profile calls `Restore-AzActiveProfile` in Phase 1 |
 | `PSScriptAnalyzerSettings.Personal.psd1` | PSScriptAnalyzer template for personal projects. It sets Allman statement braces and 4-space indentation, and keeps scriptblock arguments (`ForEach-Object {`) on the same line. Copy it into a project root as `PSScriptAnalyzerSettings.psd1`, or pass it with `-Settings` to `Invoke-ScriptAnalyzer` or `Invoke-Formatter`. Tested by `tests/pssa-personal-settings.Tests.ps1` |
 | `Modules/StagingNote/` | `note` capture into the Staging Obsidian vault. A module that autoloads on first use; the profile does not load it |
 
-The installer generates a stub at `~/Documents/PowerShell/Microsoft.PowerShell_profile.ps1`
-that dot-sources the repo file — changes are live immediately without re-running setup.
+The installer copies `profile-stub.ps1` to `~/Documents/PowerShell/Microsoft.PowerShell_profile.ps1`.
+The stub dot-sources the repo file — changes are live immediately without re-running setup.
 
 ## Scripts (`Scripts/`)
 
@@ -241,7 +242,7 @@ behaviour (work git identity, Azure subscription) is handled at other layers:
 ./setup.ps1 -Module powershell
 ```
 
-Stubs the profile into the pwsh 7 and VSCode profile locations (both under
+Copies `profile-stub.ps1` into the pwsh 7 and VSCode profile locations (both under
 `~/Documents/PowerShell/`) and junctions `~/Documents/PowerShell/Profile` →
 `powershell/Profile/`. Windows PowerShell 5.1 is **not** targeted — the shared
 profile is `#Requires -Version 7`. The installer warns about (but never deletes)

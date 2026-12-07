@@ -1386,6 +1386,50 @@ Describe 'setup.ps1 psmux module' {
     }
 }
 
+Describe 'setup.ps1 powershell module profile stub' {
+    BeforeAll {
+        $script:StubSource = Join-Path (Split-Path $PSScriptRoot -Parent) 'powershell' 'profile-stub.ps1'
+    }
+
+    It 'loads the shared profile from $env:DOTFILES' {
+        $tmpRepo = Join-Path ([IO.Path]::GetTempPath()) ('setup-profile-stub-' + [guid]::NewGuid())
+        New-Item -ItemType Directory -Path (Join-Path $tmpRepo 'powershell') -Force | Out-Null
+        Set-Content -Path (Join-Path $tmpRepo 'powershell' 'Microsoft.PowerShell_profile.ps1') -Value '$script:SharedProfileLoaded = $true'
+        $origDotfiles = $env:DOTFILES
+        try
+        {
+            $env:DOTFILES = $tmpRepo
+            $script:SharedProfileLoaded = $false
+            . $script:StubSource
+            $script:SharedProfileLoaded | Should -BeTrue
+        }
+        finally
+        {
+            $env:DOTFILES = $origDotfiles
+            Remove-Item -Path $tmpRepo -Recurse -Force -ErrorAction SilentlyContinue
+        }
+    }
+
+    Context 'install (dot-sourced in -DryRun, copy mocked)' -Skip:(-not $IsWindows) {
+        BeforeAll {
+            . $script:SetupScript -Module bogus -DryRun *>$null
+            Mock Copy-Dotfile {}
+            Mock New-Junction {}
+        }
+
+        It 'copies the repo stub to the <Name> profile' -ForEach @(
+            @{ Name = 'pwsh 7'; File = 'Microsoft.PowerShell_profile.ps1' }
+            @{ Name = 'VSCode'; File = 'Microsoft.VSCode_profile.ps1' }
+        ) {
+            Install-PowerShell *>$null
+            $expectedDest = Join-Path ([Environment]::GetFolderPath('MyDocuments')) 'PowerShell' $File
+            Should -Invoke Copy-Dotfile -Times 1 -Exactly -ParameterFilter {
+                $Source -eq $script:StubSource -and $Dest -eq $expectedDest
+            }
+        }
+    }
+}
+
 Describe 'setup.ps1 zellij/yazi -Backup mode' {
     It 'does not create the Zellij config parent directory during -Backup' {
         # Regression: the parent-dir mkdir ahead of New-Junction only checked -DryRun, not
