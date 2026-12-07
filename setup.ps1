@@ -4,9 +4,9 @@
     Install dotfiles on Windows.
 
 .DESCRIPTION
-    Creates junctions, stubs, or copies to wire the dotfiles repo into the
-    correct OS locations. Safe to re-run — existing targets are backed up
-    before being replaced.
+    Installs tools and sets machine state, and runs hearth
+    (https://github.com/jinyeow/hearth) to place each module's files from hearth.jsonc.
+    Safe to re-run: hearth apply --backup keeps a copy of each target it replaces.
 
 .PARAMETER Module
     One or more modules to install: neovim, vim, powershell, git, bash, tig, tmux, zellij, psmux, herdr, yazi, curl, claude, codex, pi, ai-agents, context7, fastmail, langservers, biceptools, bicep, azurecli, azuremcp, lazygit, windowsterminal, bat, vscode, winget, all.
@@ -16,19 +16,13 @@
     Optional when -CleanBackups is specified.
 
 .PARAMETER DryRun
-    Preview what would happen without making any changes.
-
-.PARAMETER Backup
-    Reverse-sync: pull each module's live copied files (e.g. ~/.claude/CLAUDE.md)
-    back INTO the repo, capturing drift before a normal run would overwrite them.
-    Only copied files are synced — junctions and stubs reference the repo directly
-    and cannot drift, so they are skipped. Git is the review/safety net: nothing is
-    overwritten silently — inspect with `git diff` and commit what you want to keep.
+    Preview what would happen without making any changes. Runs hearth plan instead of hearth apply.
 
 .PARAMETER CleanBackups
     Remove old backup files (.bak.TIMESTAMP) left by previous runs. A backup that is a
     symlink or junction holds no content, so it is always removed, even with -KeepBackups 0
-    and -MaxBackupAgeDays 0. Setup no longer makes such backups: it removes a link it replaces.
+    and -MaxBackupAgeDays 0. Older runs of setup made these backups; hearth keeps its own backups
+    under its State folder.
 
 .PARAMETER KeepBackups
     When -CleanBackups is set: keep this many of the most recent backups per file. Default: 5. 0 = no limit.
@@ -40,8 +34,6 @@
     .\setup.ps1 -Module neovim,powershell
     .\setup.ps1 -Module git
     .\setup.ps1 -Module all -DryRun
-    .\setup.ps1 -Module claude -Backup
-    .\setup.ps1 -Module all -Backup -DryRun
     .\setup.ps1 -CleanBackups
     .\setup.ps1 -CleanBackups -KeepBackups 3
     .\setup.ps1 -Module git -CleanBackups -MaxBackupAgeDays 30
@@ -51,7 +43,6 @@ param(
 
     [switch] $DryRun,
 
-    [switch] $Backup,
 
     [switch] $CleanBackups,
     [int] $KeepBackups = 5,
@@ -74,10 +65,9 @@ if ($Module -contains 'all')
 {
     # 'herdr' MUST come after 'claude' and 'codex': it runs `herdr integration install <agent>`,
     # which writes a hook registration into each agent's settings. claude's registration lands in
-    # ~/.claude/settings.json — a file the claude module SYMLINKS to the repo. If herdr ran first,
-    # that write would create a real settings.json, then the claude module's symlink would back it
-    # up and replace it, silently dropping the herdr block. Running herdr last means it writes
-    # through the already-established symlink into the repo file, so the block survives.
+    # ~/.claude/settings.json, a file hearth places for the claude module. If herdr ran first on a
+    # new machine, hearth would find a settings.json it does not manage and skip it, so the
+    # claude module's own settings would never be placed.
     #
     # 'langservers' comes after 'winget': it installs npm packages through Volta, which is part of
     # the curated winget set (Volta.Volta in winget/packages.json), so the order encodes the
@@ -119,10 +109,8 @@ function Remove-Link ([IO.FileSystemInfo]$Item)
     Remove-Item -LiteralPath $Item.FullName -Force
 }
 
-# Returns the backup path it moved $Path to, so a caller that goes on to attempt something
-# risky (e.g. New-FileSymlink's New-Item) can restore the original on failure. Returns $null
-# when there was nothing to back up, the link was a dangling reparse point (removed, no content
-# to restore), or -DryRun (nothing was actually moved).
+# Returns the backup path it moved $Path to. Returns $null when there was nothing to back up,
+# the path was a link (removed, no content to restore), or -DryRun (nothing was actually moved).
 function Backup-Existing ([string]$Path)
 {
     # Test-Path resolves reparse points, so a symlink/junction whose target no longer exists
@@ -152,262 +140,31 @@ function Backup-Existing ([string]$Path)
     return $backup
 }
 
-# Resolve a link's stored target for comparisons. Relative targets are relative to the
-# link's parent, not the setup process CWD. A malformed target fails closed so callers
-# preserve the existing entry rather than treating it as repository-managed.
-function Resolve-LinkTargetPath ([string]$Link, [string]$Target)
+# Places a module's files from hearth.jsonc with hearth (https://github.com/jinyeow/hearth).
+# -DryRun runs `hearth plan`, which exits 2 when it lists changes.
+function Invoke-HearthApply ([string]$HearthModule)
 {
-    if ([string]::IsNullOrWhiteSpace($Target)) { return $null }
-    try
+    if (-not (Get-Command -Name hearth -ErrorAction Ignore))
     {
-        $candidate = if ([IO.Path]::IsPathRooted($Target))
-        {
-            $Target
-        }
-        else
-        {
-            Join-Path (Split-Path -Parent $Link) $Target
-        }
-        return [IO.Path]::GetFullPath($candidate)
-    }
-    catch
-    {
-        return $null
-    }
-}
-
-# Directory junction — works cross-volume, no elevation required.
-function New-Junction ([string]$Link, [string]$Target)
-{
-    if ($Backup) { Write-Info "Skipped (linked, no drift):  $Link"; return }
-    if (-not (Test-Path $Target -PathType Container))
-    {
-        Write-Fail "Source directory not found: $Target"; return
-    }
-
-    # Idempotent: if the link already exists as a junction pointing at $Target, leave it.
-    # Without this, re-running a module removes and recreates the link on every run.
-    # Get-Item is deliberate: Test-Path follows links and misses dangling managed entries.
-    $existing = Get-Item -LiteralPath $Link -Force -ErrorAction SilentlyContinue
-    if ($existing)
-    {
-        if ($existing.Attributes -band [IO.FileAttributes]::ReparsePoint)
-        {
-            $curTarget = if ($existing.LinkTarget) { $existing.LinkTarget } else { @($existing.Target)[0] }
-            if ($curTarget)
-            {
-                $a = Resolve-LinkTargetPath -Link $Link -Target $curTarget
-                $b = Resolve-LinkTargetPath -Link $Link -Target $Target
-                if ($a -and $b -and [string]::Equals($a.TrimEnd('\'), $b.TrimEnd('\'), [StringComparison]::OrdinalIgnoreCase))
-                {
-                    Write-Ok "Junction:   $Link (already current)"
-                    return
-                }
-            }
-        }
-    }
-
-    if ($DryRun) { Write-Info "[DRY RUN] junction $Link -> $Target"; return }
-
-    $null = Backup-Existing $Link
-    New-Item -ItemType Junction -Path $Link -Target $Target | Out-Null
-    Write-Ok "Junction:   $Link"
-    Write-Ok "         -> $Target"
-}
-
-# File symlink — the live file points at the repo file, so edits flow both ways and there is
-# no drift. Needs Developer Mode (or elevation) on Windows for non-elevated creation; junctions
-# can't link files, only directories. With -Backup there is nothing to capture (linked), so skip.
-# Replace only an installer-managed whole-directory link. Real directories, files, external links,
-# and malformed links are user-owned/unknown and must remain untouched. Historical roots are
-# compared lexically so dangling links remain safely repairable after a source move.
-function New-ManagedDirectoryJunction ([string]$Link, [string]$Target, [string[]]$HistoricalTargets)
-{
-    if ($Backup) { Write-Info "Skipped (linked, no drift):  $Link"; return }
-    if (-not (Test-Path $Target -PathType Container))
-    {
-        Write-Fail "Source directory not found: $Target"; return
-    }
-
-    $existing = Get-Item -LiteralPath $Link -Force -ErrorAction SilentlyContinue
-    if ($existing)
-    {
-        if (-not ($existing.Attributes -band [IO.FileAttributes]::ReparsePoint))
-        {
-            Write-Warn "Preserved unmanaged directory: $Link"
-            return
-        }
-        $curTarget = if ($existing.LinkTarget) { $existing.LinkTarget } else { @($existing.Target)[0] }
-        $resolvedCurrent = Resolve-LinkTargetPath -Link $Link -Target $curTarget
-        $managed = $false
-        foreach ($candidate in @($Target) + @($HistoricalTargets))
-        {
-            $resolvedCandidate = Resolve-LinkTargetPath -Link $Link -Target $candidate
-            if ($resolvedCurrent -and $resolvedCandidate -and
-                [string]::Equals($resolvedCurrent.TrimEnd('\', '/'), $resolvedCandidate.TrimEnd('\', '/'), [StringComparison]::OrdinalIgnoreCase))
-            {
-                $managed = $true
-                if ([string]::Equals($resolvedCurrent.TrimEnd('\', '/'), $resolvedCandidate.TrimEnd('\', '/'), [StringComparison]::OrdinalIgnoreCase) -and
-                    [string]::Equals($resolvedCandidate.TrimEnd('\', '/'), (Resolve-LinkTargetPath -Link $Link -Target $Target).TrimEnd('\', '/'), [StringComparison]::OrdinalIgnoreCase))
-                {
-                    Write-Ok "Junction:   $Link (already current)"
-                    return
-                }
-                break
-            }
-        }
-        if (-not $managed)
-        {
-            if ($resolvedCurrent -and -not (Test-Path -LiteralPath $resolvedCurrent))
-            {
-                Write-Warn "Preserved unmanaged directory link (target missing): $Link"
-            }
-            else
-            {
-                Write-Warn "Preserved unmanaged directory link: $Link"
-            }
-            return
-        }
-    }
-
-    if ($DryRun) { Write-Info "[DRY RUN] junction $Link -> $Target"; return }
-    if ($existing) { Remove-Item -LiteralPath $Link -Force }
-    $dir = Split-Path $Link
-    if (-not (Test-Path $dir)) { New-Item -ItemType Directory -Path $dir -Force | Out-Null }
-    New-Item -ItemType Junction -Path $Link -Target $Target | Out-Null
-    Write-Ok "Junction:   $Link"
-    Write-Ok "         -> $Target"
-}
-
-function New-FileSymlink ([string]$Link, [string]$Target)
-{
-    if ($Backup) { Write-Info "Skipped (linked, no drift):  $Link"; return }
-    if (-not (Test-Path $Target -PathType Leaf))
-    {
-        Write-Fail "Source file not found: $Target"; return
-    }
-
-    # Idempotent: leave an existing symlink that already points at $Target.
-    # Get-Item is deliberate: Test-Path follows links and misses dangling entries.
-    $existing = Get-Item -LiteralPath $Link -Force -ErrorAction SilentlyContinue
-    if ($existing)
-    {
-        if ($existing.Attributes -band [IO.FileAttributes]::ReparsePoint)
-        {
-            $curTarget = if ($existing.LinkTarget) { $existing.LinkTarget } else { @($existing.Target)[0] }
-            if ($curTarget)
-            {
-                $a = Resolve-LinkTargetPath -Link $Link -Target $curTarget
-                $b = Resolve-LinkTargetPath -Link $Link -Target $Target
-                if ($a -and $b -and [string]::Equals($a, $b, [StringComparison]::OrdinalIgnoreCase))
-                {
-                    Write-Ok "Symlink:    $Link (already current)"
-                    return
-                }
-            }
-        }
-    }
-
-    if ($DryRun) { Write-Info "[DRY RUN] symlink $Link -> $Target"; return }
-
-    $dir = Split-Path $Link
-    if (-not (Test-Path $dir)) { New-Item -ItemType Directory -Path $dir -Force | Out-Null }
-    $backupPath = Backup-Existing $Link
-    try
-    {
-        New-Item -ItemType SymbolicLink -Path $Link -Target $Target -ErrorAction Stop | Out-Null
-    }
-    catch
-    {
-        Write-Fail "Symlink failed for $Link ($($_.Exception.Message)). Enable Developer Mode (Settings > For developers) or run elevated."
-        # Backup-Existing already moved the live file out of the way before this attempt — if we
-        # don't move it back, a failed symlink (no Developer Mode) leaves the user's real config
-        # renamed to a .bak file with nothing in its place.
-        if ($backupPath -and (Test-Path -LiteralPath $backupPath))
-        {
-            Move-Item -LiteralPath $backupPath -Destination $Link -Force
-            Write-Warn "Restored original:  $Link"
-        }
+        Write-Fail "hearth not found on PATH, so the $HearthModule files were not placed."
+        Write-Fail '        Install it: https://github.com/jinyeow/hearth#install'
         return
     }
-    Write-Ok "Symlink:    $Link"
-    Write-Ok "         -> $Target"
-}
-
-# File copy — simple, always works cross-volume.
-# Re-run the installer to pick up changes from the repo.
-# With -Backup, runs in reverse: pulls the live copy ($Dest) back into the repo ($Source).
-function Copy-Dotfile ([string]$Dest, [string]$Source)
-{
-    if ($Backup)
+    $verb = $DryRun ? 'plan' : 'apply'
+    $hearthArgs = @($verb, $HearthModule, '--repo', $Dotfiles)
+    if (-not $DryRun) { $hearthArgs += '--backup' }
+    & hearth @hearthArgs | Out-Host
+    $exitCode = $LASTEXITCODE
+    if ($exitCode -eq 0 -or ($DryRun -and $exitCode -eq 2)) { return }
+    if ($exitCode -eq 3)
     {
-        # Reverse-sync: live copy ($Dest) -> repo ($Source). Only copied files drift
-        # (junctions/stubs point at the repo), so this is where drift is captured. Git is
-        # the review/safety net — no .bak is written into the repo. Review with `git diff`.
-        if (-not (Test-Path $Dest))
-        {
-            Write-Warn "No live file to back up: $Dest"; return
-        }
-        if ($DryRun) { Write-Info "[DRY RUN] backup (live -> repo) $Dest -> $Source"; return }
-        Copy-Item -Path $Dest -Destination $Source -Force
-        Write-Ok "Backed up:  $Dest"
-        Write-Ok "         -> $Source"
+        Write-Warn "hearth skipped $HearthModule targets it does not manage yet, or found a Conflict."
+        Write-Warn "        Review: hearth plan $HearthModule"
+        Write-Warn "        Keep the live files: hearth import $HearthModule"
+        Write-Warn "        Replace them: hearth apply $HearthModule --force --backup"
         return
     }
-    if (-not (Test-Path $Source))
-    {
-        Write-Fail "Source file not found: $Source"; return
-    }
-    $dir = Split-Path $Dest
-    if (-not (Test-Path $dir))
-    {
-        if ($DryRun)
-        {
-            Write-Info "[DRY RUN] would create: $dir"
-        }
-        else
-        {
-            New-Item -ItemType Directory -Path $dir -Force | Out-Null
-            Write-Info "Created:    $dir"
-        }
-    }
-    if ($DryRun) { Write-Info "[DRY RUN] copy $Source -> $Dest"; return }
-
-    $null = Backup-Existing $Dest
-    Copy-Item -Path $Source -Destination $Dest -Force
-    Write-Ok "Copied:     $Dest"
-    Write-Warn "(Re-run setup.ps1 after editing this file in the repo)"
-}
-
-# Git [include] stub — installs a gitconfig that includes the real file from the
-# repo via git's native include mechanism. Works cross-volume; changes are live.
-function New-GitIncludeStub ([string]$StubPath, [string]$RealSource)
-{
-    if ($Backup) { Write-Info "Skipped (stub, no drift):    $StubPath"; return }
-    if (-not (Test-Path $RealSource))
-    {
-        Write-Fail "Source file not found: $RealSource"; return
-    }
-    $dir = Split-Path $StubPath
-    if (-not (Test-Path $dir))
-    {
-        if (-not $DryRun) { New-Item -ItemType Directory -Path $dir -Force | Out-Null }
-        Write-Info "Created:    $dir"
-    }
-    # Git config paths use forward slashes on all platforms.
-    $fwdSlashSource = $RealSource.Replace('\', '/')
-    $content = @"
-; Auto-generated by setup.ps1 — do not edit directly.
-; Edit the source file in the dotfiles repo.
-[include]
-    path = $fwdSlashSource
-"@
-    if ($DryRun) { Write-Info "[DRY RUN] git-include stub $StubPath -> $RealSource"; return }
-
-    $null = Backup-Existing $StubPath
-    Set-Content -Path $StubPath -Value $content -Encoding UTF8
-    Write-Ok "Git stub:   $StubPath"
-    Write-Ok "         -> $RealSource"
+    Write-Fail "hearth $verb $HearthModule failed (exit $exitCode)."
 }
 
 # ── Modules ───────────────────────────────────────────────────────────────────
@@ -416,58 +173,7 @@ function Install-Git
 {
     Write-Host ''
     Write-Info '=== Git ==='
-
-    # ~/.gitconfig — stub that [include]s the repo file; cross-volume, always live.
-    $params = @{
-        StubPath = Join-Path $env:USERPROFILE '.gitconfig'
-        RealSource = Join-Path $Dotfiles 'git\gitconfig'
-    }
-    New-GitIncludeStub @params
-
-    # ~/.gitconfig-work — loaded by the [includeIf] blocks in ~/.gitconfig.local.
-    $params = @{
-        StubPath = Join-Path $env:USERPROFILE '.gitconfig-work'
-        RealSource = Join-Path $Dotfiles 'git\gitconfig-work'
-    }
-    New-GitIncludeStub @params
-
-    # ~/.gitignore — global ignore file. Copied (not a git [include] stub): gitignore
-    # has no include mechanism, so git would read the stub text as ignore patterns.
-    $params = @{
-        Dest = Join-Path $env:USERPROFILE '.gitignore'
-        Source = Join-Path $Dotfiles 'git\gitignore'
-    }
-    Copy-Dotfile @params
-
-    # ~/.gitignore-work — extra ignore patterns for work repos (overrides core.excludesFile via gitconfig-work).
-    $params = @{
-        Dest = Join-Path $env:USERPROFILE '.gitignore-work'
-        Source = Join-Path $Dotfiles 'git\gitignore-work'
-    }
-    Copy-Dotfile @params
-
-    # ~/.gitmessage — commit message template.
-    $params = @{
-        Dest = Join-Path $env:USERPROFILE '.gitmessage'
-        Source = Join-Path $Dotfiles 'git\gitmessage'
-    }
-    Copy-Dotfile @params
-
-    # ~/.gitattributes — global attributes (core.attributesfile in gitconfig).
-    $params = @{
-        Dest = Join-Path $env:USERPROFILE '.gitattributes'
-        Source = Join-Path $Dotfiles 'git\gitattributes'
-    }
-    Copy-Dotfile @params
-
-    # ~/.git_templates — the global hook scripts. Each [hook "dotfiles-<event>"] stanza in
-    # gitconfig runs ~/.git_templates/hooks/<event> (config-based hooks, Git >= 2.54).
-    $params = @{
-        Link = Join-Path $env:USERPROFILE '.git_templates'
-        Target = Join-Path $Dotfiles 'git\templates'
-    }
-    New-Junction @params
-
+    Invoke-HearthApply git
     Test-GitHookSupport
 }
 
@@ -505,25 +211,14 @@ function Install-Neovim
 {
     Write-Host ''
     Write-Info '=== Neovim ==='
-    # Honour XDG_CONFIG_HOME if set (the PowerShell profile exports it as ~/.config).
-    $configBase = if ($env:XDG_CONFIG_HOME) { $env:XDG_CONFIG_HOME } else { $env:LOCALAPPDATA }
-    $params = @{
-        Link = Join-Path $configBase 'nvim'
-        Target = Join-Path $Dotfiles 'nvim'
-    }
-    New-Junction @params
+    Invoke-HearthApply neovim
 }
 
 function Install-Vim
 {
     Write-Host ''
     Write-Info '=== Vim ==='
-    # vimrc lives inside vim/ so Vim finds it at ~/vimfiles/vimrc automatically.
-    $params = @{
-        Link = Join-Path $env:USERPROFILE 'vimfiles'
-        Target = Join-Path $Dotfiles 'vim'
-    }
-    New-Junction @params
+    Invoke-HearthApply vim
 }
 
 function Install-PowerShell
@@ -531,13 +226,10 @@ function Install-PowerShell
     Write-Host ''
     Write-Info '=== PowerShell ==='
 
-    # The profile stubs are copies of a static repo file that sources the repo, and Profile\ is a
-    # junction, so a backup run has nothing to capture here.
-    if ($Backup) { Write-Info 'PowerShell is stub + junction — no copied files to back up.'; return }
 
     $docs = [Environment]::GetFolderPath('MyDocuments')
 
-    # Persist the dotfiles root as a user-scoped env var so the stub below can
+    # Persist the dotfiles root as a user-scoped env var so the profile stub can
     # resolve it at load time rather than baking an absolute path into the file.
     # Re-running setup.ps1 is all that's needed if the repo moves.
     if ($DryRun)
@@ -550,17 +242,11 @@ function Install-PowerShell
         Write-Ok "Env var:    DOTFILES = $Dotfiles  (User scope)"
     }
 
-    # Copy the repo's stub into the PS7 + VSCode profile locations, BOTH under Documents\PowerShell\.
-    # VSCode's PowerShell extension finds and starts the installed pwsh 7 on its own, so its
-    # profile is Microsoft.VSCode_profile.ps1 there, not under WindowsPowerShell.
-    # The shared profile is pwsh-7-only (#Requires -Version 7), so Windows PowerShell 5.1 is
-    # intentionally NOT targeted — see the orphaned-stub warning below and powershell/README.md.
-    # The stub resolves the repo path via $env:DOTFILES at load time — no hardcoded path.
-    $stubSource = Join-Path $Dotfiles 'powershell\profile-stub.ps1'
-    foreach ($profileFile in 'Microsoft.PowerShell_profile.ps1', 'Microsoft.VSCode_profile.ps1')
-    {
-        Copy-Dotfile -Dest (Join-Path $docs "PowerShell\$profileFile") -Source $stubSource
-    }
+    # hearth copies powershell/profile-stub.ps1 into the pwsh 7 and VSCode profile locations,
+    # both under Documents\PowerShell\, and powershell/Profile beside them. The shared profile is
+    # pwsh-7-only (#Requires -Version 7), so Windows PowerShell 5.1 is intentionally NOT targeted:
+    # see the orphaned-stub warning below and powershell/README.md.
+    Invoke-HearthApply powershell
 
     # Warn about orphaned Windows PowerShell 5.1 stubs left by older installer runs. A PS5 stub
     # dot-sourcing the pwsh-7-only shared profile fails on load (#Requires -Version 7). We do NOT
@@ -583,13 +269,6 @@ function Install-PowerShell
         }
     }
 
-    # Junction the Profile\ subdirectory (contains Set-Prompt.ps1)
-    $profileDirSrc = Join-Path $Dotfiles 'powershell\Profile'
-    $profileDirDest = Join-Path $docs 'PowerShell\Profile'
-    if (Test-Path $profileDirSrc -PathType Container)
-    {
-        New-Junction -Link $profileDirDest -Target $profileDirSrc
-    }
 }
 
 function Install-Bash
@@ -603,16 +282,7 @@ function Install-Tig
 {
     Write-Host ''
     Write-Info '=== Tig ==='
-    $params = @{
-        Dest = Join-Path $env:USERPROFILE '.tigrc'
-        Source = Join-Path $Dotfiles 'tig\tigrc'
-    }
-    Copy-Dotfile @params
-    $params = @{
-        Dest = Join-Path $env:USERPROFILE '.tigrc.vim'
-        Source = Join-Path $Dotfiles 'tig\tigrc.vim'
-    }
-    Copy-Dotfile @params
+    Invoke-HearthApply tig
 }
 
 function Install-Tmux
@@ -626,40 +296,14 @@ function Install-Zellij
 {
     Write-Host ''
     Write-Info '=== Zellij ==='
-    # Windows-native path: %APPDATA%\Zellij\config\ (https://zellij.dev/documentation/configuration.html)
-    # Zellij does not document XDG support on Windows, so we always use APPDATA here.
-    $zellijConfig = Join-Path $env:APPDATA 'Zellij\config'
-    $zellijParent = Join-Path $env:APPDATA 'Zellij'
-    # -Backup is a reverse-sync (live -> repo) that never touches the live side, and
-    # New-Junction itself skips under -Backup — but this mkdir ran unconditionally ahead of
-    # that check, so a -Backup run could still mutate the filesystem. Guard it here too.
-    if (-not (Test-Path $zellijParent) -and -not $Backup)
-    {
-        if ($DryRun)
-        {
-            Write-Info "[DRY RUN] would create: $zellijParent"
-        }
-        else
-        {
-            New-Item -ItemType Directory -Path $zellijParent -Force | Out-Null
-            Write-Info "Created:    $zellijParent"
-        }
-    }
-    $params = @{
-        Link = $zellijConfig
-        Target = Join-Path $Dotfiles 'zellij'
-    }
-    New-Junction @params
+    Invoke-HearthApply zellij
 }
 
 function Install-Psmux
 {
     Write-Host ''
     Write-Info '=== psmux (native-Windows tmux) ==='
-    # psmux auto-loads ~/.psmux.conf (verified: it wins over ~/.tmux.conf). Symlink so edits
-    # flow both ways with the repo; needs Developer Mode (see New-FileSymlink).
-    New-FileSymlink -Link (Join-Path $env:USERPROFILE '.psmux.conf') -Target (Join-Path $Dotfiles 'psmux\psmux.conf')
-
+    Invoke-HearthApply psmux
     if (-not (Get-Command -Name psmux -ErrorAction Ignore))
     {
         Write-Warn 'psmux not found. Install with: winget install marlocarlo.psmux'
@@ -667,48 +311,6 @@ function Install-Psmux
     else
     {
         Write-Ok 'psmux is installed.'
-    }
-
-    # Plugins (resurrect/continuum) are vendored + SHA-pinned in the repo (psmux/plugins/ — see its
-    # README) and COPIED into ~/.psmux/plugins/. psmux.conf `source-file`s each plugin.conf directly
-    # (no PPM, no network, no namespace-hijack surface). Copied, NOT junctioned: psmux-continuum
-    # rewrites its own scripts/ dir at load, so a junction would mutate the committed repo.
-    # -Backup is a reverse-sync (live -> repo); these are forward (repo -> live) copies with
-    # nothing to reverse-sync, so skip the whole loop rather than forward-copying during a
-    # -Backup run.
-    if ($Backup)
-    {
-        Write-Info 'Skipped (vendored copy, no drift):  ~/.psmux/plugins'
-        return
-    }
-    $pluginsSrc = Join-Path $Dotfiles 'psmux\plugins'
-    $pluginsDst = Join-Path $env:USERPROFILE '.psmux\plugins'
-    if (-not (Test-Path $pluginsDst))
-    {
-        if ($DryRun)
-        {
-            Write-Info "[DRY RUN] would create: $pluginsDst"
-        }
-        else
-        {
-            New-Item -ItemType Directory -Path $pluginsDst -Force | Out-Null
-            Write-Info "Created:    $pluginsDst"
-        }
-    }
-    $plugins = Get-ChildItem -Path $pluginsSrc -Directory -ErrorAction SilentlyContinue
-    if ($plugins)
-    {
-        foreach ($plugin in $plugins)
-        {
-            $dest = Join-Path $pluginsDst $plugin.Name
-            if ($DryRun) { Write-Info "[DRY RUN] copy plugin $($plugin.Name) -> $dest"; continue }
-            Copy-Item -Path $plugin.FullName -Destination $pluginsDst -Recurse -Force
-            Write-Ok "Plugin:     $dest (vendored, pinned)"
-        }
-    }
-    else
-    {
-        Write-Info 'No vendored plugins found (psmux/plugins/ is empty).'
     }
 }
 
@@ -720,26 +322,7 @@ function Install-Herdr
     # (verified from the server log's own path output) — it does not use %APPDATA%.
     # Only config.toml is linked, NOT the whole directory: herdr keeps its runtime
     # state (session.json, herdr.sock, *.log) alongside it, which must stay untracked.
-    $herdrConfig = Join-Path $env:USERPROFILE '.config\herdr'
-    # -Backup is a reverse-sync (live -> repo) and must never mutate the live side;
-    # New-FileSymlink skips under -Backup, so guard the mkdir the same way (mirrors Install-Zellij).
-    if (-not (Test-Path $herdrConfig) -and -not $Backup)
-    {
-        if ($DryRun)
-        {
-            Write-Info "[DRY RUN] would create: $herdrConfig"
-        }
-        else
-        {
-            New-Item -ItemType Directory -Path $herdrConfig -Force | Out-Null
-            Write-Info "Created:    $herdrConfig"
-        }
-    }
-    $params = @{
-        Link = Join-Path $herdrConfig 'config.toml'
-        Target = Join-Path $Dotfiles 'herdr\config.toml'
-    }
-    New-FileSymlink @params
+    Invoke-HearthApply herdr
 
     if (-not (Get-Command -Name herdr -ErrorAction Ignore))
     {
@@ -760,7 +343,6 @@ function Install-Herdr
         foreach ($agent in @('claude', 'codex'))
         {
             if (-not (Get-Command -Name $agent -ErrorAction Ignore)) { continue }
-            if ($Backup) { continue }  # reverse-sync must never mutate the live side
             if ($DryRun)
             {
                 Write-Info "[DRY RUN] herdr integration install $agent"
@@ -783,28 +365,7 @@ function Install-Yazi
 {
     Write-Host ''
     Write-Info '=== Yazi ==='
-    $yaziConfig = Join-Path $env:APPDATA 'yazi\config'
-    $yaziParent = Join-Path $env:APPDATA 'yazi'
-    # -Backup is a reverse-sync (live -> repo) that never touches the live side, and
-    # New-Junction itself skips under -Backup — but this mkdir ran unconditionally ahead of
-    # that check, so a -Backup run could still mutate the filesystem. Guard it here too.
-    if (-not (Test-Path $yaziParent) -and -not $Backup)
-    {
-        if ($DryRun)
-        {
-            Write-Info "[DRY RUN] would create: $yaziParent"
-        }
-        else
-        {
-            New-Item -ItemType Directory -Path $yaziParent -Force | Out-Null
-            Write-Info "Created:    $yaziParent"
-        }
-    }
-    $params = @{
-        Link = $yaziConfig
-        Target = Join-Path $Dotfiles 'yazi'
-    }
-    New-Junction @params
+    Invoke-HearthApply yazi
     if (-not (Get-Command -Name yazi -ErrorAction Ignore))
     {
         Write-Warn 'yazi not found. Install with: winget install sxyazi.yazi'
@@ -822,11 +383,7 @@ function Install-Curl
 {
     Write-Host ''
     Write-Info '=== Curl ==='
-    $params = @{
-        Dest = Join-Path $env:USERPROFILE '.curlrc'
-        Source = Join-Path $Dotfiles 'curl\curlrc'
-    }
-    Copy-Dotfile @params
+    Invoke-HearthApply curl
 }
 
 function Install-WindowsTerminal
@@ -839,11 +396,7 @@ function Install-WindowsTerminal
         Write-Warn 'Windows Terminal not found — skipping.'
         return
     }
-    $params = @{
-        Dest = Join-Path $wtState 'settings.json'
-        Source = Join-Path $Dotfiles 'windowsterminal\settings.json'
-    }
-    Copy-Dotfile @params
+    Invoke-HearthApply windowsterminal
 }
 
 function Install-Lazygit
@@ -907,14 +460,6 @@ function Install-Bat
         return
     }
     Write-Ok 'bat is installed.'
-
-    # -Backup is a reverse live -> repo sync (see Copy-Dotfile); there is nothing here to
-    # pull back into the repo (themes are fetched content, not tracked), so skip entirely.
-    if ($Backup)
-    {
-        Write-Info 'Backup mode — skipping theme provisioning.'
-        return
-    }
 
     Install-BatCatppuccinTheme -BatCmd $batCmd
 }
@@ -1054,160 +599,14 @@ function Install-Claude
 {
     Write-Host ''
     Write-Info '=== Claude Code ==='
-    if ($Backup)
-    {
-        Write-Info 'Backup mode — skipping Claude installation and projection.'
-        return
-    }
     if (-not (Confirm-ClaudeCli)) { return }
-    $claudeDir = Join-Path $env:USERPROFILE '.claude'
-    # Symlink the tracked files into the repo so live == repo (no drift, no sync needed).
-    # Needs Developer Mode (see New-FileSymlink). This table is also the keep list for the
-    # cleanup after it, so a file removed from the repo loses its link on the next run.
-    $fileLinks = [ordered]@{
-        # settings.json and CLAUDE.md self-mutate (Claude writes settings; /memory appends), so
-        # the link lets those edits land straight in the repo.
-        'settings.json' = 'claude\settings.json'
-        'CLAUDE.md' = 'claude\CLAUDE.md'
-        # Shared coding conventions. CLAUDE.md imports this installed path via
-        # `@~/.claude/AGENTS.md`. The codex module installs the same source to ~/.codex/AGENTS.md.
-        'AGENTS.md' = 'ai-agents\AGENTS.md'
-        'statusline-command.sh' = 'claude\statusline-command.sh'
-        # PreToolUse hook wired in settings.json; hard-blocks AI/Claude/Codex/Copilot/co-authored-by
-        # references from landing in a commit, PR, or Azure Boards item (issue #219).
-        'no-claude-session-trailer.sh' = 'claude\no-claude-session-trailer.sh'
-        # Shared wordlist the hook above reads as a sibling file at its own runtime path. Also
-        # projected to Codex (copied) and Pi (symlinked) — see those modules below.
-        'banned-ai-terms.txt' = 'ai-agents\_shared\banned-ai-terms.txt'
-        # pwsh-native hooks wired in settings.json: PreToolUse guardrails (destructive git, PowerShell
-        # mis-sent to the Bash tool, a git commit -F - here-string argument) and a PostToolUse
-        # PSScriptAnalyzer lint-on-edit pass.
-        'block-destructive-vcs.ps1' = 'claude\block-destructive-vcs.ps1'
-        'block-pwsh-in-bash.ps1' = 'claude\block-pwsh-in-bash.ps1'
-        'block-git-commit-heredoc.ps1' = 'claude\block-git-commit-heredoc.ps1'
-        'lint-powershell.ps1' = 'claude\lint-powershell.ps1'
-        # PreToolUse ask-to-confirm on edits to legacy/do-not-touch dotfiles; PostToolUse hardcoded-secret warn.
-        'warn-legacy-files.ps1' = 'claude\warn-legacy-files.ps1'
-        'warn-hardcoded-secrets.ps1' = 'claude\warn-hardcoded-secrets.ps1'
-        # UserPromptSubmit advisory + PreToolUse ask on reasoning-extraction phrasing (Fable fallback risk).
-        'warn-reasoning-extraction.ps1' = 'claude\warn-reasoning-extraction.ps1'
-        # PreToolUse(Agent) hook wired in the factory-orchestrator agent's frontmatter: one lens per subagent.
-        'block-bundled-lenses.ps1' = 'claude\block-bundled-lenses.ps1'
-    }
-    foreach ($name in $fileLinks.Keys)
-    {
-        New-FileSymlink -Link (Join-Path $claudeDir $name) -Target (Join-Path $Dotfiles $fileLinks[$name])
-    }
-    $managedFileRoots = @((Join-Path $Dotfiles 'claude'), (Join-Path $Dotfiles 'ai-agents'))
-    Remove-ObsoleteManagedFileLinks -Dir $claudeDir -DesiredNames @($fileLinks.Keys) -ManagedRoots $managedFileRoots -Runtime 'Claude'
-    # Progressive-disclosure satellite files AGENTS.md links out to on demand (e.g. git worktrees,
-    # project brain) — junctioned whole-dir like output-styles/agents so the links resolve live.
-    New-Junction -Link (Join-Path $claudeDir 'AGENTS.d') -Target (Join-Path $Dotfiles 'ai-agents\AGENTS.d')
-
-    # Skills — project portable and Claude-native resources into ~/.claude/skills/.
-    # Native names win collisions so each destination receives exactly one link.
-    $skillsDst = Join-Path $claudeDir 'skills'
-    $portableSkills = @(Get-ChildItem -Path (Join-Path $Dotfiles 'ai-agents\skills') -Directory -ErrorAction SilentlyContinue)
-    $nativeSkills = @(Get-ChildItem -Path (Join-Path $Dotfiles 'claude\skills') -Directory -ErrorAction SilentlyContinue)
-    $nativeNames = @($nativeSkills.ForEach('Name'))
-    $portableSkills = @($portableSkills | Where-Object { $_.Name -notin $nativeNames })
-    $skills = @($portableSkills) + @($nativeSkills)
-    # Keep repository-relative compatibility roots indefinitely; missing historical roots are
-    # intentionally not recreated; they are only used to recognize old managed links. Scoped to
-    # roots the Claude installer itself (current or historical) has ever written into — never
-    # a root only Pi's or Codex's installer wrote (see issue #71).
-    $managedSkillRoots = @(
-        (Join-Path $Dotfiles 'ai-agents\skills'),
-        (Join-Path $Dotfiles 'claude\skills'),
-        (Join-Path $Dotfiles 'ai-agents\shared\skills'),
-        (Join-Path $Dotfiles 'ai-agents\claude\skills')
-    )
-    if (-not (Test-Path $skillsDst))
-    {
-        if (-not $DryRun) { New-Item -ItemType Directory -Path $skillsDst -Force | Out-Null }
-        Write-Info "Created:    $skillsDst"
-    }
-    Remove-ObsoleteManagedSkillLinks -SkillsDst $skillsDst -DesiredNames @($skills | ForEach-Object Name) -ManagedRoots $managedSkillRoots -Runtime 'Claude'
-    if ($skills)
-    {
-        foreach ($skill in $skills)
-        {
-            $link = Join-Path $skillsDst $skill.Name
-            $existing = Get-Item -LiteralPath $link -Force -ErrorAction SilentlyContinue
-            if ($existing)
-            {
-                if (-not ($existing.Attributes -band [IO.FileAttributes]::ReparsePoint))
-                {
-                    Write-Warn "Preserved unmanaged Claude skill: $link"
-                    continue
-                }
-                $existingTarget = if ($existing.LinkTarget) { $existing.LinkTarget } else { @($existing.Target)[0] }
-                $fullExistingTarget = Resolve-LinkTargetPath -Link $link -Target $existingTarget
-                $isManaged = Test-ManagedSkillLink -Link $link -FullTarget $fullExistingTarget -ManagedRoots $managedSkillRoots
-                if (-not $isManaged)
-                {
-                    if ($fullExistingTarget -and -not (Test-Path -LiteralPath $fullExistingTarget))
-                    {
-                        Write-Warn "Preserved unmanaged Claude skill link (target missing): $link"
-                    }
-                    else
-                    {
-                        Write-Warn "Preserved unmanaged Claude skill link: $link"
-                    }
-                    continue
-                }
-            }
-            New-Junction -Link $link -Target $skill.FullName
-        }
-    }
-    else
-    {
-        Write-Info 'No skills to install (ai-agents/skills and claude/skills are empty).'
-    }
-
-    # Agents — junction the whole dir into ~/.claude/agents/ (unlike skills, which junction
-    # per-subdir). Agent definitions are flat .md files in one dir nothing else writes to, so a
-    # whole-dir junction preserves the no-drift philosophy and lets agents created via /agents
-    # land straight in the repo. Bodies are self-contained — they can't @import AGENTS.md.
-    $agentsSrc = Join-Path $Dotfiles 'ai-agents\agents'
-    $historicalAgentsSrc = Join-Path $Dotfiles 'ai-agents\shared\agents'
-    # The original agents source, before the ai-agents-module migration introduced
-    # ai-agents\shared\agents (later itself migrated to ai-agents\agents). Kept as a historical
-    # root indefinitely so a machine whose ~/.claude/agents link predates that migration stays
-    # repairable instead of being permanently misclassified as an unrecognized/dangling link.
-    $originalAgentsSrc = Join-Path $Dotfiles 'claude\agents'
-    if (Test-Path $agentsSrc)
-    {
-        New-ManagedDirectoryJunction -Link (Join-Path $claudeDir 'agents') -Target $agentsSrc -HistoricalTargets @($historicalAgentsSrc, $originalAgentsSrc)
-    }
-    else
-    {
-        Write-Info 'No agents to install (ai-agents/agents/ is missing).'
-    }
-
-    # Output styles — whole-dir junction like agents: flat .md files in a dir nothing else
-    # writes to. The active style is pinned by "outputStyle" in settings.json.
-    $stylesSrc = Join-Path $Dotfiles 'claude\output-styles'
-    if (Test-Path $stylesSrc)
-    {
-        New-Junction -Link (Join-Path $claudeDir 'output-styles') -Target $stylesSrc
-    }
-    else
-    {
-        Write-Info 'No output styles to install (claude/output-styles/ is missing).'
-    }
+    Invoke-HearthApply claude
 }
 
 function Install-Pi
 {
     Write-Host ''
     Write-Info '=== Pi ==='
-
-    if ($Backup)
-    {
-        Write-Info 'Backup mode — skipping Pi installation and projection.'
-        return
-    }
 
     # Do not touch Pi state until the executable is available. This makes a failed bootstrap
     # safe to retry and prevents a partial configuration from looking like a valid install.
@@ -1236,9 +635,8 @@ function Install-Pi
         Write-Ok 'Pi installed.'
     }
 
-    $piDir = Join-Path $env:USERPROFILE '.pi\agent'
     $piSettings = Get-Content (Join-Path $Dotfiles 'pi\settings.json') -Raw | ConvertFrom-Json
-    # Install packages before projecting tracked configuration/resources. If a pinned package
+    # Install packages before hearth places the tracked configuration. If a pinned package
     # fails, the return below leaves the existing Pi configuration and resources untouched.
     foreach ($package in @($piSettings.packages))
     {
@@ -1254,174 +652,7 @@ function Install-Pi
             return
         }
     }
-    # Validate or migrate skills before projecting any tracked Pi configuration/resources.
-    # Skills need two source areas, so project children rather than linking the whole directory.
-    # Remove the former whole-directory junction only when it is exactly repository-managed.
-    $skillsDst = Join-Path $piDir 'skills'
-    $oldSkillsTarget = Join-Path $Dotfiles 'pi\skills'
-    $skillsItem = Get-Item -LiteralPath $skillsDst -Force -ErrorAction SilentlyContinue
-    if ($skillsItem -and ($skillsItem.Attributes -band [IO.FileAttributes]::ReparsePoint))
-    {
-        $target = if ($skillsItem.LinkTarget) { $skillsItem.LinkTarget } else { @($skillsItem.Target)[0] }
-        $resolvedTarget = Resolve-LinkTargetPath -Link $skillsDst -Target $target
-        $resolvedOldTarget = Resolve-LinkTargetPath -Link $skillsDst -Target $oldSkillsTarget
-        if ($resolvedTarget -and $resolvedOldTarget -and [string]::Equals($resolvedTarget.TrimEnd('\'), $resolvedOldTarget.TrimEnd('\'), [StringComparison]::OrdinalIgnoreCase))
-        {
-            if ($DryRun) { Write-Info "[DRY RUN] remove managed Pi skills junction: $skillsDst" }
-            else { Remove-Item -LiteralPath $skillsDst -Force; Write-Warn "Removed managed Pi skills junction: $skillsDst" }
-            $skillsItem = $null
-        }
-        else
-        {
-            Write-Fail "Pi skills junction is unmanaged; preserving it: $skillsDst"
-            return
-        }
-    }
-    if ($skillsItem -and -not (Test-Path $skillsDst -PathType Container))
-    {
-        Write-Fail "Pi skills destination is unmanaged and is not a directory: $skillsDst"
-        return
-    }
-    if (-not $skillsItem -and -not (Test-Path $skillsDst))
-    {
-        if (-not $DryRun) { New-Item -ItemType Directory -Path $skillsDst -Force | Out-Null }
-        Write-Info "Created:    $skillsDst"
-    }
-
-    Copy-Dotfile -Dest (Join-Path $piDir 'settings.json') -Source (Join-Path $Dotfiles 'pi\settings.json')
-    foreach ($resource in @('extensions', 'prompts', 'themes'))
-    {
-        New-Junction -Link (Join-Path $piDir $resource) -Target (Join-Path $Dotfiles "pi\$resource")
-    }
-    # The shared AGENTS.d satellites. Pi does not load them itself; extensions/workspace-wiki.ts
-    # reads its planning rule from here when the loader does not resolve the extensions/
-    # junction back into the repo (issue #218).
-    New-Junction -Link (Join-Path $piDir 'AGENTS.d') -Target (Join-Path $Dotfiles 'ai-agents\AGENTS.d')
-    # Shared wordlist ai-reference-guard.ts reads as a sibling of the junctioned extensions/
-    # dir, not inside it — extensions/ is a whole-directory JUNCTION straight into this
-    # repo's pi/extensions/, so a symlink placed inside it would land as a real filesystem
-    # entry inside the tracked repo directory, showing up as untracked on every
-    # `setup.ps1 -Module pi` run. Symlinked (not junctioned like the whole-dir resources
-    # above) since it's a single file living outside pi/extensions/ in the repo — matches
-    # the claude module's per-file New-FileSymlink pattern for the same wordlist (issue #219).
-    New-FileSymlink -Link (Join-Path $piDir 'banned-ai-terms.txt') -Target (Join-Path $Dotfiles 'ai-agents\_shared\banned-ai-terms.txt')
-
-    $nativeSkills = @(Get-ChildItem -Path $oldSkillsTarget -Directory -ErrorAction SilentlyContinue)
-    $nativeNames = @($nativeSkills.ForEach('Name'))
-    $portableSkills = @(Get-ChildItem -Path (Join-Path $Dotfiles 'ai-agents\skills') -Directory -ErrorAction SilentlyContinue |
-            Where-Object { $_.Name -notin $nativeNames })
-    $skills = @($portableSkills) + @($nativeSkills)
-    # Scoped to roots the Pi installer itself (current or historical) has ever written into —
-    # Pi never wrote into any Claude- or Codex-only historical root (see issue #71).
-    $managedSkillRoots = @(
-        (Join-Path $Dotfiles 'ai-agents\skills'),
-        (Join-Path $Dotfiles 'pi\skills'),
-        (Join-Path $Dotfiles 'ai-agents\shared\skills')
-    )
-    $desiredSkillNames = @($skills | ForEach-Object Name)
-    Remove-ObsoleteManagedSkillLinks -SkillsDst $skillsDst -DesiredNames $desiredSkillNames -ManagedRoots $managedSkillRoots -Runtime 'Pi'
-    foreach ($skill in $skills)
-    {
-        $link = Join-Path $skillsDst $skill.Name
-        $existing = Get-Item -LiteralPath $link -Force -ErrorAction SilentlyContinue
-        if ($existing)
-        {
-            if (-not ($existing.Attributes -band [IO.FileAttributes]::ReparsePoint))
-            {
-                Write-Warn "Preserved unmanaged Pi skill: $link"
-                continue
-            }
-            $existingTarget = if ($existing.LinkTarget) { $existing.LinkTarget } else { @($existing.Target)[0] }
-            $fullExistingTarget = Resolve-LinkTargetPath -Link $link -Target $existingTarget
-            $isManaged = Test-ManagedSkillLink -Link $link -FullTarget $fullExistingTarget -ManagedRoots $managedSkillRoots
-            if (-not $isManaged)
-            {
-                if ($fullExistingTarget -and -not (Test-Path -LiteralPath $fullExistingTarget))
-                {
-                    Write-Warn "Preserved unmanaged Pi skill link (target missing): $link"
-                }
-                else
-                {
-                    Write-Warn "Preserved unmanaged Pi skill link: $link"
-                }
-                continue
-            }
-        }
-        New-Junction -Link $link -Target $skill.FullName
-    }
-}
-
-# A link is repository-managed only when its resolved target is beneath one of the caller's
-# current or historical skill roots. Each root is resolved relative to $Link (not $Dotfiles)
-# so relative link targets stored on disk still match.
-function Test-ManagedSkillLink ([string]$Link, [string]$FullTarget, [string[]]$ManagedRoots)
-{
-    if (-not $FullTarget) { return $false }
-    foreach ($root in $ManagedRoots)
-    {
-        $fullRoot = Resolve-LinkTargetPath -Link $Link -Target $root
-        if ($fullRoot -and
-            $FullTarget.StartsWith($fullRoot.TrimEnd('\', '/') + [IO.Path]::DirectorySeparatorChar, [StringComparison]::OrdinalIgnoreCase))
-        {
-            return $true
-        }
-    }
-    return $false
-}
-
-# Remove obsolete links only when their resolved target is beneath a known current or
-# historical repository skill root. Unmanaged links, malformed links, and real entries stay.
-function Remove-ObsoleteManagedSkillLinks ([string]$SkillsDst, [string[]]$DesiredNames, [string[]]$ManagedRoots, [string]$Runtime)
-{
-    if ($Backup -or -not (Test-Path $SkillsDst -PathType Container)) { return }
-
-    foreach ($item in @(Get-ChildItem -LiteralPath $SkillsDst -Force -ErrorAction SilentlyContinue))
-    {
-        if (-not ($item.Attributes -band [IO.FileAttributes]::ReparsePoint)) { continue }
-        $target = if ($item.LinkTarget) { $item.LinkTarget } else { @($item.Target)[0] }
-        if (-not $target) { continue }
-        $fullTarget = Resolve-LinkTargetPath -Link $item.FullName -Target $target
-        $isManaged = Test-ManagedSkillLink -Link $item.FullName -FullTarget $fullTarget -ManagedRoots $ManagedRoots
-        if ($isManaged -and $item.Name -notin $DesiredNames)
-        {
-            if ($DryRun)
-            {
-                Write-Info "[DRY RUN] remove obsolete $Runtime skill junction: $($item.FullName)"
-            }
-            else
-            {
-                Remove-Item -LiteralPath $item.FullName -Force
-                Write-Warn "Removed obsolete $Runtime skill junction: $($item.FullName)"
-            }
-        }
-    }
-}
-
-# Remove file links in $Dir whose resolved target is beneath a managed repository root but
-# whose name is not in $DesiredNames: the repo file was removed or renamed. Directory links,
-# links to elsewhere, and real files stay.
-function Remove-ObsoleteManagedFileLinks ([string]$Dir, [string[]]$DesiredNames, [string[]]$ManagedRoots, [string]$Runtime)
-{
-    if ($Backup -or -not (Test-Path $Dir -PathType Container)) { return }
-
-    foreach ($item in @(Get-ChildItem -LiteralPath $Dir -Force -File -ErrorAction SilentlyContinue))
-    {
-        if (-not ($item.Attributes -band [IO.FileAttributes]::ReparsePoint)) { continue }
-        if ($item.Name -in $DesiredNames) { continue }
-        $target = if ($item.LinkTarget) { $item.LinkTarget } else { @($item.Target)[0] }
-        if (-not $target) { continue }
-        $fullTarget = Resolve-LinkTargetPath -Link $item.FullName -Target $target
-        if (-not (Test-ManagedSkillLink -Link $item.FullName -FullTarget $fullTarget -ManagedRoots $ManagedRoots)) { continue }
-        if ($DryRun)
-        {
-            Write-Info "[DRY RUN] remove obsolete $Runtime file link: $($item.FullName)"
-        }
-        else
-        {
-            Remove-Item -LiteralPath $item.FullName -Force
-            Write-Warn "Removed obsolete $Runtime file link: $($item.FullName) -> $fullTarget"
-        }
-    }
+    Invoke-HearthApply pi
 }
 
 function Confirm-CodexCli
@@ -1511,25 +742,18 @@ function Install-Codex
     # 1. Install the Codex CLI via OpenAI's native installer (self-updating), mirroring the
     #    claude module's native-install decision. A failed install stops before any Codex
     #    configuration or resource projection (see Confirm-CodexCli / Confirm-ClaudeCli).
-    if ($Backup)
-    {
-        Write-Info 'Backup mode — skipping Codex CLI install.'
-    }
-    elseif (-not (Confirm-CodexCli))
+    if (-not (Confirm-CodexCli))
     {
         return
     }
 
-    # 2. Global config: standalone posture (workspace-write + on-request).
+    # 2. Config (standalone posture: workspace-write + on-request), shared conventions, the
+    #    guardrail hook scripts and their data files, and skills: hearth.jsonc's codex module.
+    Invoke-HearthApply codex
     $codexDir = Join-Path $env:USERPROFILE '.codex'
-    $params = @{
-        Dest = Join-Path $codexDir 'config.toml'
-        Source = Join-Path $Dotfiles 'codex\config.toml'
-    }
-    Copy-Dotfile @params
     # The findings store that config.toml's writable_roots names; the sandbox needs it to exist.
     $findingsStore = Join-Path $codexDir 'findings-store'
-    if (-not (Test-Path $findingsStore) -and -not $Backup)
+    if (-not (Test-Path $findingsStore))
     {
         if ($DryRun)
         {
@@ -1542,73 +766,15 @@ function Install-Codex
         }
     }
 
-    # 3. Shared conventions — same source the claude module installs to ~/.claude/AGENTS.md.
-    $params = @{
-        Dest = Join-Path $codexDir 'AGENTS.md'
-        Source = Join-Path $Dotfiles 'ai-agents\AGENTS.md'
-    }
-    Copy-Dotfile @params
-
-    # Progressive-disclosure satellite files AGENTS.md links out to on demand. Codex has no
-    # directory-junction path for this dir (config.toml/AGENTS.md are copied, not symlinked),
-    # so copy each file individually — same as the claude module's AGENTS.d junction covers.
-    $agentsDSrc = Join-Path $Dotfiles 'ai-agents\AGENTS.d'
-    if (Test-Path $agentsDSrc)
-    {
-        foreach ($file in Get-ChildItem -Path $agentsDSrc -File)
-        {
-            Copy-Dotfile -Dest (Join-Path $codexDir "AGENTS.d\$($file.Name)") -Source $file.FullName
-        }
-    }
-
-    # 4. Git guardrails PreToolUse hook (issue #170) — blocks dangerous git commands (push,
-    #    reset --hard, clean -f, branch -D, checkout/restore .) before Codex executes them,
-    #    using the shared rules in ai-agents/_shared/destructive-git-rules.json.
-    #    User-scope, matching this repo's Claude Code guardrail scope choice. The hook script
-    #    copies like any other tracked file, but ~/.codex/hooks.json is not: herdr's own
-    #    installer (`herdr integration install codex`) may already own a SessionStart entry
-    #    there, so a literal Copy-Dotfile would destroy it. This function actively merges both
-    #    hooks.PreToolUse (this guardrail's entry) and hooks.SessionStart (the project-brain
-    #    entry) — preserve any existing entries in either key that are not this install's own,
-    #    and append or replace only its own entry — leaving every other event key and every
-    #    other foreign entry untouched.
-    $params = @{
-        Dest = Join-Path $codexDir 'block-dangerous-git.sh'
-        Source = Join-Path $Dotfiles 'codex\block-dangerous-git.sh'
-    }
-    Copy-Dotfile @params
-    # The hook reads its rules from this sibling file and fails closed (denies every git
-    # command) when it is missing, so it is copied with the hook.
-    $params = @{
-        Dest = Join-Path $codexDir 'destructive-git-rules.json'
-        Source = Join-Path $Dotfiles 'ai-agents\_shared\destructive-git-rules.json'
-    }
-    Copy-Dotfile @params
-
-    # 4b. AI-reference hard-block PreToolUse hook (issue #219) — same guardrail mechanism as
-    #    block-dangerous-git.sh above, blocking AI/Claude/Codex/Copilot/co-authored-by references
-    #    from landing in a commit, PR, or Azure Boards item. Copied alongside its own wordlist
-    #    (a sibling file, read relative to the script's own directory at runtime — see
-    #    ai-reference-guard.sh's header) rather than the claude module's symlink, matching this
-    #    directory's existing copy-not-symlink convention (see codex/README.md).
-    $params = @{
-        Dest = Join-Path $codexDir 'ai-reference-guard.sh'
-        Source = Join-Path $Dotfiles 'codex\ai-reference-guard.sh'
-    }
-    Copy-Dotfile @params
-    $params = @{
-        Dest = Join-Path $codexDir 'banned-ai-terms.txt'
-        Source = Join-Path $Dotfiles 'ai-agents\_shared\banned-ai-terms.txt'
-    }
-    Copy-Dotfile @params
-
+    # 3. Hooks: the git guardrail (issue #170) and AI-reference (issue #219) PreToolUse hooks
+    #    and the project-brain SessionStart hook. hearth places their scripts, but
+    #    ~/.codex/hooks.json is merged, not copied: herdr's own installer (`herdr integration
+    #    install codex`) may already own a SessionStart entry there. This merges both
+    #    hooks.PreToolUse and hooks.SessionStart: it keeps every entry that is not this
+    #    install's own, appends or replaces only its own, and leaves every other key untouched.
     $hooksJsonDest = Join-Path $codexDir 'hooks.json'
     $hooksJsonSource = Join-Path $Dotfiles 'codex\hooks.json'
-    if ($Backup)
-    {
-        Write-Info 'Backup mode — skipping hooks.json merge (tracked copy is a PreToolUse/SessionStart fragment, not a full backup target).'
-    }
-    elseif ($DryRun)
+    if ($DryRun)
     {
         Write-Info "[DRY RUN] would merge hooks.PreToolUse and hooks.SessionStart from $hooksJsonSource into $hooksJsonDest"
     }
@@ -1633,7 +799,7 @@ function Install-Codex
             $skipAiReferenceGuardMerge = $true
         }
         # block-dangerous-git.sh denies every git command when destructive-git-rules.json is
-        # missing (copied beside it in step 4), so skip its merge for the same reason.
+        # missing (placed beside it by hearth), so skip its merge for the same reason.
         $destructiveGitRulesSource = Join-Path $Dotfiles 'ai-agents\_shared\destructive-git-rules.json'
         if (-not (Test-Path -LiteralPath $destructiveGitRulesSource))
         {
@@ -1679,9 +845,9 @@ function Install-Codex
         # Codex CLI executes command hooks with no shell field, so the tracked `~/...` placeholder
         # in the project-brain SessionStart entry never expands — rewrite it to the resolved
         # absolute installed script path, same reasoning as the guardrail's bash rewrite above.
-        # Skills are junctioned (step 6), not copied, so the merged hook only ever resolves if
-        # the tracked source script exists — check that instead of the not-yet-created junction
-        # target, mirroring the guardrail branch's fail-safe pattern above.
+        # hearth places the skills from the tracked source, so the merged hook only resolves if
+        # that source script exists: check it, mirroring the guardrail branch's fail-safe
+        # pattern above.
         $skipSessionStartMerge = $false
         $sessionStartSource = Join-Path $Dotfiles 'ai-agents\skills\project-brain\scripts\session-start.ps1'
         if (-not (Test-Path -LiteralPath $sessionStartSource))
@@ -1822,11 +988,7 @@ function Install-Codex
     #    `codex exec` read-only instead (ai-agents/skills/_shared/reviewer-models.md). Requires the
     #    Claude settings file too: its absence means the claude module has not run yet.
     $claudeSettingsPath = Join-Path $env:USERPROFILE '.claude\settings.json'
-    if ($Backup)
-    {
-        Write-Info 'Backup mode — skipping the Codex MCP cleanup.'
-    }
-    elseif (-not (Get-Command -Name claude -ErrorAction Ignore))
+    if (-not (Get-Command -Name claude -ErrorAction Ignore))
     {
         Write-Warn 'claude CLI not found — skipping the Codex MCP cleanup. Install the claude module first.'
     }
@@ -1846,68 +1008,6 @@ function Install-Codex
         {
             Write-Ok 'Removed the stale user-scope Codex MCP entry.'
         }
-    }
-
-    # 6. Skills — project portable and Codex-native variants into ~/.codex/skills/.
-    #    Codex's own built-in skills under ~/.codex/skills/.system/ remain untouched.
-    $codexSkillsDst = Join-Path $codexDir 'skills'
-    if (-not (Test-Path $codexSkillsDst))
-    {
-        if (-not $DryRun) { New-Item -ItemType Directory -Path $codexSkillsDst -Force | Out-Null }
-        Write-Info "Created:    $codexSkillsDst"
-    }
-    $portableSkills = @(Get-ChildItem -Path (Join-Path $Dotfiles 'ai-agents\skills') -Directory -ErrorAction SilentlyContinue)
-    $codexSkills = @(Get-ChildItem -Path (Join-Path $Dotfiles 'codex\skills') -Directory -ErrorAction SilentlyContinue)
-    $codexSkillNames = @($codexSkills.ForEach('Name'))
-    $portableSkills = @($portableSkills | Where-Object { $_.Name -notin $codexSkillNames })
-    $desiredSkillNames = @($portableSkills | ForEach-Object Name) + @($codexSkills | ForEach-Object Name)
-    # Scoped to roots the Codex installer itself (current or historical) has ever written into —
-    # claude\skills was the shared source Codex projected from before the ai-agents rehome, and
-    # ai-agents\codex\skills was Codex's own former native root; Codex never wrote into Pi's or
-    # Claude-only ai-agents\claude\skills (see issue #71).
-    $managedSkillRoots = @(
-        (Join-Path $Dotfiles 'ai-agents\skills'),
-        (Join-Path $Dotfiles 'codex\skills'),
-        (Join-Path $Dotfiles 'ai-agents\shared\skills'),
-        (Join-Path $Dotfiles 'ai-agents\codex\skills'),
-        (Join-Path $Dotfiles 'claude\skills')
-    )
-    Remove-ObsoleteManagedSkillLinks -SkillsDst $codexSkillsDst -DesiredNames $desiredSkillNames -ManagedRoots $managedSkillRoots -Runtime 'Codex'
-    if ($portableSkills -or $codexSkills)
-    {
-        foreach ($skill in $portableSkills + $codexSkills)
-        {
-            $link = Join-Path $codexSkillsDst $skill.Name
-            $existing = Get-Item -LiteralPath $link -Force -ErrorAction SilentlyContinue
-            if ($existing)
-            {
-                if (-not ($existing.Attributes -band [IO.FileAttributes]::ReparsePoint))
-                {
-                    Write-Warn "Preserved unmanaged Codex skill: $link"
-                    continue
-                }
-                $existingTarget = if ($existing.LinkTarget) { $existing.LinkTarget } else { @($existing.Target)[0] }
-                $fullExistingTarget = Resolve-LinkTargetPath -Link $link -Target $existingTarget
-                $isManaged = Test-ManagedSkillLink -Link $link -FullTarget $fullExistingTarget -ManagedRoots $managedSkillRoots
-                if (-not $isManaged)
-                {
-                    if ($fullExistingTarget -and -not (Test-Path -LiteralPath $fullExistingTarget))
-                    {
-                        Write-Warn "Preserved unmanaged Codex skill link (target missing): $link"
-                    }
-                    else
-                    {
-                        Write-Warn "Preserved unmanaged Codex skill link: $link"
-                    }
-                    continue
-                }
-            }
-            New-Junction -Link $link -Target $skill.FullName
-        }
-    }
-    else
-    {
-        Write-Info 'No skills to install (ai-agents/skills and codex/skills are empty).'
     }
 
     Write-Info 'Next: run `codex login` (interactive ChatGPT-account OAuth) to authenticate.'
@@ -1945,11 +1045,6 @@ function Install-Context7
     # registrations. No API key is required for basic use; set $env:CONTEXT7_API_KEY (free key from
     # context7.com/dashboard) before running to raise rate limits — it is passed as a request header
     # and lives only in ~/.claude.json, never in the repo. Idempotent: remove any prior entry first.
-    if ($Backup)
-    {
-        Write-Info 'Backup mode — skipping MCP registration.'
-        return
-    }
     if (-not (Get-Command -Name claude -ErrorAction Ignore))
     {
         Write-Warn 'claude CLI not found — skipping MCP registration. Install the claude module first.'
@@ -2002,11 +1097,6 @@ function Install-Fastmail
     # screen; it is not a pin-able OAuth scope, so the CLI cannot enforce it. Idempotent: remove-then-add
     # rewrites only the config entry — OAuth credentials are managed separately via login/logout, so
     # re-running never silently revokes auth.
-    if ($Backup)
-    {
-        Write-Info 'Backup mode — skipping MCP registration.'
-        return
-    }
     if (-not (Get-Command -Name claude -ErrorAction Ignore))
     {
         Write-Warn 'claude CLI not found — skipping MCP registration. Install the claude module first.'
@@ -2053,12 +1143,6 @@ function Install-Langservers
         @{ Package = 'yaml-language-server';            Binary = 'yaml-language-server' }
         @{ Package = 'azure-pipelines-language-server'; Binary = 'azure-pipelines-language-server' }
     )
-
-    if ($Backup)
-    {
-        Write-Info 'Backup mode — skipping language-server install.'
-        return
-    }
 
     # The dry run reports which packages this module OWNS, not which the machine happens to have,
     # so it stays deterministic once they are installed. Hence it sits ahead of both the volta
@@ -2110,12 +1194,6 @@ function Install-BicepTools
     # is separate: Codex registers the Bicep MCP server in codex/config.toml.
     $package = 'Azure.Bicep.LangServer'
 
-    if ($Backup)
-    {
-        Write-Info 'Backup mode — skipping Bicep tools install.'
-        return
-    }
-
     if ($DryRun)
     {
         Write-Info "[DRY RUN] would run: dotnet tool install --global $package"
@@ -2162,12 +1240,6 @@ function Install-Bicep
     # (Microsoft.Bicep in winget/packages.json, installed by winget/packages.ps1), which stays the
     # single install list, so this module only checks that it is on PATH. setup.sh downloads a
     # pinned copy on Linux. This is the compiler; biceptools installs the language server.
-    if ($Backup)
-    {
-        Write-Info 'Backup mode — skipping Bicep CLI check.'
-        return
-    }
-
     if ($DryRun)
     {
         Write-Info '[DRY RUN] would check that bicep (Microsoft.Bicep from winget/packages.json) is on PATH'
@@ -2197,12 +1269,6 @@ function Install-AzureCli
     # module instead of az's own private copy. Both settings live in the active az profile
     # ($env:AZURE_CONFIG_DIR, which `azs` switches, else ~/.azure); rerun after switching.
     $extension = 'azure-devops'
-
-    if ($Backup)
-    {
-        Write-Info 'Backup mode — skipping Azure CLI setup.'
-        return
-    }
 
     if ($DryRun)
     {
@@ -2271,12 +1337,6 @@ function Install-AzureMcp
     $namespaces = @('subscription', 'group', 'role', 'policy', 'monitor', 'advisor', 'pricing', 'insights')
     $serverArgs = @('server', 'start', '--read-only') + @($namespaces | ForEach-Object { '--namespace', $_ })
     $registration = "claude mcp add azure --scope user --transport stdio --env AZURE_MCP_COLLECT_TELEMETRY=false -- azmcp $($serverArgs -join ' ')"
-
-    if ($Backup)
-    {
-        Write-Info 'Backup mode — skipping Azure MCP install and registration.'
-        return
-    }
 
     if ($DryRun)
     {
@@ -2443,7 +1503,6 @@ if ($Module.Count -eq 0 -and -not $CleanBackups)
 }
 
 if ($DryRun) { Write-Warn 'DRY RUN — no changes will be made.' }
-if ($Backup) { Write-Warn 'BACKUP MODE — pulling live copies back into the repo. Review with `git diff` before committing.' }
 
 foreach ($m in $Module)
 {
@@ -2485,4 +1544,3 @@ if ($CleanBackups) { Remove-OldBackups }
 
 Write-Host ''
 Write-Ok 'Done.'
-if ($Backup -and -not $DryRun) { Write-Info "Review the captured drift: git -C `"$Dotfiles`" diff" }

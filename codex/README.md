@@ -185,7 +185,7 @@ at session start and Codex degrades to a session without Bicep tools (the entry 
 
 If the native installer fails and `codex` is still not on PATH afterward, setup stops before
 touching any Codex configuration or resources — no `config.toml`/`AGENTS.md` copy, no MCP
-registration, no skill symlinks — and prints an actionable diagnostic (what failed, and the
+registration, no skills placed — and prints an actionable diagnostic (what failed, and the
 manual install/re-run command). A successful install continues through configuration and
 projection as normal. This mirrors the Claude CLI bootstrap gating (see `claude/README.md`).
 
@@ -202,8 +202,10 @@ per skill), so the installer projects skills into `~/.codex/skills/` from two so
 
 1. **`ai-agents/skills/` (portable)** — every portable skill is runtime-neutral and is
    projected to Codex.
-2. **`codex/skills/` (Codex-native)** — on a name collision the Codex-native skill wins;
-   the shared one is filtered out up front (not overwritten, keeping the junctions idempotent).
+2. **`codex/skills/` (Codex-native)** — on Linux, on a name collision the Codex-native skill
+   wins; the shared one is filtered out up front. On Windows, hearth places both folders into
+   `~/.codex/skills/` and rejects two placements of one file, so `tests/hearth-manifest.Tests.ps1`
+   fails until the collision is resolved in `hearth.jsonc`.
 
 Claude-native skills and Claude support content under `claude/skills/` are never projected to Codex.
 
@@ -272,8 +274,8 @@ are ignored by Codex — the per-skill equivalent is a sibling `agents/openai.ya
 `policy: { allow_implicit_invocation: false }` (see `refactor-agents-md` for an example).
 
 "Agent" means two distinct things in Codex's vocabulary. Per-skill identity is an
-`agents/openai.yaml` file nested inside a skill folder — no separate junction needed, the
-skills junction covers it. Separately, `multi_agent` dispatch roles (the read-only
+`agents/openai.yaml` file nested inside a skill folder — no separate install step needed, it
+is placed with its skill. Separately, `multi_agent` dispatch roles (the read-only
 reviewer and workspace-write fixer used by the review skills above) are `[agents.<name>]`
 tables in `config.toml`, resolved by `spawn_agent`'s `agent_type` — unlike Claude's agents,
 these aren't files, they're config entries.

@@ -631,3 +631,56 @@ Describe 'git/templates/hooks/pre-commit AI-reference section' -Skip:(-not $scri
         $r.ExitCode | Should -Be 0
     }
 }
+
+Describe 'AI-reference hooks in a copied ~/.git_templates' -Skip:(-not $script:HasBash) {
+    # hearth copies git/templates to ~/.git_templates on Windows, so the repo is not three
+    # levels up from the hooks. It places the wordlist beside the hooks folder instead.
+    BeforeEach {
+        $script:Repo = New-TestRepo -OriginUrl $script:WorkHttps -AiReferenceScan 'true'
+        $script:Templates = Join-Path ([IO.Path]::GetTempPath()) ('ai-ref-copied-' + [guid]::NewGuid())
+        $copiedHooks = Join-Path $script:Templates 'hooks'
+        New-Item -ItemType Directory -Path $copiedHooks -Force | Out-Null
+        Copy-Item -Path $script:CommitMsgHook, $script:PreCommitHook -Destination $copiedHooks
+        Copy-Item -Path $script:Wordlist -Destination (Join-Path $script:Templates 'banned-ai-terms.txt')
+        $script:CopiedCommitMsg = (Join-Path $copiedHooks 'commit-msg') -replace '\\', '/'
+        $script:CopiedPreCommit = (Join-Path $copiedHooks 'pre-commit') -replace '\\', '/'
+    }
+    AfterEach {
+        Remove-Item -Path $script:Repo, $script:Templates -Recurse -Force -ErrorAction SilentlyContinue
+    }
+
+    It 'commit-msg reads the wordlist beside the hooks folder' {
+        $msgFile = (Join-Path $script:Repo 'COMMIT_EDITMSG') -replace '\\', '/'
+        Set-Content -Path $msgFile -Value 'Claude' -NoNewline
+        Push-Location $script:Repo
+        try
+        {
+            $out = & $script:TestBash $script:CopiedCommitMsg $msgFile 2>&1 | Out-String
+            $rc = $LASTEXITCODE
+        }
+        finally
+        {
+            Pop-Location
+        }
+        $rc | Should -Not -Be 0
+        $out | Should -Not -Match 'wordlist not found'
+    }
+
+    It 'pre-commit reads the wordlist beside the hooks folder' {
+        Set-Content -Path (Join-Path $script:Repo 'code.js') -Value 'Claude' -NoNewline
+        & git -C $script:Repo add code.js 2>&1 | Out-Null
+        Push-Location $script:Repo
+        try
+        {
+            $out = & $script:TestBash -c "SKIP_GITLEAKS=1 `"$($script:CopiedPreCommit)`"" 2>&1 | Out-String
+            $rc = $LASTEXITCODE
+        }
+        finally
+        {
+            Pop-Location
+        }
+        $rc | Should -Not -Be 0
+        $out | Should -Not -Match 'wordlist not found'
+        $out | Should -Match 'code\.js'
+    }
+}

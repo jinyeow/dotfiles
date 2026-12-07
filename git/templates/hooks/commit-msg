@@ -46,13 +46,15 @@
 
 MSG_FILE="$1"
 
-# Resolve the wordlist relative to this script's own location. ~/.git_templates is
-# a whole-directory junction to git/templates (not git/), so from
-# git/templates/hooks/ the repo root is THREE levels up (hooks -> templates -> git
+# Resolve the wordlist relative to this script's own location. On Windows, hearth
+# copies git/templates to ~/.git_templates and the wordlist beside the hooks folder.
+# Where ~/.git_templates is a link to git/templates (not git/), or in the repo itself,
+# the repo root is THREE levels up from git/templates/hooks/ (hooks -> templates -> git
 # -> root), not two — verified empirically against the live junction; do not
 # shorten this without re-checking.
 DIR="$(cd "$(dirname "$0")" && pwd)"
-WORDLIST="$DIR/../../../ai-agents/_shared/banned-ai-terms.txt"
+WORDLIST="$DIR/../banned-ai-terms.txt"
+[ -r "$WORDLIST" ] || WORDLIST="$DIR/../../../ai-agents/_shared/banned-ai-terms.txt"
 
 PATTERNS=""
 trap '[ -z "$PATTERNS" ] || rm -f "$PATTERNS"' EXIT

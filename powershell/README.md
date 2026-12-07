@@ -29,7 +29,7 @@ PowerShell 7 profile and prompt for Windows (and Linux where applicable).
 | `Modules/StagingNote/` | `note` capture into the Staging Obsidian vault. A module that autoloads on first use; the profile does not load it |
 
 The installer copies `profile-stub.ps1` to `~/Documents/PowerShell/Microsoft.PowerShell_profile.ps1`.
-The stub dot-sources the repo file — changes are live immediately without re-running setup.
+The stub dot-sources the repo file, so changes to the shared profile are live without re-running setup.
 
 ## Scripts (`Scripts/`)
 
@@ -242,9 +242,9 @@ behaviour (work git identity, Azure subscription) is handled at other layers:
 ./setup.ps1 -Module powershell
 ```
 
-Copies `profile-stub.ps1` into the pwsh 7 and VSCode profile locations (both under
-`~/Documents/PowerShell/`) and junctions `~/Documents/PowerShell/Profile` →
-`powershell/Profile/`. Windows PowerShell 5.1 is **not** targeted — the shared
+Sets the `DOTFILES` user environment variable to the clone, then runs hearth, which copies
+`profile-stub.ps1` into the pwsh 7 and VSCode profile locations (both under
+`~/Documents/PowerShell/`) and `powershell/Profile/` into `~/Documents/PowerShell/Profile`. Windows PowerShell 5.1 is **not** targeted — the shared
 profile is `#Requires -Version 7`. The installer warns about (but never deletes)
 orphaned PS5 stubs under `~/Documents/WindowsPowerShell/` from older runs so you
 can remove them manually.

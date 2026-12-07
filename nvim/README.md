@@ -95,11 +95,14 @@ Treesitter-parser step additionally needs the `git` **executable** on PATH
 
 ### Backup behaviour
 
-All installers back up any existing config before installing:
+`setup.sh` backs up an existing config before installing:
 ```
-~/.config/nvim.bak.20250521_143000        # Linux
-%LOCALAPPDATA%\nvim.bak.20250521_143000   # Windows
+~/.config/nvim.bak.20250521_143000
 ```
+
+On Windows, `setup.ps1` copies the config to `~/.config/nvim` with
+`hearth apply --backup`, which keeps a copy of each file it replaces under hearth's State
+folder. Re-run `setup.ps1 -Module neovim` after editing the config in the repo.
 
 ## First launch
 

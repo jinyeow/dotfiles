@@ -27,9 +27,7 @@ provisions them automatically when `bat` is on PATH:
    directory into that directory, skipping any theme file already present.
 3. Runs `bat cache --build` once, only if a theme was newly downloaded.
 
-Honors `-DryRun` (prints what it would download/rebuild, changes nothing) and
-`-Backup` (theme files are fetched content, not tracked in the repo, so the
-reverse live-to-repo sync has nothing to pull back — skipped entirely). The
+Honors `-DryRun` (prints what it would download/rebuild, changes nothing). The
 download fails open: a blocked or offline network prints a warning and moves on
 without aborting the rest of `-Module all` — bat keeps warning and falling back
 to its default theme until the module is re-run somewhere with network access.

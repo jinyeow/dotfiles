@@ -126,5 +126,5 @@ skill's `templates/` and writes `brains.json`. The plugin does not include the s
 `setup-home-repo` skill, which sets up an optional Home Repo.
 
 Do not install the plugin on a machine where `setup.ps1 -Module claude` has run. That setup
-already links the skill into `~/.claude/skills/` and registers the same hook in `settings.json`,
+already places the skill in `~/.claude/skills/` and registers the same hook in `settings.json`,
 so the plugin would load both twice. The Codex and Pi projections are unaffected by the plugin.

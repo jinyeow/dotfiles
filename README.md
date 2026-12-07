@@ -48,10 +48,18 @@ cd $HOME/dotfiles
 .\setup.ps1 -Module all -DryRun  # preview without changes
 ```
 
-`hearth.jsonc` lists the files that `setup.ps1` places on Windows as a
-[hearth](https://github.com/jinyeow/hearth) Manifest, so `hearth plan` and `hearth apply` can
-copy them. `setup.ps1` still places the same files and does the rest of the install
-(environment variables, tool installs and generated files such as Codex's `hooks.json`).
+`setup.ps1` places each module's files with [hearth](https://github.com/jinyeow/hearth): it
+runs `hearth apply <module> --backup`, which copies the files that `hearth.jsonc` lists for
+that module and keeps a copy of each target it replaces. `-DryRun` runs `hearth plan` instead.
+`setup.ps1` does the rest of the install (environment variables, tool installs and generated
+files such as Codex's `hooks.json`).
+
+The placed files are copies. Re-run the module after editing one in the repo. A change that a
+tool writes to a placed file, such as Claude Code writing `~/.claude/settings.json`, shows as
+Drift in `hearth plan` until you copy it back to the repo. On a machine that an older
+`setup.ps1` set up with links, hearth skips the targets it does not manage yet and `setup.ps1`
+prints the next step: `hearth import <module>` keeps the live files, and
+`hearth apply <module> --force --backup` replaces them.
 
 Available modules: `neovim`, `vim`, `powershell`, `git`, `bash`, `tig`, `tmux`, `zellij`, `psmux`, `yazi`, `curl`, `claude`, `codex`, `pi`, `ai-agents`, `context7`, `fastmail`, `langservers`, `biceptools`, `bicep`, `azurecli`, `azuremcp`, `herdr`, `lazygit`, `windowsterminal`, `bat`, `vscode`, `winget`
 
@@ -107,9 +115,10 @@ Debian/Ubuntu install needs sudo: when `az` is missing, it prints that command
 
 ## Requirements
 
-On Windows, enable Developer Mode (Settings > For developers) before running `setup.ps1` —
-symlink creation fails without it (junctions do not require it). The `pi` module additionally
-requires Node.js/npm on PATH if Pi is not already installed.
+On Windows, install [hearth](https://github.com/jinyeow/hearth#install) and put it on PATH
+before running `setup.ps1`. Without it, each module reports that its files were not placed and
+does the rest of its work. The `pi` module additionally requires Node.js/npm on PATH if Pi is
+not already installed.
 
 On a fresh machine, run the winget bootstrap first to install all tools at once:
 
