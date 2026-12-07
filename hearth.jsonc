@@ -12,6 +12,8 @@
       { "source": "git/gitmessage", "target": { "windows": "{home}/.gitmessage" } },
       { "source": "git/gitattributes", "target": { "windows": "{home}/.gitattributes" } },
       { "source": "git/templates", "target": { "windows": "{home}/.git_templates" } },
+      // hooks/pre-commit and hooks/commit-msg read the wordlist from the folder above themselves first.
+      { "source": "ai-agents/_shared/banned-ai-terms.txt", "target": { "windows": "{home}/.git_templates/banned-ai-terms.txt" } },
     ],
     "neovim": [
       // The PowerShell profile sets XDG_CONFIG_HOME to ~/.config, so Neovim started from it
@@ -58,6 +60,8 @@
       { "source": "claude/no-claude-session-trailer.sh", "target": { "windows": "{home}/.claude/no-claude-session-trailer.sh" } },
       { "source": "ai-agents/_shared/banned-ai-terms.txt", "target": { "windows": "{home}/.claude/banned-ai-terms.txt" } },
       { "source": "claude/block-destructive-vcs.ps1", "target": { "windows": "{home}/.claude/block-destructive-vcs.ps1" } },
+      // block-destructive-vcs.ps1 reads its rules from beside itself first.
+      { "source": "ai-agents/_shared/destructive-git-rules.json", "target": { "windows": "{home}/.claude/destructive-git-rules.json" } },
       { "source": "claude/block-pwsh-in-bash.ps1", "target": { "windows": "{home}/.claude/block-pwsh-in-bash.ps1" } },
       { "source": "claude/block-git-commit-heredoc.ps1", "target": { "windows": "{home}/.claude/block-git-commit-heredoc.ps1" } },
       { "source": "claude/lint-powershell.ps1", "target": { "windows": "{home}/.claude/lint-powershell.ps1" } },
@@ -88,6 +92,8 @@
       { "source": "pi/themes", "target": { "windows": "{home}/.pi/agent/themes" } },
       { "source": "ai-agents/AGENTS.d", "target": { "windows": "{home}/.pi/agent/AGENTS.d" } },
       { "source": "ai-agents/_shared/banned-ai-terms.txt", "target": { "windows": "{home}/.pi/agent/banned-ai-terms.txt" } },
+      // extensions/git-guardrails.ts reads its rules from the folder above itself first.
+      { "source": "ai-agents/_shared/destructive-git-rules.json", "target": { "windows": "{home}/.pi/agent/destructive-git-rules.json" } },
       { "source": "ai-agents/skills", "target": { "windows": "{home}/.pi/agent/skills" } },
       { "source": "pi/skills", "target": { "windows": "{home}/.pi/agent/skills" } },
     ],

@@ -55,10 +55,12 @@ fi
 # Bypass one commit:  SKIP_AI_REFERENCE_SCAN=1 git commit ...
 
 DIR="$(cd "$(dirname "$0")" && pwd)"
-# ~/.git_templates is a whole-directory junction to git/templates (not git/), so
-# from git/templates/hooks/ the repo root is THREE levels up — verified against
-# the live junction; do not shorten without re-checking.
-WORDLIST="$DIR/../../../ai-agents/_shared/banned-ai-terms.txt"
+# On Windows, hearth copies git/templates to ~/.git_templates and the wordlist beside
+# the hooks folder. Where ~/.git_templates is a link to git/templates (not git/), or in
+# the repo itself, the repo root is THREE levels up from git/templates/hooks/ — verified
+# against the live junction; do not shorten without re-checking.
+WORDLIST="$DIR/../banned-ai-terms.txt"
+[ -r "$WORDLIST" ] || WORDLIST="$DIR/../../../ai-agents/_shared/banned-ai-terms.txt"
 
 if [ "$(git config --type=bool --get work.aiReferenceScan 2>/dev/null)" = "true" ]; then
 
