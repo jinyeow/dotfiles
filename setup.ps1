@@ -160,8 +160,9 @@ function Invoke-HearthApply ([string]$HearthModule)
     {
         Write-Warn "hearth skipped $HearthModule targets it does not manage yet, or found a Conflict."
         Write-Warn "        Review: hearth plan $HearthModule"
-        Write-Warn "        Keep the live files: hearth import $HearthModule"
-        Write-Warn "        Replace them: hearth apply $HearthModule --force --backup"
+        Write-Warn '        Copy any change you want to keep from those files into the repo, then'
+        Write-Warn "        replace them: hearth apply $HearthModule --force --backup"
+        Write-Warn "        Moving a machine from links to hearth: $(Join-Path $Dotfiles 'docs\hearth-migration.md')"
         return
     }
     Write-Fail "hearth $verb $HearthModule failed (exit $exitCode)."

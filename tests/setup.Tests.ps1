@@ -75,10 +75,14 @@ Describe 'setup.ps1 file placement through hearth' {
         $result.Output | Should -Not -Match 'hearth skipped'
     }
 
-    It 'points to hearth import and --force when hearth skips targets' {
+    It 'points to the repo copy, --force and the migration runbook when hearth skips targets' {
+        # Not `hearth import`: it records the live bytes, so the next apply overwrites a live
+        # file that differs from the repo.
         $result = Invoke-SetupWithPath -Path (New-HearthShim -ExitCode 3) -SetupArgs '-Module', 'curl'
-        $result.Output | Should -Match ([regex]::Escape('hearth import curl'))
-        $result.Output | Should -Match ([regex]::Escape('hearth apply curl --force'))
+        $result.Output | Should -Match 'Copy any change you want to keep'
+        $result.Output | Should -Match ([regex]::Escape('hearth apply curl --force --backup'))
+        $result.Output | Should -Match 'hearth-migration\.md'
+        $result.Output | Should -Not -Match 'hearth import'
     }
 
     It 'reports a failed hearth run' {

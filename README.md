@@ -56,10 +56,9 @@ files such as Codex's `hooks.json`).
 
 The placed files are copies. Re-run the module after editing one in the repo. A change that a
 tool writes to a placed file, such as Claude Code writing `~/.claude/settings.json`, shows as
-Drift in `hearth plan` until you copy it back to the repo. On a machine that an older
-`setup.ps1` set up with links, hearth skips the targets it does not manage yet and `setup.ps1`
-prints the next step: `hearth import <module>` keeps the live files, and
-`hearth apply <module> --force --backup` replaces them.
+Drift in `hearth plan` until you copy it back to the repo. To move a machine that an older
+`setup.ps1` set up with links and copies, follow
+[`docs/hearth-migration.md`](docs/hearth-migration.md).
 
 Available modules: `neovim`, `vim`, `powershell`, `git`, `bash`, `tig`, `tmux`, `zellij`, `psmux`, `yazi`, `curl`, `claude`, `codex`, `pi`, `ai-agents`, `context7`, `fastmail`, `langservers`, `biceptools`, `bicep`, `azurecli`, `azuremcp`, `herdr`, `lazygit`, `windowsterminal`, `bat`, `vscode`, `winget`
 
