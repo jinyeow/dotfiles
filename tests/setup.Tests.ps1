@@ -1423,7 +1423,7 @@ Describe 'setup.ps1 herdr module' {
 }
 
 Describe 'setup.ps1 langservers module' {
-    It 'names all three npm language-server packages in a dry run' {
+    It 'names every npm language-server package in a dry run' {
         # The dry run must state which packages this module OWNS, not what this machine happens
         # to have — the per-binary presence check lives after the -DryRun branch on purpose, so
         # this assertion stays deterministic once the servers are actually installed here.
@@ -1432,6 +1432,7 @@ Describe 'setup.ps1 langservers module' {
         $output | Should -Match 'volta install vscode-langservers-extracted'
         $output | Should -Match 'volta install yaml-language-server'
         $output | Should -Match 'volta install azure-pipelines-language-server'
+        $output | Should -Match 'volta install bash-language-server'
         $output | Should -Not -Match "Unknown module 'langservers'"
     }
 
@@ -1471,6 +1472,7 @@ Describe 'setup.ps1 langservers module' {
                 'vscode-langservers-extracted'
                 'yaml-language-server'
                 'azure-pipelines-language-server'
+                'bash-language-server'
             )
 
             # Writes a volta.cmd that exits with $ExitCode and echoes the args it was handed, so a

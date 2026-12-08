@@ -28,6 +28,8 @@ nvim/
 │   ├── azure-pipelines.lua  # yaml-style comment/indent options for azure-pipelines buffers
 │   ├── cs.lua         # buffer-local C# test/run/build + inlay-hint toggle
 │   └── ps1.lua        # buffer-local PowerShell debug keymaps (nvim-dap)
+├── queries/powershell/
+│   └── context.scm    # nvim-treesitter-context headers for PowerShell (the plugin has none)
 └── lua/config/
     ├── performance.lua
     ├── user.lua
@@ -218,6 +220,7 @@ module only) and asserts the text; it needs `nvim` on `PATH`.
 |---|---|
 | nvim-treesitter | Syntax highlighting and text objects (pinned to `main` for Neovim 0.12+; builds parsers via the tree-sitter CLI + the `zigcc.cmd` zig shim, with concurrent builds capped by CPU count and free memory) |
 | nvim-treesitter-textobjects | Function/class text objects (pinned to `main`) |
+| nvim-treesitter-context | Keeps the enclosing function, class and block headers at the top of the window, at most three lines (set up in `treesitter.lua`). PowerShell uses this config's `queries/powershell/context.scm` |
 | fzf-lua | Fuzzy finding (files, grep, buffers, LSP symbols); needs the fzf binary on PATH, not a vim plugin |
 | vim-fugitive | Git command wrapper |
 | nvim-surround | Surround text objects |
@@ -232,6 +235,7 @@ module only) and asserts the text; it needs `nvim` on `PATH`.
 | render-markdown.nvim | In-buffer markdown rendering |
 | orgmode | Org-mode: agenda + capture. Compiles its **own** `tree-sitter-org` grammar (needs Zig) — independent of nvim-treesitter, so `org` must stay out of its `ensure_installed` |
 | nvim-dap | Debug client; PowerShell adapter via PSES (needs `pwsh_bundle_path` in user.lua) |
+| nvim.undotree | Undo-tree viewer that ships with Neovim 0.12 (`:packadd nvim.undotree`, no download) |
 
 ### Lockfile behaviour
 
@@ -260,6 +264,7 @@ module only) and asserts the text; it needs `nvim` on `PATH`.
 | jsonls | JSON | `setup.ps1/setup.sh -Module langservers` |
 | yamlls | YAML | `setup.ps1/setup.sh -Module langservers` |
 | azure_pipelines_ls | Azure Pipelines YAML | `setup.ps1/setup.sh -Module langservers` |
+| bashls | Bash and sh (gated on `bash-language-server` being on PATH; shellcheck diagnostics need `shellcheck` on PATH) | `setup.ps1/setup.sh -Module langservers` |
 | marksman | Markdown | Elsewhere (install manually / via package manager) |
 | bicep | Bicep (gated on `bicep-ls` being on PATH) | `setup.ps1 -Module biceptools` (Windows) |
 | powershell_es | PowerShell (requires `pwsh_bundle_path` in user.lua) | Elsewhere |
@@ -270,7 +275,11 @@ installs them as npm packages through Volta (`vscode-langservers-extracted` supp
 server; the YAML and Azure Pipelines servers are their own packages). Those three
 `vim.lsp.enable` calls are deliberately **ungated** — JSON and YAML support is baseline, not
 machine-dependent, so a missing binary should produce Neovim's loud spawn-failure warning
-rather than silently degrading schema validation. The Bicep server is provisioned on
+rather than silently degrading schema validation. The same module installs
+`bash-language-server`, but `bashls` is gated on `vim.fn.executable('bash-language-server') == 1`
+like `marksman`, so a machine without it opens shell files with Treesitter only. The server runs
+shellcheck on `sh` and `bash` buffers when `shellcheck` is on PATH: `koalaman.shellcheck` in
+`winget/packages.json` on Windows, the distribution's `shellcheck` package on Linux. The Bicep server is provisioned on
 Windows by the `biceptools` module (`Azure.Bicep.LangServer` dotnet global tool, providing
 `bicep-ls`), and its Neovim gate mirrors `marksman`'s: `vim.fn.executable('bicep-ls') == 1`,
 so a machine without the tool degrades to Treesitter-only instead of erroring. `bicep-ls`
@@ -345,6 +354,7 @@ The `azure-pipelines` filetype has no Treesitter grammar of its own, so `autocmd
 | `<leader>fr` | Find recent files (MRU) |
 | `<leader>fR` | Find recent files (cwd only) |
 | `<leader>a` | Toggle symbol outline (aerial) |
+| `<leader>u` | Toggle the built-in undo tree (`:Undotree`) |
 
 ### LSP (when attached)
 

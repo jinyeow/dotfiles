@@ -1128,7 +1128,7 @@ function Install-Fastmail
 function Install-Langservers
 {
     Write-Host ''
-    Write-Info '=== Language servers (JSON / YAML / Azure Pipelines) ==='
+    Write-Info '=== Language servers (JSON / YAML / Azure Pipelines / Bash) ==='
 
     # Neovim enables jsonls, yamlls and azure_pipelines_ls unconditionally (nvim/lua/config/lsp.lua),
     # so without these binaries every JSON/YAML buffer prints a spawn failure. Each package is paired
@@ -1143,6 +1143,7 @@ function Install-Langservers
         @{ Package = 'vscode-langservers-extracted';    Binary = 'vscode-json-language-server' }
         @{ Package = 'yaml-language-server';            Binary = 'yaml-language-server' }
         @{ Package = 'azure-pipelines-language-server'; Binary = 'azure-pipelines-language-server' }
+        @{ Package = 'bash-language-server';            Binary = 'bash-language-server' }
     )
 
     # The dry run reports which packages this module OWNS, not which the machine happens to have,

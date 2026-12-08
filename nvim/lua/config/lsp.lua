@@ -125,6 +125,12 @@ vim.lsp.config('azure_pipelines_ls', {
 })
 vim.lsp.enable('azure_pipelines_ls')
 
+-- Bash and sh (only if installed). bash-language-server runs shellcheck when it is on PATH,
+-- so its findings show here as well as in CI.
+if vim.fn.executable('bash-language-server') == 1 then
+  vim.lsp.enable('bashls')
+end
+
 -- Markdown (only if installed)
 if vim.fn.executable('marksman') == 1 then
   vim.lsp.enable('marksman')
