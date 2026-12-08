@@ -11,7 +11,7 @@ Do not explain why the change should work. Show that it does, by running both ve
 
 2. Name the safety fact: the one fact that, if true, makes the change safe to merge (for example "no caller passes an empty name" or "nothing else reads this column"). The case in step 3 proves the behavior; the safety fact is what proves nothing else breaks.
 
-3. Design a concrete case that exercises that behavior — a specific input, command, request, or test that a human could run and check by eye. Prefer an existing test or repro the user already described over inventing a new one.
+3. Design a concrete case that exercises that behavior: a Verification run, the artifact as it ships driven through its public surface with a specific input, command or request that a human could run and check by eye. Prefer the spec's scenario or a repro the user already described over inventing a new one. A test that calls the code in-process is a regression guard, never this case.
 
 4. Run the case against the base branch first (`git stash` / `git worktree` / checkout, whichever fits the repo) and capture the actual output.
 
@@ -38,9 +38,11 @@ Do not explain why the change should work. Show that it does, by running both ve
 
 When the change has a spec, its risk tier sets how much proof it gets:
 
-- T0: no separate verifier. The builder's slice gate checks are the evidence: each acceptance criterion's command and what it printed on the branch. Run this skill on a T0 change only when someone asks for proof.
-- T1: a separate verifier runs this skill on every acceptance criterion, on base and branch, and the safety fact reaches proof level 4 or 5.
+- T0: no separate verifier. The builder runs each acceptance criterion's Verification run on the branch in its slice gate checks, and records the command, exit code and key output: that is the evidence. Run this skill on a T0 change only when someone asks for proof.
+- T1: a separate verifier runs this skill on every acceptance criterion's Verification run, on base and branch, and the safety fact reaches proof level 4 or 5.
 - T2: as T1, and a human reviews the evidence before merge. The PR stays a draft until they have.
+
+At every tier, a criterion marked `after merge` or `attended` gets no run from the build. An `after merge` criterion gets its row on the issue after merge. An `attended` criterion gets its row from a run the user starts after Ready and before merge.
 
 With no spec, there is no tier: run the process above as asked.
 
@@ -55,11 +57,12 @@ At T1 and T2, `refine-until-ready` starts the verifiers. A verifier is a fresh-c
 
 On Codex CLI and Pi, use the runtime's cheapest model for a mechanical check and its strongest for judgment at T2.
 
-Each verifier runs each of its criteria's command or surface on base and on branch (steps 4 to 6), compares the branch result with the pass condition, and returns one row per criterion: the criterion's ID, the command, the base result, the branch result, pass or fail, and the proof level. It fixes nothing.
+Each verifier runs each of its criteria's Verification run on base and on branch (steps 4 to 6), compares the branch result with the pass condition, and returns one row per criterion: the criterion's ID, the command, its exit code and key output on base and on branch, pass or fail, and the proof level. It fixes nothing, and skips the criteria marked `after merge` or `attended`.
 
 - A branch result that misses the pass condition is a failure, even when the tests are green.
 - A criterion that passed on base and fails on branch is a regression.
 - A command that cannot run is a failure with its error as the result, not a skip.
+- A Verification run that is only a test-runner call is a failure: a test result is never the evidence.
 
 The rows are the change's evidence. Each failure goes back to the builder as a blocking finding.
 

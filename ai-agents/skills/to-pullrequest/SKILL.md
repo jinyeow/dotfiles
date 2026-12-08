@@ -46,8 +46,8 @@ this skill — they belong to a separate skill if one is wanted later.
    each acceptance criterion of the spec or issue the branch closes: the command that ran the
    tool as it ships, its exit code and its key output lines, on the branch, and on the base too
    at risk tier T1 and T2. The verifiers' rows from `prove-it`, the builder's slice gate checks
-   at T0, or the user supply them. A criterion marked `after merge` is exempt: list it as
-   pending. When any criterion has only a test result (a test-runner call such as
+   at T0, or the user supply them. A criterion marked `after merge` or `attended` is exempt:
+   list it as pending. When any criterion has only a test result (a test-runner call such as
    `dotnet test`, `Invoke-Pester`, `npm test`, `pytest`, `go test` or `cargo test`) or no
    evidence, stop and open no PR: name each criterion that lacks a Verification run. With no
    spec or acceptance criteria, the Evidence section still needs one run of the changed tool
@@ -117,6 +117,8 @@ this skill — they belong to a separate skill if one is wanted later.
 
 9. **Draft vs ready.** Ask the user whether the PR should be open for review now or a draft,
    unless they already said so. If they don't answer or don't care, default to a **draft**.
+   With an `attended` criterion pending, open a draft and name the criterion in the body: merge
+   waits on its Verification run row.
    On GitHub, `--draft` on `gh pr create` is reliable. On Azure DevOps, **`--draft true` on
    `az repos pr create` is confirmed unreliable** — see step 10's ADO subsection; set it via a
    follow-up `az repos pr update` and verify.

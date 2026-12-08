@@ -52,10 +52,12 @@ code-review → fix-findings → verify by tier → evaluate → repeat | stop
    `status_reason`. The next cycle's recheck reads `fix_test` from the store.
 3. Prove. The spec's risk tier sets this step (see
    [`../prove-it/SKILL.md`](../prove-it/SKILL.md) "Depth by risk tier"):
-   - T0: skip it. The builder's slice gate checks are the evidence.
+   - T0: no verifier. The builder's slice gate checks ran each criterion's Verification run on
+     the branch, and those rows are the evidence.
    - T1 and T2: on cycle 1, start the verifiers that `prove-it` "As the verifier" describes: one
      Haiku verifier for the mechanical criteria and one verifier per judgment criterion. On later
-     cycles, run each criterion's case again on the new head.
+     cycles, run each criterion's Verification run again on the new head.
+   - A criterion marked `after merge` or `attended` gets no run in the loop.
    - No spec: when `prove-it` established a base-versus-branch case for this change, run that case
      again on the new head.
 
@@ -70,8 +72,10 @@ Stop and report "Ready" when all of these hold:
 - No confirmed, introduced, blocking finding is left unfixed. Rejected, parked and accepted
   (`wontfix`) findings do not count.
 - `fix-findings` returned `suite_green: true` and `lint_clean: true` for this cycle.
-- At T1 and T2, every acceptance criterion passes its verifier's case. Otherwise, the `prove-it`
-  case, when there is one, shows no regression.
+- Every acceptance criterion has a Verification run row from the branch run that meets its pass
+  condition, and at T1 and T2 also the base run from its verifier. A test result alone is no
+  row. A criterion marked `after merge` or `attended` is exempt: the report lists it as pending.
+  With no spec, the `prove-it` case, when there is one, shows no regression.
 
 The loop uses the signals `fix-findings` returns. It does not run the tests or the linter again.
 
@@ -97,7 +101,8 @@ All rails work on fingerprints, never on line numbers (findings-schema.md).
 
 End with the outcome (Ready, or the rail that stopped the loop), the cycles run, the findings
 fixed, rejected and parked with their reasons, the findings outside the reviewed deltas, the
-pre-existing and non-blocking findings, and what was not covered.
+pre-existing and non-blocking findings, the `after merge` and `attended` criteria still pending,
+and what was not covered.
 
 ## Notes
 
