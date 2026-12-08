@@ -26,6 +26,7 @@ Look at the current repo to understand its starting state. Read whatever exists;
 - `docs/adr/` and any `src/*/docs/adr/` directories
 - `docs/agents/`: does this skill's prior output already exist?
 - `.scratch/`: a sign that a local-markdown issue tracker convention is already in use
+- A verification skill (`.agents/skills/verify-*/` or `.claude/skills/verify-*/`): does it have a scenario command, and which scenarios does it list?
 - Monorepo signals: a `pnpm-workspace.yaml`, a `workspaces` field in `package.json`, or a populated `packages/*` with its own `src/`. These are present only in a genuinely large multi-package repo; their absence means single-context, which is almost every repo.
 
 ### 2. Present findings and ask
@@ -68,6 +69,8 @@ The defaults are the five canonical roles, each label string equal to its name: 
 
 Offer **multi-context** (a root `GLOSSARY-MAP.md` pointing to per-context `GLOSSARY.md` files) only when exploration found monorepo signals. Then confirm which layout they want.
 
+**Section D: Verification.** Ask nothing. Each acceptance criterion needs a Verification run: the artifact as it ships, driven through its public surface in a scenario of the repo's verification skill (`docs/adr/verification-means-a-real-run.md` in the dotfiles repo). When the repo's verification skill has a scenario command, record it. When it has none, record that the first spec that needs a scenario adds the command and its scenarios as a pin slice.
+
 ### 3. Confirm and edit
 
 Show the user a draft of:
@@ -105,6 +108,10 @@ The block:
 ### Domain docs
 
 [one-line summary of layout: "single-context" or "multi-context"]. See `docs/agents/domain.md`.
+
+### Verification
+
+[the verification skill's scenario command, such as `verify.ps1 scenario <name>`, or "none yet: the first spec that needs a scenario adds it as a pin slice"]. Each acceptance criterion's Verification run is one of its scenarios.
 ```
 
 On GitHub or GitLab, create each configured label the tracker lacks (`gh label create` / `glab label create`). On Azure DevOps Boards the labels are work-item tags, and a tag exists once a skill first writes it, so there is nothing to create. For a local-markdown or other tracker, the labels are the strings the skills write into the issue, so there is nothing to create.

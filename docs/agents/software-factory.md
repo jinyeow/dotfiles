@@ -31,7 +31,8 @@ session to use Codex.
 In a Claude Code session in the repo:
 
 1. `/requirements-gathering`: an interview until every decision is settled, including what the
-   spec needs (objective, non-goals, risk tier, acceptance criteria with commands).
+   spec needs (objective, non-goals, risk tier, acceptance criteria each with a Verification run:
+   the shipped tool driven through a scenario, never only a test-runner call).
 2. `/formalize-spec`: writes the spec in the template
    ([`../../ai-agents/skills/formalize-spec/SPEC-TEMPLATE.md`](../../ai-agents/skills/formalize-spec/SPEC-TEMPLATE.md)),
    captures the baseline on the default branch, lints it, and publishes it as an issue.
@@ -45,9 +46,11 @@ The `ready-for-agent` label is the spec gate: the orchestrator treats a labelled
 approved. Only your approval adds it, and amending the spec removes it. Remove it yourself to hold
 a build.
 
-The spec's risk tier sets how deep verification goes: T0 has no separate verifier, T1 runs
-verifiers on every acceptance criterion against base and branch, and T2 adds your review of the
-evidence before merge. Its `Budget:` line caps an unattended run in minutes; the defaults are 60
+The spec's risk tier sets how deep verification goes: at T0 the builder runs each criterion's
+Verification run on the branch, T1 runs verifiers on every acceptance criterion against base and
+branch, and T2 adds your review of the evidence before merge. A criterion marked `after merge`
+is checked on the issue after merge. A criterion marked `attended` is a run you start after Ready
+and before merge. Its `Budget:` line caps an unattended run in minutes; the defaults are 60
 for T0, 120 for T1 and 240 for T2.
 
 ## 2a. Build, attended
@@ -91,15 +94,18 @@ The run's state is in `.agents/runs/<spec-id>/STATUS.md` (or the project-brain `
 the repo has one), and the run ends with three lines: the outcome, the PR or branch, and that
 file's path.
 
-- Ready: a draft PR with what and why, the test plan, one evidence row per acceptance criterion
-  and the follow-ups. The issue gets the PR link and loses `ready-for-agent`.
+- Ready: a draft PR with what and why, the test plan, one Verification run row per acceptance
+  criterion (command, exit code, key output) with the full transcript in a collapsed block, and
+  the follow-ups. The issue gets a comment with the evidence table and the PR link, and loses
+  `ready-for-agent`.
 - Stopped: the branch is pushed if anything was committed. `STATUS.md` and an issue comment say
   which rail fired, how many slices were committed, the open findings and what you must decide.
   The issue's label becomes `ready-for-human`.
 
 ## 4. Merge gate
 
-Read the draft PR and its evidence table. At T2, review the evidence before you merge. Mark the
+Read the draft PR and its evidence table. At T2, review the evidence before you merge. For an
+`attended` criterion, run its scenario and add its row to the PR before you merge. Mark the
 PR ready and merge it yourself, or send it back: the factory never merges.
 
 ## Second opinions from Codex

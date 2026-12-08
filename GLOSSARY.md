@@ -36,6 +36,18 @@ _Avoid_: area, brain area (the word "area" keeps one meaning: a group of repos i
 An optional git repo directly inside a workspace's scope folder that holds `AGENTS.md`, a `CLAUDE.md` pointer, `repos/` pointer files, a `wiki/`, workspace-only `skills/`, and the `brain/` folder. The `AGENTS.md` carries the workspace default tracker under Work tracking. See `docs/adr/home-repo-is-workspace-brain.md`.
 _Avoid_: hub repo, meta repo, brain repo (the brain is only the `brain/` folder inside it)
 
+**Verification run**:
+The run that proves an acceptance criterion: the artifact as it ships, driven through its public surface in a Scenario, with its command, exit code and key output as the evidence. A CLI runs its published binary, a skill runs a real agent. A test-runner call is never one. See `docs/adr/verification-means-a-real-run.md`.
+_Avoid_: command or surface, check, proof run
+
+**Regression test**:
+The test that guards an acceptance criterion's behaviour in CI, named in the criteria table next to its Verification run, or `none`. It never counts as verification on its own.
+_Avoid_: acceptance test, verification test
+
+**Scenario**:
+A runnable case of a repo's verification skill, started by its scenario command (in this repo, `verify.ps1 scenario <name>`). It prints the transcript that is a Verification run's evidence.
+_Avoid_: acceptance harness, scenario harness (in this repo, harness means the agent harness or an eval harness)
+
 **gateroom**:
 The fixed name of the Home Repo in every workspace, so skills and docs describe one layout.
 _Avoid_: other Home Repo names such as `home` or `hub`
