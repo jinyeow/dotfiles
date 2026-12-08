@@ -14,6 +14,7 @@ pwsh .agents/skills/verify-dotfiles/verify.ps1 doctor                 # tools, v
 pwsh .agents/skills/verify-dotfiles/verify.ps1 <check> [-Json]        # one check
 pwsh .agents/skills/verify-dotfiles/verify.ps1 pester -Path tests/X.Tests.ps1 [-Json]
 pwsh .agents/skills/verify-dotfiles/verify.ps1 all -Json              # everything, about 5 minutes
+pwsh .agents/skills/verify-dotfiles/verify.ps1 scenario <name> [-Json] # one agent scenario; not part of all
 ```
 
 | Check | Mirrors CI job | Time |
@@ -24,6 +25,7 @@ pwsh .agents/skills/verify-dotfiles/verify.ps1 all -Json              # everythi
 | `shellcheck` | shellcheck (active shell); the file list is read from ci.yml | seconds |
 | `pssa` | PSScriptAnalyzer, run on Linux; CI runs it on Windows | about 20 s |
 | `setup-sh` | setup.sh -m all --dry-run and --clean-backups smokes | seconds |
+| `scenario` | none: CI never runs a model | a few minutes, and one model run |
 
 Exit code 0 means every check passed, 1 that one failed and 2 that a tool is missing. With `-Json`, each result carries `Status` (pass, fail or missing), `Detail` (the last lines of output) and `Log` (the full output). Quote the log lines as evidence; do not summarise a failure from memory.
 
@@ -45,8 +47,22 @@ Each area lists where it lives and what proves it works. A test file not named h
 | Claude Code hooks | `claude/` | `tests/no-claude-session-trailer.Tests.ps1`, `tests/statusline-command.Tests.ps1`, `tests/block-*.Tests.ps1`, `tests/warn-*.Tests.ps1` |
 | Codex CLI hooks | `codex/` | `tests/codex-*.Tests.ps1`; `shellcheck` |
 | Pi extensions | `pi/` | `tests/pi-*.Tests.ps1` |
+| Spec template and lint | `ai-agents/skills/formalize-spec/` | `tests/spec-lint.Tests.ps1`; `scenario formalize-spec` |
 | Agent skills and instructions | `ai-agents/`, `AGENTS.md` | `tests/agent-skills.Tests.ps1`, `tests/installed-skill-projections.Tests.ps1`, `tests/instruction-hierarchy.Tests.ps1`, `tests/public-repo-hygiene.Tests.ps1` |
 | psmux, winget, Windows Terminal | `psmux/`, `winget/`, `windowsterminal/` | `tests/psmux.Tests.ps1`, `tests/winget-packages.Tests.ps1`; Windows behaviour runs only in CI's Windows shards |
+
+## Scenarios
+
+A scenario is a Verification run for the agent skills. `verify.ps1 scenario <name>` runs
+`scenarios/<name>.ps1`. The script starts a headless Claude Code session in a fixture repo that
+has no remote. `CLAUDE_CONFIG_DIR` points at a scratch config whose `skills/` links to this
+checkout's `ai-agents/skills/`, so the run uses the skills under test. The script prints the
+agent's reply, the commands it ran and one PASS or FAIL line per check. The log is the evidence.
+A scenario needs a signed-in `claude` CLI and costs a model run. CI does not run scenarios.
+
+| Scenario | Skill | Checks |
+|---|---|---|
+| `formalize-spec` | `formalize-spec` | The spec it writes has the five-column criteria table, each Verification run calls the fixture's `greet.ps1`, and the spec lint passes. |
 
 ## Known differences from CI
 

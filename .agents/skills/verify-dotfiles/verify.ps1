@@ -16,6 +16,9 @@ Checks:
   pssa        PSScriptAnalyzer over the tree with the repo settings, vendored psmux/plugins excluded.
   setup-sh    setup.sh -m all --dry-run and --clean-backups smokes in a scratch HOME.
   all         Every check above except doctor.
+  scenario    One agent scenario from scenarios/: a real headless Claude Code run of a skill,
+              with this checkout's skills, against a fixture repo with no remote. It needs a
+              signed-in claude CLI, costs a model run, and is not part of all.
 
 Child processes run with TERM removed, as on CI runners: with TERM=linux and no terminal,
 pwsh reports a console width of -1 and Format-Table output comes back empty. Tools in
@@ -34,6 +37,9 @@ The check to run. Defaults to all.
 For pester: test files to run in place of the two shards, relative to the repo root. A
 comma-separated list also works, as `pwsh -File` passes it as one string.
 
+.PARAMETER Scenario
+For scenario: the scenario to run, the name of a script in scenarios/ without .ps1.
+
 .PARAMETER Json
 Write one JSON object with a result per check, in place of the text summary.
 
@@ -42,12 +48,18 @@ pwsh .agents/skills/verify-dotfiles/verify.ps1 doctor
 
 .EXAMPLE
 pwsh .agents/skills/verify-dotfiles/verify.ps1 pester -Path tests/Set-Prompt.Tests.ps1 -Json
+
+.EXAMPLE
+pwsh .agents/skills/verify-dotfiles/verify.ps1 scenario formalize-spec
 #>
 [CmdletBinding()]
 param(
     [Parameter(Position = 0)]
-    [ValidateSet('doctor', 'pester', 'nvim', 'stylua', 'shellcheck', 'pssa', 'setup-sh', 'all')]
+    [ValidateSet('doctor', 'pester', 'nvim', 'stylua', 'shellcheck', 'pssa', 'setup-sh', 'all', 'scenario')]
     [string] $Check = 'all',
+
+    [Parameter(Position = 1)]
+    [string] $Scenario,
 
     [string[]] $Path,
 
@@ -74,6 +86,7 @@ $tools = [ordered]@{
     nvim = @{ Version = { if (Get-Command nvim -ErrorAction SilentlyContinue) { ((& nvim --version) | Select-Object -First 1) -replace '^NVIM v', '' } }; Need = '0.12'; Install = 'Neovim 0.12.6, the version CI pins (the cloud environment builds it from source into /opt/nvim)' }
     stylua = @{ Version = { if (Get-Command stylua -ErrorAction SilentlyContinue) { (& stylua --version) -replace '^stylua ', '' } }; Install = 'stylua 2.5.2, the version CI pins (conda-forge or cargo install stylua --version 2.5.2)' }
     shellcheck = @{ Version = { if (Get-Command shellcheck -ErrorAction SilentlyContinue) { ((& shellcheck --version) | Select-String '^version:') -replace '^version:\s*', '' } }; Install = 'apt-get install shellcheck' }
+    claude = @{ Version = { if (Get-Command claude -ErrorAction SilentlyContinue) { ((& claude --version) -split ' ')[0] } }; Install = 'Claude Code CLI (npm install -g @anthropic-ai/claude-code), signed in' }
 }
 
 function Get-ToolStatus([string] $Name)
@@ -246,6 +259,12 @@ $runners = [ordered]@{
             $global:LASTEXITCODE = $failed
         }
     }
+    scenario = @{
+        Needs = @('claude')
+        Body = {
+            & pwsh -NoProfile -File (Join-Path $PSScriptRoot "scenarios/$Scenario.ps1") -Repo $repo -Out (Join-Path $logDir "scenario-$Scenario")
+        }
+    }
 }
 
 if ($Check -eq 'doctor')
@@ -256,7 +275,19 @@ if ($Check -eq 'doctor')
     exit ([int](@($status | Where-Object { -not $_.Ok }).Count -gt 0) * 2)
 }
 
-$selected = if ($Check -eq 'all') { $runners.Keys } else { @($Check) }
+if ($Check -eq 'scenario')
+{
+    $known = @(Get-ChildItem -LiteralPath (Join-Path $PSScriptRoot 'scenarios') -Filter '*.ps1' |
+            Where-Object Name -NE 'ScenarioKit.ps1' | ForEach-Object BaseName | Sort-Object)
+    if ($Scenario -notin $known)
+    {
+        $problem = if ($Scenario) { "Unknown scenario '$Scenario'." } else { 'Name a scenario.' }
+        [Console]::Error.WriteLine("$problem Scenarios: $($known -join ', ').")
+        exit 1
+    }
+}
+
+$selected = if ($Check -eq 'all') { $runners.Keys | Where-Object { $_ -ne 'scenario' } } else { @($Check) }
 $results = foreach ($name in $selected)
 {
     $runner = $runners[$name]
