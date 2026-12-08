@@ -384,7 +384,7 @@ install_curl() {
 
 install_langservers() {
     echo ''
-    info '=== Language servers (JSON / YAML / Azure Pipelines) ==='
+    info '=== Language servers (JSON / YAML / Azure Pipelines / Bash) ==='
 
     # Neovim enables jsonls, yamlls and azure_pipelines_ls unconditionally (nvim/lua/config/lsp.lua),
     # so without these binaries every JSON/YAML buffer prints a spawn failure. Each package is paired
@@ -399,6 +399,7 @@ install_langservers() {
         vscode-langservers-extracted:vscode-json-language-server
         yaml-language-server:yaml-language-server
         azure-pipelines-language-server:azure-pipelines-language-server
+        bash-language-server:bash-language-server
     )
 
     # The dry run reports which packages this module owns, not which the machine happens to have,

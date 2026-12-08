@@ -107,6 +107,9 @@ if _G.user_config.profile ~= 'minimal' then
   -- Aerial
   map('n', '<leader>a', '<cmd>AerialToggle<CR>', { desc = 'Toggle symbol outline' })
 
+  -- Built-in undo tree (nvim.undotree, loaded in plugins.lua)
+  map('n', '<leader>u', '<cmd>Undotree<CR>', { desc = 'Toggle undo tree' })
+
   -- Fugitive
   map('n', '<leader>gs', '<cmd>Git<CR>', { desc = 'Git status' })
   map('n', '<leader>gc', '<cmd>Git commit<CR>', { desc = 'Git commit' })

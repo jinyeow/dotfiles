@@ -13,6 +13,8 @@ local specs = {
   -- treesitter.lua points its CC at nvim/zigcc.cmd so zig alone builds them (no LLVM/MSVC).
   { src = 'https://github.com/nvim-treesitter/nvim-treesitter', version = 'main' },
   { src = 'https://github.com/nvim-treesitter/nvim-treesitter-textobjects', version = 'main' },
+  -- Sticky function/class headers; uses Neovim's own vim.treesitter, not nvim-treesitter's modules.
+  'https://github.com/nvim-treesitter/nvim-treesitter-context',
   -- fzf-lua: Neovim-native fzf frontend. Needs only the fzf BINARY (winget:
   -- junegunn.fzf / system package manager), not the junegunn/fzf vim plugin -
   -- fzf-lua never calls fzf#run/fzf#wrap or :FZF. Uses the same fzf binary as
@@ -56,6 +58,9 @@ local specs = {
 -- config modules (treesitter, lsp, ui, gitsigns) can use the plugins.
 -- confirm=false: installs silently on a fresh machine.
 vim.pack.add(specs, { load = true, confirm = false })
+
+-- Neovim's own optional undo-tree viewer (:Undotree), shipped with 0.12; not a vim.pack spec.
+vim.cmd.packadd('nvim.undotree')
 
 -- ado-pr.nvim (local checkout, no git remote yet): loaded via rtp prepend instead of a
 -- vim.pack spec so the machine-absolute path never enters nvim-pack-lock.json; its

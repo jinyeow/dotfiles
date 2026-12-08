@@ -120,6 +120,14 @@ vim.keymap.set('n', 'gnn', 'van', { remap = true, desc = 'Treesitter: select nod
 vim.keymap.set('x', 'grn', 'an', { remap = true, desc = 'Treesitter: expand to parent node' })
 vim.keymap.set('x', 'grm', 'in', { remap = true, desc = 'Treesitter: shrink to child node' })
 
+-- Sticky context: the enclosing function, class or block headers stay at the top of the
+-- window. At most three lines, one per header; the innermost are kept when there are more.
+-- PowerShell's query is this config's own queries/powershell/context.scm.
+local ctx_ok, context = pcall(require, 'treesitter-context')
+if ctx_ok then
+  context.setup({ max_lines = 3, multiline_threshold = 1, trim_scope = 'outer' })
+end
+
 -- Textobjects: the main rewrite exposes plain Lua functions to bind yourself.
 local tob_ok, textobjects = pcall(require, 'nvim-treesitter-textobjects')
 if not tob_ok then
