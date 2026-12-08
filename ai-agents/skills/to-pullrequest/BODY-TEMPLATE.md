@@ -9,8 +9,17 @@ Use this template for the PR body when the repository has no PR template of its 
 
 ## Evidence
 
-- **Before:** <screenshot/output/failing test run>
-  **After:** <screenshot/output/passing test run>
+| Criterion | Verification run | Exit | Key output | Base |
+|---|---|---|---|---|
+| AC1 | `<command that runs the tool as it ships>` | <code> | <the lines that meet the pass condition> | <base result, at T1 and T2> |
+
+<details><summary>Full transcript</summary>
+
+```text
+<the Verification run output>
+```
+
+</details>
 
 ## Merge Danger
 
@@ -148,11 +157,11 @@ You may use one of these, you may use several, it is unlikely you will use all o
 
 ### Evidence
 
-Concrete evidence that the change works. Show a before and after. When `prove-it` ran on this branch, use its base-versus-branch output here.
+One row per acceptance criterion, from a Verification run: the tool as it ships, driven through its public surface in the criterion's scenario. Give the command, its exit code, the output lines that meet the pass condition, and at risk tier T1 and T2 the base result. Take the rows from the `prove-it` verifiers or, at T0, the builder's slice gate checks. A criterion marked `after merge` shows as pending.
 
-Screenshots are S-tier - when the environment is set up for it and the change is visual.
+A test run is a regression guard. Name the tests that guard the change, but a test result never fills a row.
 
-Execution-based evidence is A-tier. Test results, console output. Show the exact test that now fails and passes, using pseudocode.
+Put the full transcript in the collapsed block. Past about 60,000 characters it moves to PR comments, one per criterion, and screenshots of a visual surface go in a PR comment from the `evidence` branch (`to-pullrequest` step 11).
 
 ### Merge Danger
 

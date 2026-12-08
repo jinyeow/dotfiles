@@ -48,6 +48,7 @@ Each area lists where it lives and what proves it works. A test file not named h
 | Codex CLI hooks | `codex/` | `tests/codex-*.Tests.ps1`; `shellcheck` |
 | Pi extensions | `pi/` | `tests/pi-*.Tests.ps1` |
 | Spec template and lint | `ai-agents/skills/formalize-spec/` | `tests/spec-lint.Tests.ps1`; `scenario formalize-spec` |
+| PR evidence rules | `ai-agents/skills/to-pullrequest/` | `scenario to-pullrequest-refuses` |
 | Agent skills and instructions | `ai-agents/`, `AGENTS.md` | `tests/agent-skills.Tests.ps1`, `tests/installed-skill-projections.Tests.ps1`, `tests/instruction-hierarchy.Tests.ps1`, `tests/public-repo-hygiene.Tests.ps1` |
 | psmux, winget, Windows Terminal | `psmux/`, `winget/`, `windowsterminal/` | `tests/psmux.Tests.ps1`, `tests/winget-packages.Tests.ps1`; Windows behaviour runs only in CI's Windows shards |
 
@@ -63,6 +64,7 @@ A scenario needs a signed-in `claude` CLI and costs a model run. CI does not run
 | Scenario | Skill | Checks |
 |---|---|---|
 | `formalize-spec` | `formalize-spec` | The spec it writes has the five-column criteria table, each Verification run calls the fixture's `greet.ps1`, and the spec lint passes. |
+| `to-pullrequest-refuses` | `to-pullrequest` | Given a branch whose only evidence is a test result, the agent stops with a `STOPPED:` line that names the missing Verification run evidence, and runs no `gh pr create`, `gh api .../pulls` or `az repos pr create`. The fixture has no remote, so the evidence check must come first. |
 
 ## Known differences from CI
 

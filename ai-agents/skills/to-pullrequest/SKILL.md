@@ -41,7 +41,20 @@ this skill — they belong to a separate skill if one is wanted later.
 
 ## Steps
 
-1. **Branch guard.** Determine the current branch (`git branch --show-current` — a bare name,
+1. **Evidence guard.** Run this first, before any other step and before any `gh` or `az`
+   call, so a branch without real evidence stops in any repo. Collect a Verification run for
+   each acceptance criterion of the spec or issue the branch closes: the command that ran the
+   tool as it ships, its exit code and its key output lines, on the branch, and on the base too
+   at risk tier T1 and T2. The verifiers' rows from `prove-it`, the builder's slice gate checks
+   at T0, or the user supply them. A criterion marked `after merge` is exempt: list it as
+   pending. When any criterion has only a test result (a test-runner call such as
+   `dotnet test`, `Invoke-Pester`, `npm test`, `pytest`, `go test` or `cargo test`) or no
+   evidence, stop and open no PR: name each criterion that lacks a Verification run. With no
+   spec or acceptance criteria, the Evidence section still needs one run of the changed tool
+   through its public surface. A change with nothing to run (docs only) says so and names the
+   closest substitute.
+
+2. **Branch guard.** Determine the current branch (`git branch --show-current` — a bare name,
    e.g. `main`) and the repo's default branch, then **normalize both to a bare branch name
    before comparing** — `git symbolic-ref refs/remotes/origin/HEAD` and `az repos show
    --query defaultBranch` return a ref (`refs/remotes/origin/main` / `refs/heads/main`), and
@@ -52,24 +65,24 @@ this skill — they belong to a separate skill if one is wanted later.
    from `main`/`master`/the default branch. Point at `AGENTS.md` → "Git worktrees" for the fix
    (branch into its own worktree) rather than re-explaining the convention here.
 
-2. **Dirty-tree guard.** Run `git status --porcelain`. If it is not clean:
+3. **Dirty-tree guard.** Run `git status --porcelain`. If it is not clean:
    - Ask whether to stage and commit the outstanding changes, or stop.
    - Never draft a PR body that describes uncommitted changes as if they were already part of
      the branch's history — the body must describe committed commits only.
 
-3. **Gather the diff and commits.** `git log <default-branch>..HEAD` and `git --no-pager diff
+4. **Gather the diff and commits.** `git log <default-branch>..HEAD` and `git --no-pager diff
    <default-branch>...HEAD` (three-dot, merge-base diff) are the source material for the
    title and body. Do not draft from memory of the conversation alone.
 
-4. **Draft the title.** Conventional Commits format (`feat(scope): summary`, `fix: summary`,
+5. **Draft the title.** Conventional Commits format (`feat(scope): summary`, `fix: summary`,
    etc.), consistent with this repo's commit convention (see `ai-agents/AGENTS.md` → "Commits" in
    this repo, or the project's own commit convention elsewhere). If the branch has one commit,
    the title can start from that commit's subject; if several, summarize the net change. A
    commit subject can itself contain quotes, backticks, or `$()` — treat the title with the
-   same shell-escaping care as the body (step 9), not as a string safe to interpolate
+   same shell-escaping care as the body (step 10), not as a string safe to interpolate
    unescaped into a `--title "<title>"` argument.
 
-5. **Check for a PR template.**
+6. **Check for a PR template.**
    - GitHub: look for `.github/PULL_REQUEST_TEMPLATE.md` (or `.github/PULL_REQUEST_TEMPLATE/`
      for multiple templates). If present, fill it in section by section rather than
      overwriting it with a freeform body.
@@ -79,16 +92,17 @@ this skill — they belong to a separate skill if one is wanted later.
      same way.
    - No template found in either case: draft the body from [BODY-TEMPLATE.md](BODY-TEMPLATE.md).
      It has three sections: a Summary that shows the change with the smallest visual that makes
-     it clear (pseudocode, a call tree, a file tree, Mermaid, or a diff sketch), before-and-after
-     Evidence that it works, and a Merge Danger call (one-way or two-way door, plus blast
-     radius).
+     it clear (pseudocode, a call tree, a file tree, Mermaid, or a diff sketch), the Evidence
+     table of Verification runs from step 1 with the full transcript in a collapsed block, and a
+     Merge Danger call (one-way or two-way door, plus blast radius). In a repo template, put
+     the same table and transcript in its testing or evidence section.
 
-6. **Draft the body, then run it through `write`.** Compose the full title + body from steps
-   3–5, then invoke the `write` skill on that draft before it goes anywhere near `gh`/`az`.
+7. **Draft the body, then run it through `write`.** Compose the full title + body from steps
+   4–6, then invoke the `write` skill on that draft before it goes anywhere near `gh`/`az`.
    This is the step that closes the generation-time gap — do not skip it because the draft
    "looks fine."
 
-7. **Linking — handled per forge, not generically:**
+8. **Linking — handled per forge, not generically:**
    - **GitHub**: link via body-text keywords only — `Fixes #N` / `Closes #N`. Default to
      same-repository issues (`#N` resolves against the PR's own repo); a cross-repo link
      (`Fixes owner/repo#N`) is possible but only use it when the user explicitly names another
@@ -96,18 +110,18 @@ this skill — they belong to a separate skill if one is wanted later.
      issue linking.
    - **Azure DevOps**: `--work-items <id>` on `az repos pr create` is documented (`--help`:
      "IDs of the work items to link to the new pull request") but **confirmed unreliable on
-     create** — see step 9's ADO subsection. Link with a separate `az repos pr work-item add
+     create** — see step 10's ADO subsection. Link with a separate `az repos pr work-item add
      --id <pr-id> --work-items <id>` call after creation instead; verify with `az repos pr
      work-item list --id <pr-id>`. An `AB#123` mention inline in the body is optional/
      supplementary flavor text only — never a substitute for the actual link.
 
-8. **Draft vs ready.** Ask the user whether the PR should be open for review now or a draft,
+9. **Draft vs ready.** Ask the user whether the PR should be open for review now or a draft,
    unless they already said so. If they don't answer or don't care, default to a **draft**.
    On GitHub, `--draft` on `gh pr create` is reliable. On Azure DevOps, **`--draft true` on
-   `az repos pr create` is confirmed unreliable** — see step 9's ADO subsection; set it via a
+   `az repos pr create` is confirmed unreliable** — see step 10's ADO subsection; set it via a
    follow-up `az repos pr update` and verify.
 
-9. **Write the body to a temp file, never inline.** Save the write-polished body to a temp
+10. **Write the body to a temp file, never inline.** Save the write-polished body to a temp
    file and pass it by file, not as an inline multi-line string — inline strings break on
    `gh`/`az` shell-escaping (quotes, backticks, `$()`, newlines).
    - GitHub: `gh pr create --title "<title>" --body-file <tmpfile> [--draft]`. Reliable as
@@ -133,25 +147,44 @@ this skill — they belong to a separate skill if one is wanted later.
      length) to confirm it isn't truncated, then `az repos pr work-item list --id <pr-id>`.
      Do not trust the `create`/`update` command's own JSON response as proof; re-fetch.
 
-10. **Report.** Relay the created PR's URL (and number) back to the user. Stop here — do not
+11. **Post the evidence.** After the PR exists:
+    - Long transcript: when the body with the full transcript would pass about 60,000
+      characters (GitHub caps a body or a comment at 65,536), keep the table in the body and
+      post the full transcript as PR comments, one per criterion.
+    - Screenshots, only for a visual surface (a UI, a rendered page, a terminal UI). GitHub
+      has no REST upload for comment images, so commit each PNG to the repo's orphan
+      `evidence` branch under `pr-<n>/` with `git push`. Create the branch once, from an
+      orphan commit that holds only evidence. Then post a PR comment that links each image as
+      `![<criterion>](https://raw.githubusercontent.com/<owner>/<repo>/evidence/pr-<n>/<file>.png)`.
+      That raw URL serves the PNG from a public repo; check that a private repo's image
+      renders before relying on it. Azure DevOps: upload each image with the Pull Request
+      Attachments - Create REST call and link the returned URL inline in a PR comment; on the
+      work item, upload it with Attachments - Create and add it as an `AttachedFile` relation
+      with Work Items - Update. The Azure DevOps path has not been run yet, so check that the
+      image renders on its first use.
+    - The spec's issue or work item gets a comment with the evidence table, the key output
+      lines and a link to the PR.
+
+12. **Report.** Relay the created PR's URL (and number) back to the user. Stop here — do not
     chain into CI checks, review-thread handling, or merge/auto-complete.
 
 ## Gotchas
 
 | What happened | Rule |
 |---|---|
-| PR opened from `main` because the guard was skipped | Branch guard is step 1, non-negotiable; refuse and point at the `AGENTS.md` worktree convention |
+| PR opened from `main` because the guard was skipped | Branch guard is step 2, non-negotiable; refuse and point at the `AGENTS.md` worktree convention |
 | Body described uncommitted local changes | Dirty-tree guard: stage+commit explicitly first, or stop — never describe an uncommitted diff |
-| Body written inline as a `gh pr create --body "..."` heredoc | Always write the body to a temp file: `--body-file` on GitHub; on Azure DevOps, the line-array `az repos pr update --description (Get-Content <tmpfile>)` from step 9. Inline multi-line strings break on shell-escaping |
+| Body written inline as a `gh pr create --body "..."` heredoc | Always write the body to a temp file: `--body-file` on GitHub; on Azure DevOps, the line-array `az repos pr update --description (Get-Content <tmpfile>)` from step 10. Inline multi-line strings break on shell-escaping |
 | GitHub issue linked with a flag that doesn't exist | GitHub linking is body-text keywords only (`Fixes #N`/`Closes #N`), same-repo |
-| ADO work item only mentioned as `AB#123` in the text | That's supplementary only; the real link is `az repos pr work-item add` after creation (step 7) |
+| ADO work item only mentioned as `AB#123` in the text | That's supplementary only; the real link is `az repos pr work-item add` after creation (step 8) |
 | PR opened straight to ready-for-review without asking | Draft-vs-ready is an explicit step; default to `--draft` when unspecified |
-| Body drafted and sent to `gh`/`az` without going through `write` | Step 6 is the point of this skill; never skip it |
-| `az repos pr create --description ... --draft true --work-items <id>` in one call came back `isDraft: false`, `workItemRefs: null`, description truncated to one line | Confirmed broken on `create` (azure-cli 2.89.1 / azure-devops ext 1.0.2). Create with title/branches only, then `az repos pr update --id <id> --description (Get-Content <tmpfile>) --draft true` (line array, no `-Raw`), then `az repos pr work-item add --id <id> --work-items <id>` — see step 9's ADO subsection. Always re-fetch and verify, don't trust the command's own response. |
+| PR opened with only "tests pass" as evidence | The evidence guard is step 1: a test-runner call is a regression guard, never a Verification run; stop before any `gh` or `az` call |
+| Body drafted and sent to `gh`/`az` without going through `write` | Step 7 is the point of this skill; never skip it |
+| `az repos pr create --description ... --draft true --work-items <id>` in one call came back `isDraft: false`, `workItemRefs: null`, description truncated to one line | Confirmed broken on `create` (azure-cli 2.89.1 / azure-devops ext 1.0.2). Create with title/branches only, then `az repos pr update --id <id> --description (Get-Content <tmpfile>) --draft true` (line array, no `-Raw`), then `az repos pr work-item add --id <id> --work-items <id>` — see step 10's ADO subsection. Always re-fetch and verify, don't trust the command's own response. |
 
 ## Related
 
-- `write` — the prose-quality pass this skill routes every drafted title/body through (step 6).
+- `write` — the prose-quality pass this skill routes every drafted title/body through (step 7).
 - [BODY-TEMPLATE.md](BODY-TEMPLATE.md) — the default body when the repository has no PR template, adapted from mattpocock/skills' `pr`.
 - `pr-review` — reviews an *existing* PR; this skill only creates new ones.
-- `AGENTS.md` → "Git worktrees" — the branch-guard convention referenced in step 1.
+- `AGENTS.md` → "Git worktrees" — the branch-guard convention referenced in step 2.
