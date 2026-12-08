@@ -85,8 +85,8 @@ Do NOT close any parent issue, and change a spec of record only in its Change pl
 
 **Status:** ready-for-agent
 
-- [ ] Acceptance criterion 1, with the command or surface that checks it
-- [ ] Acceptance criterion 2, with the command or surface that checks it
+- [ ] Acceptance criterion 1, with the Verification run that checks it
+- [ ] Acceptance criterion 2, with the Verification run that checks it
 
 </local-ticket-template>
 
@@ -106,8 +106,8 @@ The end-to-end behaviour this slice makes work, from the user's perspective, not
 
 ## Acceptance criteria
 
-- [ ] Criterion 1, with the command or surface that checks it
-- [ ] Criterion 2, with the command or surface that checks it
+- [ ] Criterion 1, with the Verification run that checks it
+- [ ] Criterion 2, with the Verification run that checks it
 
 ## Blocked by
 

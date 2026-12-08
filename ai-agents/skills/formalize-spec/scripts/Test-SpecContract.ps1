@@ -4,8 +4,9 @@
 .DESCRIPTION
     Reads a spec in Markdown (a file, or an issue body saved to one) and checks the rules that
     critique-spec step 1 lists: every template section present and filled in, every acceptance
-    criterion with an ID, a scenario that reads 'Given <state>, when <trigger>', a command or
-    surface and a pass condition, a baseline with
+    criterion with an ID, a scenario that reads 'Given <state>, when <trigger>', a verification
+    run that is more than a test-runner call, a regression test (a command, or none) and a pass
+    condition, in the five-column criteria table, a baseline with
     captured results, a door type with a reason and a sign-off on a one-way door, and a risk tier
     of T0, T1 or T2 with a reason.
 
@@ -81,6 +82,16 @@ function Test-Blank
     # A template placeholder such as <what happens> counts as blank.
     $trimmed = $Value.Trim().Trim('`').Trim()
     return $trimmed -eq '' -or $trimmed -match '^<[^>]*>$'
+}
+
+function Test-TestRunnerOnly
+{
+    param([string] $Value)
+    # Each command in backticks, or the whole cell when it has none, calls a test runner.
+    $runner = '(?i)\b(dotnet\s+test|Invoke-Pester|npm\s+(run\s+)?test|pytest|go\s+test|cargo\s+test)\b'
+    $commands = @([regex]::Matches($Value, '`([^`]+)`') | ForEach-Object { $_.Groups[1].Value })
+    if ($commands.Count -eq 0) { $commands = @($Value) }
+    return @($commands | Where-Object { $_ -notmatch $runner }).Count -eq 0
 }
 
 function Get-WordCount
@@ -187,8 +198,14 @@ if ($baseline)
 $criteria = Get-Body 'Acceptance criteria'
 if ($criteria)
 {
-    $rows = @($criteria -split "`n" | Where-Object { $_ -match '^\s*\|' } | Select-Object -Skip 1 |
-            Where-Object { $_ -notmatch '^\s*\|?\s*:?-{3,}' })
+    $tableLines = @($criteria -split "`n" | Where-Object { $_ -match '^\s*\|' })
+    $rows = @($tableLines | Select-Object -Skip 1 | Where-Object { $_ -notmatch '^\s*\|?\s*:?-{3,}' })
+    $expectedHeader = '| ID | Scenario | Verification run | Regression test | Pass condition |'
+    $header = if ($tableLines.Count -gt 0) { @(($tableLines[0].Trim() -replace '^\||\|$', '') -split '\|' | ForEach-Object { $_.Trim() }) } else { @() }
+    if ($tableLines.Count -gt 0 -and ($header -join '|') -ne 'ID|Scenario|Verification run|Regression test|Pass condition')
+    {
+        $failures.Add("Acceptance criteria: the table header is '$($tableLines[0].Trim())'; use '$expectedHeader'.")
+    }
     if ($rows.Count -eq 0)
     {
         $failures.Add('Acceptance criteria: the table has no criteria.')
@@ -201,9 +218,9 @@ if ($criteria)
         $cells = @(($row.Trim() -replace '^\||\|$', '') -split '(?<!\\)\|' | ForEach-Object { $_.Trim() })
         $id = $cells[0]
         $label = if (Test-Blank $id) { "row '$($row.Trim())'" } else { $id }
-        if ($cells.Count -lt 4)
+        if ($cells.Count -lt 5)
         {
-            $failures.Add("Acceptance criteria: $label has fewer than four columns.")
+            $failures.Add("Acceptance criteria: $label has fewer than five columns.")
             continue
         }
         if (Test-Blank $id)
@@ -218,8 +235,8 @@ if ($criteria)
         {
             $ids[$id] = $true
         }
-        $columns = @{ 1 = 'scenario'; 2 = 'command or surface'; 3 = 'pass condition' }
-        foreach ($column in 1, 2, 3)
+        $columns = @{ 1 = 'scenario'; 2 = 'verification run'; 3 = 'regression test'; 4 = 'pass condition' }
+        foreach ($column in 1, 2, 3, 4)
         {
             if (Test-Blank $cells[$column])
             {
@@ -230,10 +247,14 @@ if ($criteria)
         {
             $failures.Add("Acceptance criteria: $label has a scenario that does not read 'Given <state>, when <trigger>': '$($cells[1])'.")
         }
-        $pass = $cells[3].Trim().TrimEnd('.').Trim()
+        if (-not (Test-Blank $cells[2]) -and (Test-TestRunnerOnly $cells[2]))
+        {
+            $failures.Add("Acceptance criteria: $label has a verification run that is only a test-runner call: '$($cells[2])'. Run the tool as it ships; put the test in the Regression test column.")
+        }
+        $pass = $cells[4].Trim().TrimEnd('.').Trim()
         if (-not (Test-Blank $pass) -and $pass -match $vague)
         {
-            $failures.Add("Acceptance criteria: $label has a pass condition that names no observable result: '$($cells[3])'.")
+            $failures.Add("Acceptance criteria: $label has a pass condition that names no observable result: '$($cells[4])'.")
         }
     }
 }

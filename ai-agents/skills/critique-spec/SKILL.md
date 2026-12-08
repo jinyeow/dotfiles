@@ -33,8 +33,12 @@ Reject the spec when any of these hold, and list every rule it breaks with the s
 text at fault:
 
 - A template section is missing or empty, the Change plan included.
-- An acceptance criterion has no ID, no scenario, no command or surface, or no pass condition.
-  "Works", "is correct" or "as expected" is not a pass condition: it names no observable result.
+- The criteria table is not `| ID | Scenario | Verification run | Regression test | Pass condition |`.
+- An acceptance criterion has no ID, no scenario, no Verification run, no Regression test (a
+  command, or `none`), or no pass condition. "Works", "is correct" or "as expected" is not a pass
+  condition: it names no observable result.
+- A Verification run is only a test-runner call (`dotnet test`, `Invoke-Pester`, `npm test`,
+  `pytest`, `go test`, `cargo test`).
 - A scenario does not read "Given <state>, when <trigger>".
 - The baseline is missing, or lists a command with no captured result.
 - The door type is neither `one-way` nor `two-way`, or gives no reason.

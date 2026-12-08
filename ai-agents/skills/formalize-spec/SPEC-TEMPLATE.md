@@ -40,12 +40,20 @@ Each command run on the default branch before the change, with its captured resu
 
 ## Acceptance criteria
 
-| ID | Scenario | Command or surface | Pass condition |
-|---|---|---|---|
-| AC1 | Given <the starting state>, when <the trigger> | `<command>`, or the surface a person checks | <the observable result that passes> |
+| ID | Scenario | Verification run | Regression test | Pass condition |
+|---|---|---|---|---|
+| AC1 | Given <the starting state>, when <the trigger> | `<command that runs the tool as it ships>`, or the surface a person checks | `<test command>`, or none | <the observable result that passes> |
 
 The scenario reads Given and when: the starting state and the trigger. The pass condition is the
 then.
+
+The Verification run drives the artifact as it ships, through its public surface, in the
+scenario. A CLI runs its built binary, a service runs its server (and a browser for a UI), a
+library runs a small program on its public API, infrastructure code runs a build and a what-if
+or a sandbox deploy, and a skill or prompt runs a real agent. Its output is the evidence. A
+test-runner call alone is not a Verification run. The Regression test names the test that guards
+the behaviour in CI, or `none`. Name the scenario from the repo's verification skill where it
+has one.
 
 ## Health floor
 
