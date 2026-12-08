@@ -33,7 +33,7 @@ For each slice of the change plan, in order:
 1. Call the Skill tool with "tdd" at the seams the spec agreed, where possible.
 2. Run typechecking and single test files as you go.
 3. Before committing the slice, run its gate checks:
-   - the commands of the acceptance criteria it carries meet their pass conditions;
+   - the scenarios of the acceptance criteria it carries, run with the real tool built the way it ships from a fresh fixture, meet their pass conditions. Keep each run's command, output and exit code: they are the criterion's evidence. A green test filter beside a scenario does not stand in for it;
    - the health floor commands show no new failure or warning against the spec's baseline;
    - a pin slice adds tests only, and they pass on the code as it is;
    - a tidy slice changes no behaviour, so the existing tests, the pin slice's among them, pass unchanged.
@@ -50,8 +50,8 @@ After the last slice, run the full test suite once.
 
 Call the Skill tool with "refine-until-ready" with `--cap 3`, on the branch against the default branch. You are its fixer: review and verify findings come back to you, and you fix them in this session, as `fix-findings` "Who fixes" says. Leave non-blocking findings unfixed and pre-existing ones for follow-up issues, as the review rubric says. If a rail stops the loop, stop and report it.
 
-The spec's risk tier sets how deep the loop verifies, as `prove-it` "Depth by risk tier" says. At T0 there is no separate verifier, so record each acceptance criterion's command and its result from your slice gate checks: that is the evidence. At T1 and T2, the verifiers' rows are the evidence.
+The spec's risk tier sets how deep the loop verifies, as `prove-it` "Depth by risk tier" says. At T0 there is no separate verifier, so record each acceptance criterion's scenario and its captured output from your slice gate checks: that is the evidence. At T1 and T2, the verifiers' rows and their captured output are the evidence.
 
 ## 5. Report
 
-Report the branch, the slices committed with their acceptance criteria, the evidence for each criterion, the review outcome, and the follow-ups you noted. At T2, say that a human must review the evidence before merge, and open any PR as a draft. Do not close the spec or its tickets: they close when the change merges.
+Report the branch, the slices committed with their acceptance criteria, the evidence for each criterion (its scenario's captured output, not only pass or fail), the review outcome, and the follow-ups you noted. At T2, say that a human must review the evidence before merge, and open any PR as a draft. Do not close the spec or its tickets: they close when the change merges.

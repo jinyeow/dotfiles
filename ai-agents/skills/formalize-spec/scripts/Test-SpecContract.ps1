@@ -5,7 +5,7 @@
     Reads a spec in Markdown (a file, or an issue body saved to one) and checks the rules that
     critique-spec step 1 lists: every template section present and filled in, every acceptance
     criterion with an ID, a scenario that reads 'Given <state>, when <trigger>', a command or
-    surface and a pass condition, a baseline with
+    surface that is more than a test-runner call and a pass condition, a baseline with
     captured results, a door type with a reason and a sign-off on a one-way door, and a risk tier
     of T0, T1 or T2 with a reason.
 
@@ -87,6 +87,19 @@ function Get-WordCount
 {
     param([string] $Value)
     return @([regex]::Matches($Value, '[\p{L}\p{N}]+')).Count
+}
+
+$testRunner = '(?i)(^|[;&|]\s*)(dotnet\s+test|invoke-pester|(python[\d.]*\s+-m\s+)?pytest|go\s+test|(npm|pnpm|yarn|bun)\s+(run\s+)?test|cargo\s+(nextest\s+run|test)|mvn\b.*\btest|\.?/?gradlew?\b.*\btest|npx\s+(jest|vitest)|jest|vitest|bats|rspec|phpunit)\b'
+
+function Test-OnlyTestRun
+{
+    param([string] $Cell)
+    $commands = @([regex]::Matches($Cell, '`([^`]+)`') | ForEach-Object { $_.Groups[1].Value })
+    if ($commands.Count -eq 0)
+    {
+        $commands = @($Cell)
+    }
+    return @($commands | Where-Object { $_ -notmatch $testRunner }).Count -eq 0
 }
 
 function Get-Body
@@ -229,6 +242,10 @@ if ($criteria)
         if (-not (Test-Blank $cells[1]) -and $cells[1] -notmatch '(?i)^\s*given\b.+\bwhen\b\s*\S')
         {
             $failures.Add("Acceptance criteria: $label has a scenario that does not read 'Given <state>, when <trigger>': '$($cells[1])'.")
+        }
+        if (-not (Test-Blank $cells[2]) -and (Test-OnlyTestRun $cells[2]))
+        {
+            $failures.Add("Acceptance criteria: $label verifies with a test run only; name a run of the real tool or the surface a person checks, and keep the test as the regression guard: '$($cells[2])'.")
         }
         $pass = $cells[3].Trim().TrimEnd('.').Trim()
         if (-not (Test-Blank $pass) -and $pass -match $vague)

@@ -45,9 +45,15 @@ The `ready-for-agent` label is the spec gate: the orchestrator treats a labelled
 approved. Only your approval adds it, and amending the spec removes it. Remove it yourself to hold
 a build.
 
-The spec's risk tier sets how deep verification goes: T0 has no separate verifier, T1 runs
-verifiers on every acceptance criterion against base and branch, and T2 adds your review of the
-evidence before merge. Its `Budget:` line caps an unattended run in minutes; the defaults are 60
+Each acceptance criterion names a scenario that runs the real tool, built the way it ships, from
+a fresh fixture: the setup and the command, written in the spec so anyone can rerun it. A test
+filter may sit beside it as the regression guard, but the spec lint rejects a criterion that only
+runs tests. The captured output of those runs is the evidence, and it goes in the PR and on the
+issue or work item.
+
+The spec's risk tier sets how deep verification goes: at T0 the builder runs each scenario and
+keeps its output, T1 runs separate verifiers on every acceptance criterion against base and
+branch, and T2 adds your review of the evidence before merge. Its `Budget:` line caps an unattended run in minutes; the defaults are 60
 for T0, 120 for T1 and 240 for T2.
 
 ## 2a. Build, attended
@@ -92,14 +98,15 @@ the repo has one), and the run ends with three lines: the outcome, the PR or bra
 file's path.
 
 - Ready: a draft PR with what and why, the test plan, one evidence row per acceptance criterion
-  and the follow-ups. The issue gets the PR link and loses `ready-for-agent`.
+  with each scenario's transcript under the table, and the follow-ups. The issue gets the PR link
+  and the same evidence, and loses `ready-for-agent`.
 - Stopped: the branch is pushed if anything was committed. `STATUS.md` and an issue comment say
   which rail fired, how many slices were committed, the open findings and what you must decide.
   The issue's label becomes `ready-for-human`.
 
 ## 4. Merge gate
 
-Read the draft PR and its evidence table. At T2, review the evidence before you merge. Mark the
+Read the draft PR, its evidence table and the transcripts. At T2, review the evidence before you merge. Mark the
 PR ready and merge it yourself, or send it back: the factory never merges.
 
 ## Second opinions from Codex

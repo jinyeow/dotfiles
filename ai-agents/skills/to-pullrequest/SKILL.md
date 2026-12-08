@@ -79,8 +79,8 @@ this skill — they belong to a separate skill if one is wanted later.
      same way.
    - No template found in either case: draft the body from [BODY-TEMPLATE.md](BODY-TEMPLATE.md).
      It has three sections: a Summary that shows the change with the smallest visual that makes
-     it clear (pseudocode, a call tree, a file tree, Mermaid, or a diff sketch), before-and-after
-     Evidence that it works, and a Merge Danger call (one-way or two-way door, plus blast
+     it clear (pseudocode, a call tree, a file tree, Mermaid, or a diff sketch), Evidence that it
+     works (the real tool's runs, per acceptance criterion when there is a spec), and a Merge Danger call (one-way or two-way door, plus blast
      radius).
 
 6. **Draft the body, then run it through `write`.** Compose the full title + body from steps
@@ -133,7 +133,17 @@ this skill — they belong to a separate skill if one is wanted later.
      length) to confirm it isn't truncated, then `az repos pr work-item list --id <pr-id>`.
      Do not trust the `create`/`update` command's own JSON response as proof; re-fetch.
 
-10. **Report.** Relay the created PR's URL (and number) back to the user. Stop here — do not
+10. **Post the evidence on the issue or work item.** When the PR links an issue or work item and
+    the body has scenario evidence, post the Evidence section there too, so a reader of the issue
+    sees what the tool printed. Write it to a temp file as in step 9.
+    - GitHub: `gh issue comment <N> --body-file <tmpfile>`.
+    - Azure DevOps: `az boards work-item update --id <id> --discussion (Get-Content <tmpfile> -Raw)`.
+      A discussion comment is HTML, and step 9 shows `az` keeping only the first line of a
+      multi-line value, so write the comment as HTML on one line: each transcript in a `<pre>`
+      block with its lines joined by `<br>`. This path is untested: open the work item afterwards
+      and check that the whole comment is there.
+
+11. **Report.** Relay the created PR's URL (and number) back to the user. Stop here — do not
     chain into CI checks, review-thread handling, or merge/auto-complete.
 
 ## Gotchas

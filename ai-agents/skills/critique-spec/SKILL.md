@@ -35,6 +35,9 @@ text at fault:
 - A template section is missing or empty, the Change plan included.
 - An acceptance criterion has no ID, no scenario, no command or surface, or no pass condition.
   "Works", "is correct" or "as expected" is not a pass condition: it names no observable result.
+- An acceptance criterion's command or surface is only a test run (`dotnet test`, `Invoke-Pester`,
+  `pytest`, `go test`, `npm test` and the like). It needs a run of the real tool, or the surface a
+  person checks; the test run may stay beside it as the regression guard.
 - A scenario does not read "Given <state>, when <trigger>".
 - The baseline is missing, or lists a command with no captured result.
 - The door type is neither `one-way` nor `two-way`, or gives no reason.

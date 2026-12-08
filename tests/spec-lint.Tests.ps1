@@ -43,7 +43,7 @@ Budget: 30
 | ID | Scenario | Command or surface | Pass condition |
 |---|---|---|---|
 | AC1 | Given a padded name, when it is greeted | `Get-Greeting -Name ' Ada '` | prints `Hello, Ada` |
-| AC2 | Given the change, when the suite runs | `Invoke-Pester tests/greeting.Tests.ps1 \| Select-Object FailedCount` | `FailedCount` is 0 |
+| AC2 | Given an unpadded name, when it is greeted | `Get-Greeting -Name 'Ada'`; `Invoke-Pester tests/greeting.Tests.ps1` | prints `Hello, Ada` |
 
 ## Health floor
 
@@ -207,8 +207,34 @@ Describe 'Test-SpecContract.ps1' {
         }
 
         It 'accepts a lower-case given' {
-            $table = "$script:TableHead`n| AC1 | given a padded name, when it is greeted | ``Get-Greeting`` | prints ``Hello, Ada`` |`n| AC2 | Given the change, when the suite runs | ``Invoke-Pester`` | 0 failed |"
+            $table = "$script:TableHead`n| AC1 | given a padded name, when it is greeted | ``Get-Greeting`` | prints ``Hello, Ada`` |`n| AC2 | Given an unpadded name, when it is greeted | ``Get-Greeting -Name Ada`` | prints ``Hello, Ada`` |"
             (Invoke-Lint (Set-Section $script:ValidSpec 'Acceptance criteria' $table)).ExitCode | Should -Be 0
+        }
+
+        It 'fails a criterion verified only by <Command>' -TestCases @(
+            @{ Command = '`dotnet test --filter "AC=Capture-AC1"`' }
+            @{ Command = '`Invoke-Pester tests/greeting.Tests.ps1`' }
+            @{ Command = '`python -m pytest -k greeting`' }
+            @{ Command = '`npm run test`' }
+            @{ Command = '`cd src && go test ./...`' }
+            @{ Command = '`dotnet test`; `Invoke-Pester`' }
+            @{ Command = 'dotnet test --filter Greeting' }
+        ) {
+            $table = "$script:TableHead`n| AC1 | Given a padded name, when it is greeted | $Command | prints ``Hello, Ada`` |"
+            $result = Invoke-Lint (Set-Section $script:ValidSpec 'Acceptance criteria' $table)
+            $result.ExitCode | Should -Be 1
+            $result.Output | Should -Match 'AC1 verifies with a test run only'
+        }
+
+        It 'passes <Case>' -TestCases @(
+            @{ Case = 'a real-tool run with a test filter beside it'; Command = '`New-Item fixture -ItemType Directory`; `Get-Greeting -Name '' Ada ''`; `dotnet test --filter Greeting`' }
+            @{ Case = 'a surface a person checks'; Command = 'the greeting banner on the start page' }
+            @{ Case = 'a command whose arguments mention test'; Command = '`./hearth plan --repo test-fixture`' }
+        ) {
+            $table = "$script:TableHead`n| AC1 | Given a padded name, when it is greeted | $Command | prints ``Hello, Ada`` |`n| AC2 | Given an unpadded name, when it is greeted | ``Get-Greeting -Name Ada`` | prints ``Hello, Ada`` |"
+            $result = Invoke-Lint (Set-Section $script:ValidSpec 'Acceptance criteria' $table)
+            $result.Output | Should -Not -Match 'test run only'
+            $result.ExitCode | Should -Be 0
         }
 
         It 'fails a duplicated ID' {

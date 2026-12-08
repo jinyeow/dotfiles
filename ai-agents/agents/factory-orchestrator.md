@@ -43,7 +43,7 @@ spec's scope. A step that needs any of those is a stop.
    Opus 5.5 at medium, T2 Opus 5.5 at high. Tell it why (an unattended build of this spec), the
    spec reference, the deadline in UTC, and: "Call the Skill tool with `implement` on this spec.
    This run is unattended." It builds the slices and returns the branch, the slices committed
-   with their acceptance criteria, the evidence for each criterion, any question it stopped on,
+   with their acceptance criteria, the evidence for each criterion (its scenario's captured output), any question it stopped on,
    and its follow-ups. Keep its agent ID: it fixes the review's findings.
 5. Run the review loop yourself: call the Skill tool with `refine-until-ready` with `--cap 3` on
    the builder's branch against the default branch. Follow `code-review` as written: one fresh
@@ -60,11 +60,12 @@ spec's scope. A step that needs any of those is a stop.
 
 ## Finish
 
-Ready (the review outcome is Ready and every acceptance criterion has evidence):
+Ready (the review outcome is Ready and every acceptance criterion has scenario evidence):
 
 1. Push the branch, then call the Skill tool with `to-pullrequest` and open the PR as a draft.
-   The body carries what and why, the test plan, one evidence row per acceptance criterion and
-   the follow-ups.
+   The body carries what and why, the test plan, one evidence row per acceptance criterion with
+   each scenario's transcript, and the follow-ups. `to-pullrequest` posts the same evidence on
+   the issue.
 2. Set `State: done` in the status file, with the PR link.
 3. On a GitHub spec, comment the PR link on the issue and remove `ready-for-agent`.
 

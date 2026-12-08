@@ -42,10 +42,15 @@ Each command run on the default branch before the change, with its captured resu
 
 | ID | Scenario | Command or surface | Pass condition |
 |---|---|---|---|
-| AC1 | Given <the starting state>, when <the trigger> | `<command>`, or the surface a person checks | <the observable result that passes> |
+| AC1 | Given <the starting state>, when <the trigger> | `<fixture setup>`; `<the real tool's command>`, or the surface a person checks | <the observable result that passes> |
 
 The scenario reads Given and when: the starting state and the trigger. The pass condition is the
 then.
+
+The command or surface is the verification: a run of the real tool, built the way it ships, from
+a fresh fixture, with the setup and the command written out so anyone can rerun it from the spec.
+For a UI, it is the surface a person checks. A test filter may follow it as the regression guard,
+but a test run on its own does not verify the criterion.
 
 ## Health floor
 

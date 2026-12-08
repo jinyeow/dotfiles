@@ -9,8 +9,11 @@ Use this template for the PR body when the repository has no PR template of its 
 
 ## Evidence
 
-- **Before:** <screenshot/output/failing test run>
-  **After:** <screenshot/output/passing test run>
+| ID | Scenario | Base | Branch | Result |
+|---|---|---|---|---|
+| AC1 | <scenario> | <what base printed> | <what branch printed> | pass |
+
+<per criterion: the commands, their output and exit codes, and the before-and-after check>
 
 ## Merge Danger
 
@@ -148,11 +151,13 @@ You may use one of these, you may use several, it is unlikely you will use all o
 
 ### Evidence
 
-Concrete evidence that the change works. Show a before and after. When `prove-it` ran on this branch, use its base-versus-branch output here.
+Concrete evidence that the change works, from running the real tool, built the way it ships, through each acceptance criterion's scenario. A passing test suite is not this evidence: name the tests in the test plan instead.
 
-Screenshots are S-tier - when the environment is set up for it and the change is visual.
+- With a spec, start with one row per acceptance criterion: its ID, the scenario, the base and branch results, and pass or fail. Under the table, put each criterion's transcript: every command, what it printed and its exit code, and the before-and-after check of the files or state it must or must not change. Use the verifiers' rows and output at T1 and T2, and the builder's slice-gate runs at T0.
+- With no spec, show a before and after. When `prove-it` ran on this branch, use its base-versus-branch output.
+- For a visual change, screenshots of the surface, when the environment can take them. Say which criterion each one shows.
 
-Execution-based evidence is A-tier. Test results, console output. Show the exact test that now fails and passes, using pseudocode.
+Keep a long transcript readable: trim repeated lines and say what you cut, but never trim the lines the pass condition reads.
 
 ### Merge Danger
 
