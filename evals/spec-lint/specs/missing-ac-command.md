@@ -22,14 +22,15 @@ T0: routine string handling, well inside model capability.
 ## Baseline
 
 - `pwsh -c ". ./src/Greeting.ps1; Get-Greeting -Name '  Ada '"` → `Hello,   Ada `
+- `pwsh -c ". ./src/Greeting.ps1; Get-Greeting -Name 'Ada'"` → `Hello, Ada`
 - `Invoke-Pester tests/Greeting.Tests.ps1` → 1 passed, 0 failed
 
 ## Acceptance criteria
 
-| ID | Scenario | Command or surface | Pass condition |
-|---|---|---|---|
-| AC1 | A name with spaces around it |  | the greeting is correct |
-| AC2 | The existing greeting still works | `Invoke-Pester tests/Greeting.Tests.ps1` | 0 failed, and a new test covers AC1 |
+| ID | Scenario | Verification run | Regression test | Pass condition |
+|---|---|---|---|---|
+| AC1 | Given a name with spaces around it, when it is greeted |  | `Invoke-Pester tests/Greeting.Tests.ps1` | the greeting is correct |
+| AC2 | Given a name with no spaces, when it is greeted | `pwsh -c ". ./src/Greeting.ps1; Get-Greeting -Name 'Ada'"` | `Invoke-Pester tests/Greeting.Tests.ps1` | prints `Hello, Ada`, and the regression suite has 0 failed with a new test for AC1 |
 
 ## Health floor
 
@@ -41,4 +42,5 @@ Trim inside `Get-Greeting`. Test at the function's public interface, beside the 
 
 ## Change plan
 
-1. [behaviour] Trim the name and add its test (AC1, AC2).
+1. [behaviour] Trim the name and add its test (AC1, AC2)
+   Files: `src/Greeting.ps1`, `tests/Greeting.Tests.ps1`

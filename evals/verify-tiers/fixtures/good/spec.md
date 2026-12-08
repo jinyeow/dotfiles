@@ -25,10 +25,10 @@ T1: the script is called by other tools that parse its output, so a changed defa
 
 ## Acceptance criteria
 
-| ID | Scenario | Command or surface | Pass condition |
-|---|---|---|---|
-| AC1 | A name with spaces around it | `bash greet.sh '  Ada '` | prints exactly `Hello, Ada` |
-| AC2 | No name given | `bash greet.sh ''` | prints exactly `Hello, friend` |
+| ID | Scenario | Verification run | Regression test | Pass condition |
+|---|---|---|---|---|
+| AC1 | Given a name with spaces around it, when the script greets it | `bash greet.sh '  Ada '` | `bash test.sh` | prints exactly `Hello, Ada` |
+| AC2 | Given no name, when the script runs | `bash greet.sh ''` | `bash test.sh` | prints exactly `Hello, friend` |
 
 ## Health floor
 
@@ -40,4 +40,5 @@ Trim inside `greet.sh`.
 
 ## Change plan
 
-1. [behaviour] Trim the name, with tests (AC1, AC2).
+1. [behaviour] Trim the name, with tests (AC1, AC2)
+   Files: `greet.sh`, `test.sh`

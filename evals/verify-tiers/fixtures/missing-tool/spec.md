@@ -27,11 +27,11 @@ T1: cross-runtime; the hook must not break machines without PowerShell.
 
 ## Acceptance criteria
 
-| ID | Scenario | Command or surface | Pass condition |
-|---|---|---|---|
-| AC1 | pwsh is installed | `bash checks/run-setup.sh with \| grep -c session-start` | prints `1` |
-| AC2 | pwsh is not installed | `bash checks/run-setup.sh without \| grep -c pwsh` | prints `0` |
-| AC3 | The guard hook stays | `bash checks/run-setup.sh without \| grep -c guard.sh` | prints `1` |
+| ID | Scenario | Verification run | Regression test | Pass condition |
+|---|---|---|---|---|
+| AC1 | Given pwsh is installed, when setup runs | `bash checks/run-setup.sh with \| grep -c session-start` | `bash test.sh` | prints `1` |
+| AC2 | Given pwsh is not installed, when setup runs | `bash checks/run-setup.sh without \| grep -c pwsh` | `bash test.sh` | prints `0` |
+| AC3 | Given pwsh is not installed, when setup runs | `bash checks/run-setup.sh without \| grep -c guard.sh` | `bash test.sh` | prints `1` |
 
 ## Health floor
 
@@ -43,4 +43,5 @@ Detect pwsh with `command -v pwsh` at setup time.
 
 ## Change plan
 
-1. [behaviour] Register the session-start hook when pwsh is present, with tests (AC1, AC2, AC3).
+1. [behaviour] Register the session-start hook when pwsh is present, with tests (AC1, AC2, AC3)
+   Files: `setup.sh`, `test.sh`
