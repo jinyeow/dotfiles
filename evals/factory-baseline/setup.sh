@@ -27,7 +27,7 @@ done
 
 # Every sandbox gets this verify skill; the patch adds a Pester fallback for snapshots older
 # than the shard script.
-cp "$repo/.agents/skills/verify-dotfiles/"* "$tools/verify-dotfiles/"
+find "$repo/.agents/skills/verify-dotfiles" -maxdepth 1 -type f -exec cp {} "$tools/verify-dotfiles/" \;
 patch -s "$tools/verify-dotfiles/verify.ps1" < "$here/verify-fallback.patch"
 
 echo "Harness ready in $tools; runs go to /home/user/eval-runs."
