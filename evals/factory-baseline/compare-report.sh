@@ -1,11 +1,13 @@
 #!/bin/bash
-# compare-report.sh DIR: writes DIR/report.md from DIR/runs.tsv, one row per comparison run (the
-# columns are in the README's "Comparing skills before and after" section). Per task and arm it
+# compare-report.sh DIR: writes DIR/report.md from DIR/plan.tsv, the planned runs, and DIR/runs.tsv,
+# one row per comparison run (the columns are in the README's "Comparing skills before and after"
+# section). A planned run with no row counts as missing. Per task and arm it
 # gives the run count and the mean, min and max of each metric, then the extra USD per escaped
 # defect avoided and the verdict of the decision rule fixed before the runs.
 set -euo pipefail
 dir=${1:?usage: compare-report.sh DIR}
 [ -f "$dir/runs.tsv" ] || { echo "no runs.tsv in $dir" >&2; exit 2; }
+[ -f "$dir/plan.tsv" ] || { echo "no plan.tsv in $dir" >&2; exit 2; }
 
 program=$(cat <<'AWK'
 function fmt(x) { return sprintf("%.2f", x) }
@@ -21,10 +23,15 @@ function cell(t, a, m,    k) {
     if (!(k in n)) return "0 | - | - | -"
     return n[k] " | " fmt(sum[k] / n[k]) " | " fmt(lo[k]) " | " fmt(hi[k])
 }
-NR == 1 { for (i = 1; i <= NF; i++) col[$i] = i; next }
+FILENAME == ARGV[1] {
+    if (FNR > 1) { planned[++nplanned] = $1 SUBSEP $2 SUBSEP $3; if (!($1 in seen)) { seen[$1] = 1; tasks[++ntasks] = $1 } }
+    next
+}
+FNR == 1 { for (i = 1; i <= NF; i++) col[$i] = i; next }
 {
     t = $col["task"]; a = $col["arm"]; outcome = $col["outcome"]
     if (!(t in seen)) { seen[t] = 1; tasks[++ntasks] = t }
+    hasrow[t, a, $col["rep"]] = 1
     total++
     runs[total] = sprintf("| #%s | %s | %s | %s | %s | %s | %s |", t, a, $col["rep"], outcome, $col["note"], $col["ledger"], $col["transcript"])
     entry = sprintf("- #%s %s rep %s: %s", t, a, $col["rep"], $col["note"])
@@ -48,6 +55,13 @@ BEGIN {
     label["usd_verify"] = "Verification USD"; label["seconds"] = "Critical-path seconds"
 }
 END {
+    for (i = 1; i <= nplanned; i++) {
+        if (planned[i] in hasrow) continue
+        split(planned[i], key, SUBSEP)
+        total++
+        runs[total] = sprintf("| #%s | %s | %s | not run |  |  |  |", key[1], key[2], key[3])
+        missing[++nmissing] = sprintf("- #%s %s rep %s: not run, runs.tsv has no row for it", key[1], key[2], key[3])
+    }
     print "# Comparison of the skills before and after"
     print ""
     print "Runs covered: " covered " of " total
@@ -132,6 +146,6 @@ AWK
 )
 
 tmp=$(mktemp)
-awk "$program" "$dir/runs.tsv" > "$tmp"
+awk "$program" "$dir/plan.tsv" "$dir/runs.tsv" > "$tmp"
 mv "$tmp" "$dir/report.md"
 echo "wrote $dir/report.md"

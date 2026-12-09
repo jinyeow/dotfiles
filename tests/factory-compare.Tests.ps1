@@ -10,9 +10,18 @@ BeforeAll {
 
     function Invoke-CompareReport
     {
-        param([Parameter(Mandatory)] [string] $Case)
+        param(
+            [Parameter(Mandatory)] [string] $Case,
+            [scriptblock] $EditRuns
+        )
         $dir = Join-Path $TestDrive ([guid]::NewGuid().ToString('N'))
         Copy-Item -LiteralPath (Join-Path $script:Fixtures $Case) -Destination $dir -Recurse
+        if ($EditRuns)
+        {
+            $runsPath = Join-Path $dir 'runs.tsv'
+            $rows = @(Import-Csv -LiteralPath $runsPath -Delimiter "`t" | ForEach-Object $EditRuns)
+            $rows | Export-Csv -LiteralPath $runsPath -Delimiter "`t" -UseQuotes Never
+        }
         $output = & bash $script:Report $dir 2>&1
         $reportPath = Join-Path $dir 'report.md'
         [pscustomobject]@{
@@ -89,6 +98,29 @@ Describe 'compare-report.sh' -Skip:$IsWindows {
         $r.Report | Should -Match '(?m)^- #177 old rep 3: sandbox setup failed$'
         $section = Get-TaskSection -Report $r.Report -Task '177'
         $section | Should -Match ([regex]::Escape('| Escaped HIGH or MED defects | 2 | 1.00 | 1.00 | 1.00 | 3 | 0.67 | 0.00 | 1.00 |'))
+    }
+
+    It 'names each planned run that has no row as not run, and counts it' {
+        $r = Invoke-CompareReport -Case 'worth-it' -EditRuns { if ($_.task -ne '238' -or $_.rep -ne '3') { $_ } }
+        $r.Report | Should -Match 'Runs covered: 22 of 24'
+        $r.Report | Should -Match '(?m)^- #238 old rep 3: not run, runs\.tsv has no row for it$'
+        $r.Report | Should -Match '(?m)^- #238 new rep 3: not run, runs\.tsv has no row for it$'
+    }
+
+    It 'fails rule (1) and gives no extra USD figure when the new arm escapes as many defects' {
+        $r = Invoke-CompareReport -Case 'worth-it' -EditRuns { if ($_.outcome -eq 'shipped') { $_.escaped = '1' }; $_ }
+        $r.Report | Should -Match '(?m)^\(1\) .*: fails \(old \d+, new \d+\)\.$'
+        $r.Report | Should -Match 'Extra USD per escaped defect avoided: n/a, the new arm avoided no escaped defect'
+    }
+
+    It 'exits 2 and writes no report when plan.tsv is missing' {
+        $dir = Join-Path $TestDrive 'no-plan'
+        New-Item -ItemType Directory -Path $dir | Out-Null
+        Copy-Item -LiteralPath (Join-Path $script:Fixtures 'worth-it/runs.tsv') -Destination $dir
+        $output = & bash $script:Report $dir 2>&1
+        $LASTEXITCODE | Should -Be 2
+        ($output -join "`n") | Should -Match 'plan\.tsv'
+        Test-Path -LiteralPath (Join-Path $dir 'report.md') | Should -BeFalse
     }
 
     It 'lists the ledger and transcript of each run' {

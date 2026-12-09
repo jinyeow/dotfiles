@@ -12,7 +12,7 @@ if [ "$(git -C "$repo" rev-parse --is-shallow-repository)" = true ]; then
 fi
 
 mkdir -p "$tools/skills" "$tools/agents" "$tools/verify-dotfiles" /home/user/eval-runs/grades
-cp "$here"/*.sh "$here"/*.md "$here/issues.tsv" "$tools/"
+cp "$here"/*.sh "$here"/*.md "$here"/*.jq "$here/issues.tsv" "$tools/"
 cp -r "$here/issues" "$here/ac" "$tools/"
 
 # The pipeline arm reads the current pipeline's definitions from these copies.

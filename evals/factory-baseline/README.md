@@ -31,10 +31,11 @@ arm's are in [`results/phase4/`](results/phase4/).
 | `facts.sh` | The facts file a review starts from (check results for the arm's head). |
 | `grade.sh` | Diff, line counts, all checks, and the reference PR's changed tests run against the arm. |
 | `compare.sh`, `compare-report.sh` | The before-and-after comparison of the factory skills and its report (see "Comparing skills before and after"). |
-| `fixtures/compare/` | One `runs.tsv` per verdict of the report's decision rule, for `tests/factory-compare.Tests.ps1`. |
+| `fixtures/compare/` | One `plan.tsv` and `runs.tsv` per verdict of the report's decision rule, for `tests/factory-compare.Tests.ps1`. |
 | `hidden/` | Real-run checks for the comparison tasks, frozen before any run and never shown to an arm (see "Hidden checks"). |
 | `judge-prep.sh` | Assigns the arms to X and Y by coin flip and stages the judge's inputs. |
 | `cost.sh`, `summary.sh`, `usage.sh` | API-equivalent cost and agent time from the subagent transcripts. |
+| `prices.jq` | The per-model token prices that `cost.sh` and `compare.sh` both use. |
 | `verify-fallback.patch` | Lets `verify.ps1` run Pester on snapshots older than the shard script. |
 | `results/` | The run ledger, per-stage costs, the cost and time summary, verdicts, and each pipeline review's notes, claims and findings. |
 
@@ -74,10 +75,14 @@ environment with Claude Code signed in and `jq`, `pwsh`, `node` and Neovim 0.12 
 
 1. `bash evals/factory-baseline/setup.sh`
 2. `bash evals/factory-baseline/compare.sh --reps 3`. It stops when the ledger passes
-   `COMPARE_CAP_USD` (default 500), and a rerun skips the runs `runs.tsv` already holds.
+   `COMPARE_CAP_USD` (default 500). A rerun of the same two commits goes on in the folder whose
+   `arms.tsv` names them and skips the runs `runs.tsv` already holds. Ledger rows of a pair that
+   stopped before its `runs.tsv` rows get an `aborted-` stage prefix: the cap counts them, the
+   run's cost does not.
 3. `bash evals/factory-baseline/compare-report.sh evals/factory-baseline/results/compare/<date>`
 
-Each old and new pair of one task and rep gets the hidden checks, `grade.sh` and one blind
+`plan.tsv` lists the planned runs; the report names each planned run with no `runs.tsv` row as
+not run. Each old and new pair of one task and rep gets the hidden checks, `grade.sh` and one blind
 judging. The judge also reads both hidden check transcripts and both PR bodies. The PR bodies show
 each arm's evidence format, so the judge is blind to the arm's name only.
 
@@ -86,13 +91,13 @@ each arm's evidence format, so the judge is blind to the arm's name only.
 | Column | What it holds |
 |---|---|
 | `task`, `arm`, `rep` | The issue, `old` or `new`, and the repetition. |
-| `outcome`, `note` | `shipped` (a PR body), `rail` (a stopped `STATUS.md`; the note names the rail) or `missing` (the note says why). |
+| `outcome`, `note` | `shipped` (a PR body), `rail` (a stopped `STATUS.md`; the note names the rail) or `missing` (the note says why, for example a judge reply with no scores). |
 | `escaped` | Escaped HIGH or MED defects, from the judge: each failing hidden check or hidden test and each HIGH or MED introduced problem, one root cause counted once. A hidden test that fails only on a name the arm chose differently does not count. |
 | `judge_ac_pass` | Criteria of `ac/<n>.md` the judge rates pass. |
 | `caught` | Defects caught before the PR: findings the run's review loop set to `fixed`, verification failures included, from the findings store records whose `repo` is the run's own origin. |
-| `ev_real`, `ev_test`, `ev_missing` | The arm's own spec criteria whose PR evidence row is a real run, only a test-runner call, or missing. |
+| `ev_real`, `ev_test`, `ev_missing` | The arm's own spec criteria whose PR evidence row is a real run, only a test-runner call, or missing (no row, a blank cell, or a pending, `after merge` or `attended` cell). |
 | `false_pass` | PR evidence rows that report a pass for behaviour a failing hidden check or hidden test covers, from the judge. |
-| `usd`, `usd_verify` | API-equivalent USD for the three stages, priced per message model as `cost.sh` prices it, and the part spent in subagents whose Agent call names verification. `ledger.tsv` lists tokens from unpriced models. |
+| `usd`, `usd_verify` | API-equivalent USD for the three stages, priced per message model with `prices.jq`, and the part spent in subagents whose Agent call names verification. `ledger.tsv` lists tokens from unpriced models. |
 | `seconds` | Critical-path seconds: the three stages' wall time, which run one after another. |
 | `ledger`, `transcript` | The run's rows in `ledger.tsv` and its folder under `transcripts/`. |
 
