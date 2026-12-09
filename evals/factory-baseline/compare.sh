@@ -90,7 +90,7 @@ run_stage() {
     local t=$1 a=$2 r=$3 s=$4 cfg=$5 sb=$6 tr code cost
     shift 6
     tr=$out/transcripts/$t-$a-$r/$s.jsonl
-    (cd "$sb" && CLAUDE_CONFIG_DIR=$cfg CLAUDE_CODE_EFFORT_LEVEL=medium CLAUDE_CODE_MAX_SUBAGENT_SPAWN_DEPTH=3 \
+    (cd "$sb" && CLAUDE_CONFIG_DIR=$cfg CLAUDE_CODE_EFFORT_LEVEL=medium CLAUDE_CODE_MAX_SUBAGENT_SPAWN_DEPTH=3 CLAUDE_AUTO_BACKGROUND_TASKS=0 \
         timeout 4h claude "$@" --permission-mode acceptEdits --output-format stream-json --verbose > "$tr" 2> "${tr%.jsonl}.err")
     code=$?
     cost=$(stage_cost "$tr")

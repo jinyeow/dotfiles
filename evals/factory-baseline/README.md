@@ -69,9 +69,15 @@ to `.agents/runs/<n>/PR.md`. It runs issues #240 and #177 at T1 and #143 and #23
 times per arm. #238, a refactor, is the control where tests should be enough. Both arms get the
 same issue text, tier, models, effort, permissions and Claude Code version; each run gets a fresh
 config folder (`CLAUDE_CONFIG_DIR`) that links that arm's skills.
+Each stage sets `CLAUDE_AUTO_BACKGROUND_TASKS=0`. Without it, `claude -p` moves a subagent that
+runs past two minutes to the background, the orchestrator ends its turn, and the builder is
+stopped before the review loop runs.
 
 Run it after the branch passes the ready gate and before merge, in the `dotfiles` cloud
-environment with Claude Code signed in and `jq`, `pwsh`, `node` and Neovim 0.12 on PATH:
+environment with Claude Code signed in and `jq`, `pwsh`, `node`, Neovim 0.12, `bwrap` and `socat`
+on PATH. The stages rely on the Claude Code sandbox to allow their commands, and on Linux the
+sandbox needs bubblewrap and socat. If your global git config signs commits through a local
+service, the sandbox blocks it: set `GIT_CONFIG_GLOBAL` to a copy without the signing keys.
 
 1. `bash evals/factory-baseline/setup.sh`
 2. `bash evals/factory-baseline/compare.sh --reps 3`. It stops when the ledger passes
