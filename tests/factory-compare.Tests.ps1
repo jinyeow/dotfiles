@@ -3,6 +3,7 @@
 # decision rule, on the fixture comparisons under evals/factory-baseline/fixtures/compare/.
 
 BeforeAll {
+    . (Join-Path $PSScriptRoot 'TestSafety.ps1')
     $script:Repo = Split-Path $PSScriptRoot -Parent
     $script:Report = Join-Path $script:Repo 'evals/factory-baseline/compare-report.sh'
     $script:Fixtures = Join-Path $script:Repo 'evals/factory-baseline/fixtures/compare'
