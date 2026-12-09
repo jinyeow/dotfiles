@@ -22,7 +22,8 @@ PR or the issue could not see what the tool printed.
    server, and a browser for a UI. A library runs a small consumer program on its public API.
    Infrastructure as code runs a build plus what-if or a sandbox deploy. A skill or prompt runs a
    real agent. With no runnable surface (pure docs), the spec says so and names the closest
-   substitute.
+   substitute. A pure refactor runs "no behaviour change" scenarios on the base and the branch,
+   and keeps its tests as the Regression test.
 2. Each criterion also names its Regression test, the test that guards the behaviour in CI, or
    `none`. A test result never counts as verification on its own.
 3. The criteria table is `| ID | Scenario | Verification run | Regression test | Pass condition |`.

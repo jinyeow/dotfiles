@@ -53,7 +53,13 @@ library runs a small program on its public API, infrastructure code runs a build
 or a sandbox deploy, and a skill or prompt runs a real agent. Its output is the evidence. A
 test-runner call alone is not a Verification run. The Regression test names the test that guards
 the behaviour in CI, or `none`. Name the scenario from the repo's verification skill where it
-has one.
+has one. A pure refactor's Verification runs are "no behaviour change" scenarios run on the base
+and the branch, and its tests stay as the Regression test.
+
+A criterion the build does not run says so in its Scenario cell. Write `after merge` for one
+checked on the issue after merge. Write `attended` for a run the user starts after Ready and
+before merge, such as a costly experiment or a manual UI check. Ready lists either as pending,
+and merge waits on an attended criterion's Verification run row in the PR.
 
 ## Health floor
 

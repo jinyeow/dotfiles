@@ -11,7 +11,7 @@ Do not explain why the change should work. Show that it does, by running both ve
 
 2. Name the safety fact: the one fact that, if true, makes the change safe to merge (for example "no caller passes an empty name" or "nothing else reads this column"). The case in step 3 proves the behavior; the safety fact is what proves nothing else breaks.
 
-3. Design a concrete case that exercises that behavior: a Verification run, the artifact as it ships driven through its public surface with a specific input, command or request that a human could run and check by eye. Prefer the spec's scenario or a repro the user already described over inventing a new one. A test that calls the code in-process is a regression guard, never this case.
+3. Design a concrete case that exercises that behavior: a Verification run, the artifact as it ships driven through its public surface with a specific input, command or request that a human could run and check by eye. Prefer the spec's scenario or a repro the user already described over inventing a new one. A test that calls the code in-process is a regression guard, never this case. For a pure refactor, the case is a "no behaviour change" scenario: the same run on the base and the branch gives the same output.
 
 4. Run the case against the base branch first (`git stash` / `git worktree` / checkout, whichever fits the repo) and capture the actual output.
 
