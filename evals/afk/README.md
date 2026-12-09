@@ -40,6 +40,11 @@ unattended run on one eval issue completes, or stops cleanly at a rail with an a
    The run gets an allowlist of tools, never `bypassPermissions`. The prompt tells it that
    `origin` has no pull-request host, so it writes the PR body to `.agents/runs/238/PR.md`.
 
+`../factory-baseline/compare.sh` runs each comparison arm's chain by this procedure, with two
+differences: each run gets its own config folder through `CLAUDE_CONFIG_DIR`, with the arm's
+skills and the orchestrator in it, and runs with the Claude Code sandbox
+(`autoAllowBashIfSandboxed`) and `--permission-mode acceptEdits`.
+
 ## Results (2026-12-05)
 
 | Run | Outcome | Cost (reported) | Cause |

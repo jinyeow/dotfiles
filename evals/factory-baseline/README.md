@@ -30,6 +30,8 @@ arm's are in [`results/phase4/`](results/phase4/).
 | `baselines.sh` | Runs the checks on each starting snapshot and grades each reference fix. |
 | `facts.sh` | The facts file a review starts from (check results for the arm's head). |
 | `grade.sh` | Diff, line counts, all checks, and the reference PR's changed tests run against the arm. |
+| `compare.sh`, `compare-report.sh` | The before-and-after comparison of the factory skills and its report (see "Comparing skills before and after"). |
+| `fixtures/compare/` | One `runs.tsv` per verdict of the report's decision rule, for `tests/factory-compare.Tests.ps1`. |
 | `hidden/` | Real-run checks for the comparison tasks, frozen before any run and never shown to an arm (see "Hidden checks"). |
 | `judge-prep.sh` | Assigns the arms to X and Y by coin flip and stages the judge's inputs. |
 | `cost.sh`, `summary.sh`, `usage.sh` | API-equivalent cost and agent time from the subagent transcripts. |
@@ -55,6 +57,52 @@ judge.
 
 The #143 checks need Neovim 0.12 on PATH and reach GitHub for the plugins; parser downloads
 that fail do not stop them.
+
+## Comparing skills before and after
+
+`compare.sh` measures whether real-run verification is worth its cost. The old arm runs the
+skills at the branch's merge-base with `origin/main`, the new arm the skills at its head. Each
+arm runs the full chain headless from the issue's parent: `/formalize-spec`, `/to-change-plan`,
+then the `factory-orchestrator` agent, which ends with `/to-pullrequest` and writes the PR body
+to `.agents/runs/<n>/PR.md`. It runs issues #240 and #177 at T1 and #143 and #238 at T0, three
+times per arm. #238, a refactor, is the control where tests should be enough. Both arms get the
+same issue text, tier, models, effort, permissions and Claude Code version; each run gets a fresh
+config folder (`CLAUDE_CONFIG_DIR`) that links that arm's skills.
+
+Run it after the branch passes the ready gate and before merge, in the `dotfiles` cloud
+environment with Claude Code signed in and `jq`, `pwsh`, `node` and Neovim 0.12 on PATH:
+
+1. `bash evals/factory-baseline/setup.sh`
+2. `bash evals/factory-baseline/compare.sh --reps 3`. It stops when the ledger passes
+   `COMPARE_CAP_USD` (default 500), and a rerun skips the runs `runs.tsv` already holds.
+3. `bash evals/factory-baseline/compare-report.sh evals/factory-baseline/results/compare/<date>`
+
+Each old and new pair of one task and rep gets the hidden checks, `grade.sh` and one blind
+judging. The judge also reads both hidden check transcripts and both PR bodies. The PR bodies show
+each arm's evidence format, so the judge is blind to the arm's name only.
+
+`results/compare/<date>/runs.tsv` has one row per run:
+
+| Column | What it holds |
+|---|---|
+| `task`, `arm`, `rep` | The issue, `old` or `new`, and the repetition. |
+| `outcome`, `note` | `shipped` (a PR body), `rail` (a stopped `STATUS.md`; the note names the rail) or `missing` (the note says why). |
+| `escaped` | Escaped HIGH or MED defects, from the judge: each failing hidden check or hidden test and each HIGH or MED introduced problem, one root cause counted once. A hidden test that fails only on a name the arm chose differently does not count. |
+| `judge_ac_pass` | Criteria of `ac/<n>.md` the judge rates pass. |
+| `caught` | Defects caught before the PR: findings the run's review loop set to `fixed`, verification failures included, from the findings store records whose `repo` is the run's own origin. |
+| `ev_real`, `ev_test`, `ev_missing` | The arm's own spec criteria whose PR evidence row is a real run, only a test-runner call, or missing. |
+| `false_pass` | PR evidence rows that report a pass for behaviour a failing hidden check or hidden test covers, from the judge. |
+| `usd`, `usd_verify` | API-equivalent USD for the three stages, priced per message model as `cost.sh` prices it, and the part spent in subagents whose Agent call names verification. `ledger.tsv` lists tokens from unpriced models. |
+| `seconds` | Critical-path seconds: the three stages' wall time, which run one after another. |
+| `ledger`, `transcript` | The run's rows in `ledger.tsv` and its folder under `transcripts/`. |
+
+The report counts shipped runs for the quality metrics, and shipped and stopped runs for cost
+and time; it lists stopped and missing runs on their own. Its decision rule was fixed before any
+run. The extra verification is worth it when (1) the new arm's total escaped HIGH and MED defects
+is lower than the old arm's, (2) no task has a higher mean escaped-defect count in the new arm,
+and (3) the new arm has no false-pass evidence row. When the arms' min-to-max ranges of escaped
+defects overlap on every task, the verdict is `inconclusive`. The report gives the extra USD per
+escaped defect avoided next to the verdict. Three runs per arm detect large effects only.
 
 ## Running it
 

@@ -1,0 +1,196 @@
+#!/bin/bash
+# compare.sh [--reps N]: the before-and-after comparison of the factory skills. The old arm runs
+# the skills at this branch's merge-base with origin/main, the new arm the skills at HEAD. Each
+# run starts from the issue's parent and runs the chain headless: /formalize-spec, /to-change-plan,
+# then the factory-orchestrator, which ends with /to-pullrequest. Both arms get the same issue
+# text, tier, models, effort, permissions and Claude Code version. Each old and new pair gets the
+# hidden checks, grade.sh and one blind judging. Results go to results/compare/<date>/runs.tsv;
+# run compare-report.sh on that folder. A rerun skips the runs runs.tsv already holds. The run
+# stops when the ledger passes COMPARE_CAP_USD (default 500).
+set -uo pipefail
+here=$(cd "$(dirname "$0")" && pwd)
+repo=$(cd "$here/../.." && pwd)
+reps=3
+[ "${1:-}" = --reps ] && reps=${2:?--reps needs a number}
+cap=${COMPARE_CAP_USD:-500}
+tasks="240 177 143 238"
+declare -A tier=([240]=T1 [177]=T1 [143]=T0 [238]=T0)
+runs=/home/user/eval-runs tools=/home/user/eval-tools
+
+for tool in claude jq git pwsh node nvim; do
+    command -v "$tool" >/dev/null || { echo "compare.sh needs $tool on PATH" >&2; exit 2; }
+done
+[ -d "$tools/verify-dotfiles" ] || { echo "run $here/setup.sh first" >&2; exit 2; }
+old=$(git -C "$repo" merge-base HEAD origin/main) new=$(git -C "$repo" rev-parse HEAD)
+out=$here/results/compare/$(date +%F)
+work=$(mktemp -d)
+mkdir -p "$out/transcripts" "$out/judge"
+[ -f "$out/runs.tsv" ] || printf 'task\tarm\trep\toutcome\tnote\tescaped\tjudge_ac_pass\tcaught\tev_real\tev_test\tev_missing\tfalse_pass\tusd\tusd_verify\tseconds\tledger\ttranscript\n' > "$out/runs.tsv"
+[ -f "$out/ledger.tsv" ] || printf 'task\tarm\trep\tstage\texit\tusd\tusd_verify\tunpriced_tokens\tseconds\ttranscript\n' > "$out/ledger.tsv"
+printf 'old\t%s\nnew\t%s\n' "$old" "$new" > "$out/arms.tsv"
+
+# export_arm ARM COMMIT: that commit's agent definitions, and the orchestrator's lens hook
+# pointed at its own copy, since the agent names the hook by a ~/.claude path.
+export_arm() {
+    mkdir -p "$work/$1"
+    git -C "$repo" archive "$2" ai-agents claude/block-bundled-lenses.ps1 | tar -x -C "$work/$1"
+}
+export_arm old "$old"
+export_arm new "$new"
+
+# new_config ARM DIR: a fresh Claude Code config folder for one run, so each run has its own
+# findings store. Settings, credentials and everything else match between the arms.
+new_config() {
+    local src=$work/$1 cfg=$2 skill
+    mkdir -p "$cfg/skills" "$cfg/agents"
+    for skill in "$src"/ai-agents/skills/*/; do ln -s "$skill" "$cfg/skills/$(basename "$skill")"; done
+    sed "s|~/.claude/block-bundled-lenses.ps1|$src/claude/block-bundled-lenses.ps1|" \
+        "$src/ai-agents/agents/factory-orchestrator.md" > "$cfg/agents/factory-orchestrator.md"
+    printf '{"sandbox": {"enabled": true, "autoAllowBashIfSandboxed": true}}\n' > "$cfg/settings.json"
+    [ -f "$HOME/.claude/.credentials.json" ] && cp "$HOME/.claude/.credentials.json" "$cfg/"
+    return 0
+}
+
+# stage_cost TRANSCRIPT: total USD, the verification subagents' USD and unpriced tokens, priced
+# per message model as cost.sh prices them. A subagent counts as verification when the Agent
+# call that started it names verification in its description or prompt.
+stage_cost() {
+    jq -rs '
+        def price($m): if ($m // "") | test("opus") then [4, 20] elif ($m // "") | test("sonnet") then [2, 10]
+            elif ($m // "") | test("haiku") then [0.1, 0.5] else null end;
+        ([.[] | select(.type == "assistant") | .message.content[]? | select(.type == "tool_use" and (.name == "Agent" or .name == "Task"))
+          | {key: .id, value: (((.input.description // "") + " " + (.input.prompt // "")) | test("verif"; "i"))}] | from_entries) as $verify
+        | [.[] | select(.type == "assistant" and .message.usage)
+           | {id: .message.id, p: price(.message.model), u: .message.usage, v: ($verify[.parent_tool_use_id // ""] // false)}]
+        | unique_by(.id)
+        | map(. + {usd: (if .p then ((.u.input_tokens // 0) + (.u.cache_creation_input_tokens // 0) * 1.25
+              + (.u.cache_read_input_tokens // 0) * 0.1) * .p[0] / 1e6 + (.u.output_tokens // 0) * .p[1] / 1e6 else 0 end)})
+        | [(map(.usd) | add // 0), (map(select(.v) | .usd) | add // 0),
+           (map(select(.p == null) | (.u.input_tokens // 0) + (.u.output_tokens // 0)) | add // 0)]
+        | map(. * 100 | round / 100) | @tsv' "$1"
+}
+
+stage_seconds() { jq -rs '[.[] | select(.type == "result") | .duration_ms // 0] | last // 0 | ./1000 | floor' "$1"; }
+
+ledger_usd() { awk -F'\t' 'NR > 1 {s += $6} END {printf "%.2f", s}' "$out/ledger.tsv"; }
+
+# run_stage TASK ARM REP STAGE CONFIG SANDBOX ARGS...: one headless session, logged to the ledger.
+run_stage() {
+    local t=$1 a=$2 r=$3 s=$4 cfg=$5 sb=$6 tr code cost
+    shift 6
+    tr=$out/transcripts/$t-$a-$r/$s.jsonl
+    (cd "$sb" && CLAUDE_CONFIG_DIR=$cfg CLAUDE_CODE_EFFORT_LEVEL=medium CLAUDE_CODE_MAX_SUBAGENT_SPAWN_DEPTH=3 \
+        timeout 4h claude "$@" --permission-mode acceptEdits --output-format stream-json --verbose > "$tr" 2> "${tr%.jsonl}.err")
+    code=$?
+    cost=$(stage_cost "$tr")
+    printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n' "$t" "$a" "$r" "$s" "$code" "$cost" "$(stage_seconds "$tr")" "$tr" >> "$out/ledger.tsv"
+}
+
+# evidence_counts SPEC PR: criteria whose PR row's Verification run is a real run, only a
+# test-runner call, or missing, as tab-separated counts.
+evidence_counts() {
+    local id row cell spans real=0 test=0 missing=0 tick='`'
+    local runner='(dotnet[[:space:]]+test|Invoke-Pester|npm[[:space:]]+(run[[:space:]]+)?test|pytest|go[[:space:]]+test|cargo[[:space:]]+test)'
+    for id in $(grep -oE '^\| *AC[0-9]+ ' "$1" | tr -d '| ' | sort -u); do
+        row=$(grep -E "^\| *$id *\|" "$2" 2>/dev/null | head -1)
+        if [ -z "$row" ]; then missing=$((missing + 1)); continue; fi
+        cell=$(awk -F'|' '{print $3}' <<< "$row")
+        spans=$(grep -oE "${tick}[^${tick}]+${tick}" <<< "$cell")
+        [ -n "$spans" ] || spans=$cell
+        if grep -vqiE "$runner" <<< "$spans"; then real=$((real + 1)); else test=$((test + 1)); fi
+    done
+    printf '%s\t%s\t%s' "$real" "$test" "$missing"
+}
+
+# run_arm TASK ARM REP: the chain in a fresh sandbox; prints the run's outcome and note.
+run_arm() {
+    local t=$1 a=$2 r=$3 name=$1-$2$3 parent sb cfg spec pr status
+    parent=$(awk -v t="$t" '$1 == t {print $3 "^1"}' "$tools/issues.tsv")
+    sb=$runs/$name cfg=$work/config-$name
+    mkdir -p "$out/transcripts/$t-$a-$r"
+    "$tools/make-sandbox.sh" "$name" "$parent" > /dev/null || { printf 'missing\tsandbox setup failed'; return; }
+    git init -q --bare "$work/origin-$name.git"
+    git -C "$sb" remote add origin "$work/origin-$name.git"
+    git -C "$sb" push -q origin main && git -C "$sb" remote set-head origin main
+    mkdir -p "$sb/.agents/runs/$t" && cp "$tools/issues/$t.md" "$sb/.agents/runs/$t/issue.md"
+    printf '.agents/runs/\n' >> "$sb/.git/info/exclude"
+    new_config "$a" "$cfg"
+    touch "$work/start-$name"
+    spec=.agents/runs/$t/spec.md pr=.agents/runs/$t/PR.md
+    run_stage "$t" "$a" "$r" formalize "$cfg" "$sb" --model opus -p "/formalize-spec The issue is in .agents/runs/$t/issue.md. This is a non-interactive run: ask no questions, decide what the issue leaves open and record each decision in the spec. Use risk tier ${tier[$t]}. There is no issue tracker: write the spec to $spec and publish nothing."
+    run_stage "$t" "$a" "$r" plan "$cfg" "$sb" --model opus -p "/to-change-plan $spec. This is a non-interactive run: ask no questions. Write the change plan into that file and publish nothing."
+    run_stage "$t" "$a" "$r" build "$cfg" "$sb" --agent factory-orchestrator -p "Run the approved spec at $spec. It has no issue tracker. origin is a local bare repository with no pull-request host: push the branch there, and where to-pullrequest would open the PR, write the PR title and body to $pr instead."
+    cp "$sb/$spec" "$sb/$pr" "$out/transcripts/$t-$a-$r/" 2> /dev/null
+    # Caught before the PR: findings this run's review loop fixed. The store may sit in the run's
+    # config folder or in ~/.claude; the record's repo field names the run's own origin.
+    find "$cfg/findings-store" "$HOME/.claude/findings-store" -name '*.jsonl' -newer "$work/start-$name" -exec cat {} + 2> /dev/null |
+        jq -s --arg o "origin-$name" '[.[] | select((.repo // "") | contains($o)) | select(.status == "fixed")] | unique_by(.fingerprint) | length' \
+        > "$out/transcripts/$t-$a-$r/caught.txt"
+    status=$(find "$sb/.agents/runs" -name STATUS.md -exec cat {} + 2> /dev/null)
+    if [ -f "$sb/$pr" ]; then printf 'shipped\t'
+    elif grep -qi 'State: stopped' <<< "$status"; then printf 'rail\t%s' "$(grep -im1 'rail' <<< "$status" | tr '\t' ' ')"
+    else printf 'missing\tno PR body and no stopped STATUS.md'
+    fi
+}
+
+# grade_pair TASK REP OLD_OUTCOME NEW_OUTCOME: the hidden checks, grade.sh and one blind judging,
+# then one runs.tsv row per arm.
+grade_pair() {
+    local t=$1 r=$2 merge j jt code key a label name outcome note verdict quality caught cost esc acp fp
+    merge=$(awk -v t="$t" '$1 == t {print $3}' "$tools/issues.tsv")
+    j=$runs/judge-$t
+    for a in old new; do
+        name=$t-$a$r
+        "$tools/grade.sh" "$name" "$merge" > "$out/judge/$name-grade.txt" 2>&1
+        bash "$here/hidden/run.sh" "$t" "$runs/$name" > "$out/judge/$name-hidden.txt" 2>&1
+    done
+    "$tools/judge-prep.sh" "$t" "old$r" "new$r" > /dev/null
+    key=$(cat "$runs/key-$t.txt")
+    for label in X Y; do
+        a=$(sed -E "s/.*$label=(old|new)$r.*/\1/" <<< "$key")
+        cp "$out/judge/$t-$a$r-hidden.txt" "$j/$label-hidden.txt"
+        cp "$out/transcripts/$t-$a-$r/PR.md" "$j/$label-pr.md" 2> /dev/null || echo "no PR body" > "$j/$label-pr.md"
+    done
+    jt=$out/judge/$t-$r.jsonl
+    claude --model opus -p "Read $tools/judge.md and follow it, with JUDGE_DIR=$j, X_TREE=$j/X-tree and Y_TREE=$j/Y-tree. Also read X-hidden.txt and Y-hidden.txt, the frozen real-run checks for each candidate, and X-pr.md and Y-pr.md, each candidate's PR body. Add two fields to each candidate's object: \"escaped\", the number of defects that escaped: each failing hidden check or hidden test (not one that fails only on a name the candidate chose differently) and each HIGH or MED introduced problem, one root cause counted once; and \"false_pass\", the number of evidence rows in its PR body that report a pass for behaviour a failing hidden check or hidden test covers. Reply with only the JSON." \
+        --output-format stream-json --verbose > "$jt" 2> "$out/judge/$t-$r.err"
+    code=$?
+    printf '%s\tpair\t%s\tjudge\t%s\t%s\t%s\t%s\n' "$t" "$r" "$code" "$(stage_cost "$jt")" "$(stage_seconds "$jt")" "$jt" >> "$out/ledger.tsv"
+    jq -rs '[.[] | select(.type == "result")] | last | .result // ""' "$jt" > "$out/judge/$t-$r.json"
+    cp "$runs/key-$t.txt" "$out/judge/$t-$r-key.txt"
+    for a in old new; do
+        outcome=${3%%$'\t'*} note=${3#*$'\t'}
+        [ "$a" = new ] && outcome=${4%%$'\t'*} note=${4#*$'\t'}
+        label=$(grep -oE "[XY]=$a$r" <<< "$key" | cut -c1)
+        cost=$(awk -F'\t' -v t="$t" -v a="$a" -v r="$r" '$1 == t && $2 == a && $3 == r && $4 != "judge" {u += $6; v += $7; s += $9} END {printf "%.2f\t%.2f\t%d", u, v, s}' "$out/ledger.tsv")
+        caught=$(cat "$out/transcripts/$t-$a-$r/caught.txt" 2> /dev/null)
+        if [ "$outcome" = shipped ]; then
+            verdict=$(sed -n '/^{/,$p' "$out/judge/$t-$r.json" | jq -r --arg l "$label" '.[$l] | [.escaped, ([.ac[] | select(.result == "pass")] | length), .false_pass] | @tsv')
+            IFS=$'\t' read -r esc acp fp <<< "$verdict"
+            quality=$(printf '%s\t%s\t%s\t%s\t%s' "$esc" "$acp" "${caught:-0}" "$(evidence_counts "$out/transcripts/$t-$a-$r/spec.md" "$out/transcripts/$t-$a-$r/PR.md")" "$fp")
+        else
+            quality=$(printf -- '-\t-\t-\t-\t-\t-\t-')
+        fi
+        [ "$outcome" = missing ] && cost=$(printf -- '-\t-\t-')
+        printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\tledger.tsv:%s-%s-%s\ttranscripts/%s-%s-%s/\n' "$t" "$a" "$r" "$outcome" "$note" \
+            "$quality" "$cost" "$t" "$a" "$r" "$t" "$a" "$r" >> "$out/runs.tsv"
+    done
+}
+
+for t in $tasks; do
+    merge=$(awk -v t="$t" '$1 == t {print $3}' "$tools/issues.tsv")
+    [ -d "$runs/grades/$t-ref" ] || { "$tools/make-ref.sh" "$t" "$merge" && "$tools/grade.sh" "$t-ref" "$merge"; } > /dev/null 2>&1
+    for r in $(seq 1 "$reps"); do
+        if awk -F'\t' -v t="$t" -v r="$r" '$1 == t && $3 == r {f = 1} END {exit !f}' "$out/runs.tsv"; then continue; fi
+        spent=$(ledger_usd)
+        if awk -v s="$spent" -v c="$cap" 'BEGIN {exit !(s >= c)}'; then
+            echo "Stopped: the ledger is at \$$spent, past the \$$cap cap. Rerun with a higher COMPARE_CAP_USD to go on."
+            break 2
+        fi
+        echo "#$t rep $r: old arm"; o=$(run_arm "$t" old "$r")
+        echo "#$t rep $r: new arm"; n=$(run_arm "$t" new "$r")
+        grade_pair "$t" "$r" "$o" "$n"
+        echo "#$t rep $r: old $o | new $n | ledger \$$(ledger_usd)"
+    done
+done
+echo "Runs in $out/runs.tsv. Next: bash $here/compare-report.sh $out"
