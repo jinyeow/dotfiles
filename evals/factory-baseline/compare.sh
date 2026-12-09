@@ -69,7 +69,7 @@ new_config() {
 # per message model with prices.jq. A subagent counts as verification when the Agent call that
 # started it names verification in its description or prompt.
 stage_cost() {
-    jq -rs -L "$here" 'include "prices";
+    jq -Rrn -L "$here" 'include "prices"; [inputs | fromjson?] |
         ([.[] | select(.type == "assistant") | .message.content[]? | select(.type == "tool_use" and (.name == "Agent" or .name == "Task"))
           | {key: .id, value: (((.input.description // "") + " " + (.input.prompt // "")) | test("verif"; "i"))}] | from_entries) as $verify
         | [.[] | select(.type == "assistant" and .message.usage)
@@ -81,7 +81,7 @@ stage_cost() {
         | map(. * 100 | round / 100) | @tsv' "$1"
 }
 
-stage_seconds() { jq -rs '[.[] | select(.type == "result") | .duration_ms // 0] | last // 0 | ./1000 | floor' "$1"; }
+stage_seconds() { jq -Rrn '[inputs | fromjson? | select(.type == "result") | .duration_ms // 0] | last // 0 | ./1000 | floor' "$1"; }
 
 ledger_usd() { awk -F'\t' 'NR > 1 {s += $6} END {printf "%.2f", s}' "$out/ledger.tsv"; }
 
@@ -106,7 +106,7 @@ evidence_counts() {
         row=$(grep -E "^\| *$id *\|" "$2" 2>/dev/null | head -1)
         if [ -z "$row" ]; then missing=$((missing + 1)); continue; fi
         cell=$(awk -F'|' '{print $3}' <<< "$row")
-        if [ -z "${cell//[[:space:]]/}" ] || grep -qiE '\b(pending|after merge|attended)\b' <<< "$cell"; then
+        if [ -z "${cell//[[:space:]]/}" ] || awk -v t="$tick" '{gsub(t "[^" t "]*" t, ""); print}' <<< "$cell" | grep -qiE '\b(pending|after merge|attended)\b'; then
             missing=$((missing + 1)); continue
         fi
         spans=$(grep -oE "${tick}[^${tick}]+${tick}" <<< "$cell")

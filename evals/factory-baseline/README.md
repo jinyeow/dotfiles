@@ -81,6 +81,7 @@ environment with Claude Code signed in and `jq`, `pwsh`, `node` and Neovim 0.12 
    run's cost does not.
 3. `bash evals/factory-baseline/compare-report.sh evals/factory-baseline/results/compare/<date>`
 
+Git ignores `transcripts/` and the judge transcripts; the TSV files and `report.md` are tracked.
 `plan.tsv` lists the planned runs; the report names each planned run with no `runs.tsv` row as
 not run. Each old and new pair of one task and rep gets the hidden checks, `grade.sh` and one blind
 judging. The judge also reads both hidden check transcripts and both PR bodies. The PR bodies show
@@ -95,7 +96,7 @@ each arm's evidence format, so the judge is blind to the arm's name only.
 | `escaped` | Escaped HIGH or MED defects, from the judge: each failing hidden check or hidden test and each HIGH or MED introduced problem, one root cause counted once. A hidden test that fails only on a name the arm chose differently does not count. |
 | `judge_ac_pass` | Criteria of `ac/<n>.md` the judge rates pass. |
 | `caught` | Defects caught before the PR: findings the run's review loop set to `fixed`, verification failures included, from the findings store records whose `repo` is the run's own origin. |
-| `ev_real`, `ev_test`, `ev_missing` | The arm's own spec criteria whose PR evidence row is a real run, only a test-runner call, or missing (no row, a blank cell, or a pending, `after merge` or `attended` cell). |
+| `ev_real`, `ev_test`, `ev_missing` | The arm's own spec criteria whose PR evidence row is a real run, only a test-runner call, or missing (no row, a blank cell, or a cell that says pending, `after merge` or `attended` outside its commands). |
 | `false_pass` | PR evidence rows that report a pass for behaviour a failing hidden check or hidden test covers, from the judge. |
 | `usd`, `usd_verify` | API-equivalent USD for the three stages, priced per message model with `prices.jq`, and the part spent in subagents whose Agent call names verification. `ledger.tsv` lists tokens from unpriced models. |
 | `seconds` | Critical-path seconds: the three stages' wall time, which run one after another. |
