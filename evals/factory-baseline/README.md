@@ -101,7 +101,7 @@ each arm's evidence format, so the judge is blind to the arm's name only.
 | `outcome`, `note` | `shipped` (a PR body), `rail` (a stopped `STATUS.md`; the note names the rail) or `missing` (the note says why, for example a judge reply with no scores). |
 | `escaped` | Escaped HIGH or MED defects, from the judge: each failing hidden check or hidden test and each HIGH or MED introduced problem, one root cause counted once. A hidden test that fails only on a name the arm chose differently does not count. |
 | `judge_ac_pass` | Criteria of `ac/<n>.md` the judge rates pass. |
-| `caught` | Defects caught before the PR: findings the run's review loop set to `fixed`, verification failures included, from the findings store records whose `repo` is the run's own origin. |
+| `caught` | Defects caught before the PR: findings the run's review loop set to `fixed`, verification failures included, counted once per fingerprint from the run's findings stores: those in its config folder and those it writes under its sandbox's `.agents` folder. |
 | `ev_real`, `ev_test`, `ev_missing` | The arm's own spec criteria whose PR evidence row is a real run, only a test-runner call, or missing (no row, a blank cell, or a cell that says pending, `after merge` or `attended` outside its commands). |
 | `false_pass` | PR evidence rows that report a pass for behaviour a failing hidden check or hidden test covers, from the judge. |
 | `usd`, `usd_verify` | API-equivalent USD for the three stages, priced per message model with `prices.jq`, and the part spent in subagents whose Agent call names verification. `ledger.tsv` lists tokens from unpriced models. |

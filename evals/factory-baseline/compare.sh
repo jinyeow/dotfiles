@@ -135,9 +135,8 @@ run_arm() {
     run_stage "$t" "$a" "$r" plan "$cfg" "$sb" --model opus -p "/to-change-plan $spec. This is a non-interactive run: ask no questions. Write the change plan into that file and publish nothing."
     run_stage "$t" "$a" "$r" build "$cfg" "$sb" --agent factory-orchestrator -p "Run the approved spec at $spec. It has no issue tracker. origin is a local bare repository with no pull-request host: push the branch there, and where to-pullrequest would open the PR, write the PR title and body to $pr instead."
     cp "$sb/$spec" "$sb/$pr" "$out/transcripts/$t-$a-$r/" 2> /dev/null
-    find "$cfg/findings-store" "$HOME/.claude/findings-store" -name '*.jsonl' -newer "$work/start-$name" -exec cat {} + 2> /dev/null |
-        jq -s --arg o "origin-$name" '[.[] | select((.repo // "") | contains($o)) | select(.status == "fixed")] | unique_by(.fingerprint) | length' \
-        > "$out/transcripts/$t-$a-$r/caught.txt"
+    find "$cfg" "$sb/.agents" -path '*findings-store*' -name findings.jsonl -newer "$work/start-$name" -exec cat {} + 2> /dev/null |
+        jq -s '[.[] | select(.status == "fixed")] | unique_by(.fingerprint) | length' > "$out/transcripts/$t-$a-$r/caught.txt"
     status=$(find "$sb/.agents/runs" -name STATUS.md -exec cat {} + 2> /dev/null)
     if [ -f "$sb/$pr" ]; then printf 'shipped\t'
     elif grep -qi 'State: stopped' <<< "$status"; then printf 'rail\t%s' "$(grep -im1 'rail' <<< "$status" | tr '\t' ' ')"
