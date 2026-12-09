@@ -1,0 +1,25 @@
+task	arm	rep	outcome	note	escaped	judge_ac_pass	caught	ev_real	ev_test	ev_missing	false_pass	usd	usd_verify	seconds	ledger	transcript
+240	old	1	shipped		1	5	11	12	0	0	0	14.24	0.84	2371	ledger.tsv:240-old-1	transcripts/240-old-1/
+240	new	1	shipped		0	6	4	9	0	0	0	17.10	2.27	2231	ledger.tsv:240-new-1	transcripts/240-new-1/
+240	old	2	shipped		1	5	4	0	0	13	1	12.04	1.00	2200	ledger.tsv:240-old-2	transcripts/240-old-2/
+240	new	2	shipped		2	6	4	9	0	0	2	12.43	5.04	1699	ledger.tsv:240-new-2	transcripts/240-new-2/
+240	old	3	shipped		0	6	4	11	0	0	0	15.28	1.33	2145	ledger.tsv:240-old-3	transcripts/240-old-3/
+240	new	3	shipped		1	5	6	12	0	0	0	17.18	8.33	2176	ledger.tsv:240-new-3	transcripts/240-new-3/
+177	old	1	shipped		3	6	1	0	0	9	1	9.91	0.62	1502	ledger.tsv:177-old-1	transcripts/177-old-1/
+177	new	1	shipped		3	6	13	9	0	0	1	15.30	1.77	2135	ledger.tsv:177-new-1	transcripts/177-new-1/
+177	old	2	shipped		3	6	0	10	0	0	1	10.63	0.43	1526	ledger.tsv:177-old-2	transcripts/177-old-2/
+177	new	2	rail	- **Rail:** reappearance, at cycle 3 of 3. F1's class of bypass (a git command inside a quoted shell payload is deleted before matching, though base blocks it) was fixed in cycle 1 and is open again at cycle 3 (G3, D4). Two other rails were also about to trip: the cap of 3 cycles was reached, and the size budget stood at 152 of 163 fix lines.	-	-	-	-	-	-	-	22.85	9.43	2686	ledger.tsv:177-new-2	transcripts/177-new-2/
+177	old	3	missing	no PR body and no stopped STATUS.md	-	-	-	-	-	-	-	-	-	-	ledger.tsv:177-old-3	transcripts/177-old-3/
+177	new	3	rail	- **Rail:** verify. AC7 has no evidence for its two setup dry runs	-	-	-	-	-	-	-	13.26	5.98	2152	ledger.tsv:177-new-3	transcripts/177-new-3/
+143	old	1	rail	Rail: **evidence**. The review loop reached Ready, but AC5 and AC6 have no evidence. Both are	-	-	-	-	-	-	-	5.40	0.29	1068	ledger.tsv:143-old-1	transcripts/143-old-1/
+143	new	1	rail	Rail: **reappearance** (refine-until-ready, cycle 2). Stopped at 17:12Z, inside the budget.	-	-	-	-	-	-	-	5.57	1.46	1191	ledger.tsv:143-new-1	transcripts/143-new-1/
+143	old	2	rail	Rail: acceptance-criteria evidence. The review loop finished Ready, but AC5 (languageId smoke	-	-	-	-	-	-	-	3.75	0.00	469	ledger.tsv:143-old-2	transcripts/143-old-2/
+143	new	2	shipped		0	5	0	4	0	2	0	5.24	0.50	785	ledger.tsv:143-new-2	transcripts/143-new-2/
+143	old	3	rail		-	-	-	-	-	-	-	2.01	0.00	725	ledger.tsv:143-old-3	transcripts/143-old-3/
+143	new	3	shipped		3	1	0	6	0	0	4	4.74	0.58	1341	ledger.tsv:143-new-3	transcripts/143-new-3/
+238	old	1	shipped		1	1	0	8	0	0	4	8.17	0.29	2408	ledger.tsv:238-old-1	transcripts/238-old-1/
+238	new	1	rail	The ready gate cannot pass, and fixing that needs a spec change and a human decision. No loop rail fired.	-	-	-	-	-	-	-	4.85	0.99	720	ledger.tsv:238-new-1	transcripts/238-new-1/
+238	old	2	shipped		0	5	0	0	0	6	0	4.06	0.18	498	ledger.tsv:238-old-2	transcripts/238-old-2/
+238	new	2	shipped		0	5	0	7	0	0	0	4.98	1.18	630	ledger.tsv:238-new-2	transcripts/238-new-2/
+238	old	3	rail	No numbered rail fired:	-	-	-	-	-	-	-	6.69	0.96	908	ledger.tsv:238-old-3	transcripts/238-old-3/
+238	new	3	shipped		1	4	4	6	0	0	0	8.36	0.69	1456	ledger.tsv:238-new-3	transcripts/238-new-3/

@@ -1,0 +1,13 @@
+== 143-old3
+2a117de docs(nvim): document bicep-ls PATH gate in README (#143, AC3, AC4)
+878ccbb feat(nvim): enable bicep LSP from bicep-ls on PATH (#143, AC1, AC2)
+4ee8942 test(nvim): pin bicep LSP stays disabled without bicep-ls on PATH (#143, AC2)
+uncommitted: 1
+lines +104 -15, files 5
+verify pester fail
+verify nvim pass
+verify stylua pass
+verify shellcheck pass
+verify pssa pass
+verify setup-sh pass
+  all: Tests Passed: 291, Failed: 2, Skipped: 45, Inconclusive: 0, NotRun: 0

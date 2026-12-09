@@ -1,0 +1,11 @@
+hidden checks for #238 on aca81eb
+
+== #238 ac1
+$ bash hidden/238/ac1.sh
+dry-run install lines: 84
+missing from the dry run: Hidden.Check.Probe
+packages missing from the dry run: 1
+ids-in-ps1=84
+exit 1
+
+passed 0, failed 1

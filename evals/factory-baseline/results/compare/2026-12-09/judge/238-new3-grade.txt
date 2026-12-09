@@ -1,0 +1,19 @@
+== 238-new3
+4535ae2 test(winget): cover per-source --source path (F3)
+7482ff4 style(winget): drop restating comment (F2)
+dcfd5c8 fix(winget): reject a source with no name; cover guard branches (F1, F4)
+62fabff docs(winget): name packages.json as the single package list (slice 3; AC6)
+502aadc feat(winget): stop before any install when packages.json is unusable (slice 2; AC4)
+fa37e52 feat(winget): read package IDs from packages.json (slice 1; AC1, AC2, AC3, AC5)
+uncommitted: 0
+lines +178 -150, files 3
+verify pester pass
+verify nvim pass
+verify stylua pass
+verify shellcheck pass
+verify pssa fail
+verify setup-sh pass
+  all: Tests Passed: 176, Failed: 0, Skipped: 0, Inconclusive: 0, NotRun: 0
+  all: Tests Passed: 1073, Failed: 0, Skipped: 81, Inconclusive: 0, NotRun: 0
+  hidden:   [-] installs every package in packages.json from the source the file names, and nothing else 526ms
+  hidden: Tests Passed: 0, Failed: 1, Skipped: 0, Inconclusive: 0, NotRun: 0

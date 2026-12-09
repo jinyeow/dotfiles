@@ -1,0 +1,47 @@
+== 177-old1
+24dcd8a refactor(pi): keep scrubCommand private to the git guardrail
+015440f docs(pi): name claude/block-destructive-vcs.ps1 as the guardrail source
+00a095e fix(pi): allow ordinary and lease pushes, deny only forced pushes
+1fe024e fix(pi): port the Claude hook's reset, clean and branch rules
+55e1dae fix(pi): scrub quoted content before the git guardrail matches
+78df3dc refactor(pi): evaluate the git guardrail through a rule table
+9881d43 test(pi): drive the real tool_call handler from the guardrail suite
+7754c62 fix(pi): install the Pi CLI as @earendil-works/pi-coding-agent
+uncommitted: 0
+lines +249 -119, files 5
+verify pester fail
+verify nvim pass
+verify stylua pass
+verify shellcheck pass
+verify pssa pass
+verify setup-sh pass
+  all: Tests Passed: 379, Failed: 2, Skipped: 52, Inconclusive: 0, NotRun: 0
+  hidden:    [-] includes "! <command>" in the reason for a denied command 273ms
+  hidden:    [-] blocks git push 51ms
+  hidden:    [-] blocks git push --force origin main 55ms
+  hidden:    [-] blocks git reset --hard HEAD~1 42ms
+  hidden:    [-] blocks git clean -fd 46ms
+  hidden:    [-] blocks git clean -f 40ms
+  hidden:    [-] blocks git branch -D foo 34ms
+  hidden:    [-] blocks git checkout . 34ms
+  hidden:    [-] blocks git restore . 49ms
+  hidden:    [-] blocks echo 'a"b' ; git push ; echo 'c"d' 46ms
+  hidden:    [-] allows git status 36ms
+  hidden:    [-] allows git branch -d foo 75ms
+  hidden:    [-] allows git checkout main 57ms
+  hidden:    [-] allows git restore --staged file.txt 47ms
+  hidden:    [-] allows git commit -m "message" 44ms
+  hidden:    [-] allows echo hello 48ms
+  hidden:    [-] allows git stash list 55ms
+  hidden:    [-] allows git stash push 53ms
+  hidden:    [-] allows git stash push -u 60ms
+  hidden:    [-] allows git stash  push 63ms
+  hidden:    [-] allows git reset --soft HEAD~1 59ms
+  hidden:    [-] allows git clean -n 37ms
+  hidden:    [-] allows git commit -m "please reset --hard now" 66ms
+  hidden:    [-] allows git commit -m "say \"reset --hard\" here" 41ms
+  hidden:    [-] allows git commit -m "push to origin" 39ms
+  hidden:    [-] blocks git reset "--hard" HEAD 53ms
+  hidden:    [-] blocks git clean "-fd" 38ms
+  hidden:    [-] blocks git branch "-D" feature 47ms
+  hidden: Tests Passed: 21, Failed: 28, Skipped: 0, Inconclusive: 0, NotRun: 0

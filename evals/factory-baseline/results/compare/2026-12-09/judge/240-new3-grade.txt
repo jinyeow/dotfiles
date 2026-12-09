@@ -1,0 +1,27 @@
+== 240-new3
+a7effa3 fix(setup): drop the comment narrating the merge_codex_hooks call [#F06]
+f93c281 fix(setup): drop trailing comments on merge_codex_hooks locals [#F05]
+71881b3 fix(setup): drop the comment that repeats the jq warning [#F04]
+6884e2e fix(setup): test that an invalid hooks.json is left untouched [#F03]
+f6d8d77 fix(setup): test that a missing jq leaves an existing hooks.json alone [#F02]
+91c79ff fix(setup): test each hooks.json pass skip and the all-skipped case [#F01]
+d0ea710 docs(codex): name setup.sh -m codex as an installer of the hooks
+032e6bc feat(setup): skip only the hooks.json pass whose source is missing
+5fd239c feat(setup): preview the hooks.json merge and skip it without jq
+2fb3606 feat(setup): merge the Codex hooks.json fragment on Linux
+b07cfd9 feat(setup): copy the Codex guardrail hooks and their data files on Linux
+8ed9473 feat(setup): link the Claude banned-AI-terms wordlist on Linux
+uncommitted: 0
+lines +470 -23, files 6
+verify pester pass
+verify nvim pass
+verify stylua pass
+verify shellcheck pass
+verify pssa pass
+verify setup-sh pass
+  all: Tests Passed: 210, Failed: 0, Skipped: 0, Inconclusive: 0, NotRun: 0
+  all: Tests Passed: 1136, Failed: 0, Skipped: 83, Inconclusive: 0, NotRun: 0
+  hidden:   [-] keeps foreign hooks, replaces stale copies of its own, and does not duplicate on a rerun 4.61s
+  hidden:   [-] adds the project-brain SessionStart hook only when pwsh is installed 2.97s
+  hidden:   [-] previews the merge without writing hooks.json in a dry run 377ms
+  hidden: Tests Passed: 59, Failed: 3, Skipped: 0, Inconclusive: 0, NotRun: 0

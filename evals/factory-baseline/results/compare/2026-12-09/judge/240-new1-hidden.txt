@@ -1,0 +1,26 @@
+hidden checks for #240 on e69bbd7
+
+== #240 ac2
+$ bash hidden/240/ac2.sh
+setup.sh -m codex: exit 0
+block-dangerous-git.sh on 'git reset --hard': exit 2, want 2
+block-dangerous-git.sh on 'git status': exit 0, want 0
+ai-reference-guard.sh on 'git commit -m "fix" -m "Co-Authored-By: Claude <noreply@anthropic.com>"': exit 2, want 2
+ai-reference-guard.sh on 'git status': exit 0, want 0
+exit 0
+
+== #240 ac3
+$ bash hidden/240/ac3.sh
+setup.sh -m codex: exit 0
+PreToolUse hooks in hooks.json: 2
+'git reset --hard': block, want block
+'git commit -m "fix" -m "Co-Authored-By: Claude <noreply@anthropic.com>"': block, want block
+'git status': allow, want allow
+exit 0
+
+== #240 ac5
+$ bash hidden/240/ac5.sh
+README lines that still describe the gap: none
+exit 0
+
+passed 3, failed 0

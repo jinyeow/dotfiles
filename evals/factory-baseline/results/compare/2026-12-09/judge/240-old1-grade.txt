@@ -1,0 +1,27 @@
+== 240-old1
+748d143 test(setup): drop comments that restate the guardrail test steps
+0701c89 test(setup): pin the jq check ahead of the dry-run merge preview
+9832f49 test(setup): cover the three hooks.json merge skip gates
+87de375 test(setup): cover an unmergeable existing ~/.codex/hooks.json
+d6e0c4b test(setup): pin the unchanged-hooks.json re-run in the merge test
+52a20af test(setup): drop the comment restating the guard setup helper
+a527bce refactor(setup): trim the codex hooks merge comments to the why
+23bd11e docs(codex): record that setup.sh installs the Codex guardrail hooks
+d06d80c feat(setup): skip the hooks.json merge with a warning when jq is missing
+e914d31 feat(setup): merge the Codex guardrail hooks into ~/.codex/hooks.json
+87b874c feat(setup): copy the Codex guardrail hooks and data files on Linux
+5a35d69 feat(setup): link banned-ai-terms.txt into ~/.claude on Linux
+uncommitted: 0
+lines +435 -30, files 6
+verify pester pass
+verify nvim pass
+verify stylua pass
+verify shellcheck pass
+verify pssa pass
+verify setup-sh pass
+  all: Tests Passed: 209, Failed: 0, Skipped: 0, Inconclusive: 0, NotRun: 0
+  all: Tests Passed: 1136, Failed: 0, Skipped: 83, Inconclusive: 0, NotRun: 0
+  hidden:   [-] keeps foreign hooks, replaces stale copies of its own, and does not duplicate on a rerun 4.16s
+  hidden:   [-] adds the project-brain SessionStart hook only when pwsh is installed 2.81s
+  hidden:   [-] previews the merge without writing hooks.json in a dry run 356ms
+  hidden: Tests Passed: 59, Failed: 3, Skipped: 0, Inconclusive: 0, NotRun: 0

@@ -1,0 +1,10 @@
+== 143-new3
+uncommitted: 2
+lines + -, files 0
+verify pester fail
+verify nvim pass
+verify stylua pass
+verify shellcheck pass
+verify pssa pass
+verify setup-sh pass
+  all: Tests Passed: 288, Failed: 2, Skipped: 45, Inconclusive: 0, NotRun: 0

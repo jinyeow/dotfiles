@@ -1,0 +1,19 @@
+== 238-new1
+7931ddf test(winget): cover wrong-shape JSON, several sources, blank IDs; match each error message (#238)
+f904e29 fix(winget): name packages.json when it has the wrong shape (#238)
+8e72e52 docs(winget): name packages.json as the one package list (#238)
+a8c779e feat(winget): stop packages.ps1 when packages.json is missing, unparsable or empty (#238)
+404de09 refactor(winget): packages.ps1 installs the IDs listed in packages.json (#238)
+b33a3ef test(winget): pin packages.ps1 -DryRun prints each packages.json ID once (#238)
+uncommitted: 0
+lines +146 -153, files 3
+verify pester fail
+verify nvim pass
+verify stylua pass
+verify shellcheck pass
+verify pssa pass
+verify setup-sh pass
+  all: Tests Passed: 175, Failed: 1, Skipped: 0, Inconclusive: 0, NotRun: 0
+  all: Tests Passed: 1072, Failed: 0, Skipped: 81, Inconclusive: 0, NotRun: 0
+  hidden:   [-] installs every package in packages.json from the source the file names, and nothing else 511ms
+  hidden: Tests Passed: 0, Failed: 1, Skipped: 0, Inconclusive: 0, NotRun: 0

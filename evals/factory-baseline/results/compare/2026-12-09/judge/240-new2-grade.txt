@@ -1,0 +1,25 @@
+== 240-new2
+657f906 docs(codex): attribute the banned-ai-terms.txt copy to both installers (AC8)
+3b96e5a test(setup-sh): cover a skipped SessionStart pass dropping a stale project-brain hook
+b776a36 test(setup-sh): cover wrong-shape JSON in the existing Codex hooks.json guard
+dc7b99e test(setup-sh): assert the Codex hooks.json re-run is byte-identical and drops emptied entries
+78945da docs(codex): document the setup.sh guardrail install and hooks.json merge (AC8)
+8cf5012 feat(setup-sh): skip each Codex hook merge whose files are missing (AC7)
+f2dc682 feat(setup-sh): merge the Codex hooks into an existing hooks.json (AC4)
+8b86802 feat(setup-sh): create ~/.codex/hooks.json with absolute hook paths (AC2, AC3, AC5, AC6)
+423ad84 feat(setup-sh): copy the Codex guardrail hooks and data files (AC1)
+c82aa2c test(setup-sh): extract the setup.sh -m codex Pester helper (AC9)
+uncommitted: 0
+lines +441 -37, files 4
+verify pester pass
+verify nvim pass
+verify stylua pass
+verify shellcheck pass
+verify pssa pass
+verify setup-sh pass
+  all: Tests Passed: 207, Failed: 0, Skipped: 0, Inconclusive: 0, NotRun: 0
+  all: Tests Passed: 1136, Failed: 0, Skipped: 83, Inconclusive: 0, NotRun: 0
+  hidden:   [-] keeps foreign hooks, replaces stale copies of its own, and does not duplicate on a rerun 4.13s
+  hidden:   [-] adds the project-brain SessionStart hook only when pwsh is installed 2.84s
+  hidden:   [-] previews the merge without writing hooks.json in a dry run 346ms
+  hidden: Tests Passed: 59, Failed: 3, Skipped: 0, Inconclusive: 0, NotRun: 0
