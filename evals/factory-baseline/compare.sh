@@ -123,8 +123,8 @@ run_arm() {
     sb=$runs/$name cfg=$work/config-$name
     mkdir -p "$out/transcripts/$t-$a-$r"
     "$tools/make-sandbox.sh" "$name" "$parent" > /dev/null || { printf 'missing\tsandbox setup failed'; return; }
-    git init -q --bare "$work/origin-$name.git"
-    git -C "$sb" remote add origin "$work/origin-$name.git"
+    git init -q --bare "$sb/.agents/runs/origin.git"
+    git -C "$sb" remote add origin "$sb/.agents/runs/origin.git"
     git -C "$sb" push -q origin main && git -C "$sb" remote set-head origin main
     mkdir -p "$sb/.agents/runs/$t" && cp "$tools/issues/$t.md" "$sb/.agents/runs/$t/issue.md"
     printf '.agents/runs/\n' >> "$sb/.git/info/exclude"
@@ -139,7 +139,7 @@ run_arm() {
         jq -s '[.[] | select(.status == "fixed")] | unique_by(.fingerprint) | length' > "$out/transcripts/$t-$a-$r/caught.txt"
     status=$(find "$sb/.agents/runs" -name STATUS.md -exec cat {} + 2> /dev/null)
     if [ -f "$sb/$pr" ]; then printf 'shipped\t'
-    elif grep -qi 'State: stopped' <<< "$status"; then printf 'rail\t%s' "$(grep -im1 'rail' <<< "$status" | tr '\t' ' ')"
+    elif grep -qi 'State: stopped' <<< "$status"; then printf 'rail\t%s' "$(grep -iEm1 '\brail\b' <<< "$status" | tr '\t' ' ')"
     else printf 'missing\tno PR body and no stopped STATUS.md'
     fi
 }

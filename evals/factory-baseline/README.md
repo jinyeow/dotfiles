@@ -75,9 +75,12 @@ stopped before the review loop runs.
 
 Run it after the branch passes the ready gate and before merge, in the `dotfiles` cloud
 environment with Claude Code signed in and `jq`, `pwsh`, `node`, Neovim 0.12, `bwrap` and `socat`
-on PATH. The stages rely on the Claude Code sandbox to allow their commands, and on Linux the
-sandbox needs bubblewrap and socat. If your global git config signs commits through a local
-service, the sandbox blocks it: set `GIT_CONFIG_GLOBAL` to a copy without the signing keys.
+on PATH, and git 2.54 or later and stylua 2.5.2 in `/opt/factory-tools`, which that environment's
+setup script installs. Without them `verify.ps1` reports Pester and stylua as missing, the hidden
+tests do not run and the judge gets no checks. The stages rely on the Claude Code sandbox to
+allow their commands, and on Linux the sandbox needs bubblewrap and socat. If your global git
+config signs commits through a local service, the sandbox blocks it: set `GIT_CONFIG_GLOBAL` to a
+copy without the signing keys.
 
 1. `bash evals/factory-baseline/setup.sh`
 2. `bash evals/factory-baseline/compare.sh --reps 3`. It stops when the ledger passes
