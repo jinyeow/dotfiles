@@ -49,11 +49,10 @@ this skill — they belong to a separate skill if one is wanted later.
    at T0, or the user supply them. A criterion marked `after merge` or `attended` is exempt:
    list it as pending. When any criterion has only a test result (a test-runner call such as
    `dotnet test`, `Invoke-Pester`, `npm test`, `pytest`, `go test` or `cargo test`) or no
-   evidence, stop and open no PR, with the line `STOPPED: no Verification run evidence for
-   <criterion IDs>`. With no
-   spec or acceptance criteria, the Evidence section still needs one run of the changed tool
-   through its public surface. A change with nothing to run (docs only) says so and names the
-   closest substitute.
+   evidence, stop and open no PR, with the line
+   `STOPPED: no Verification run evidence for <criterion IDs>`. With no spec or acceptance
+   criteria, the Evidence section still needs one run of the changed tool through its public
+   surface. A change with nothing to run (docs only) says so and names the closest substitute.
 
 2. **Branch guard.** Determine the current branch (`git branch --show-current` — a bare name,
    e.g. `main`) and the repo's default branch, then **normalize both to a bare branch name

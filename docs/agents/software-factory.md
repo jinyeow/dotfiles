@@ -50,7 +50,7 @@ The spec's risk tier sets how deep verification goes: at T0 the builder runs eac
 Verification run on the branch, T1 runs verifiers on every acceptance criterion against base and
 branch, and T2 adds your review of the evidence before merge. A criterion marked `after merge`
 is checked on the issue after merge. A criterion marked `attended` is a run you start after Ready
-and before merge. Its `Budget:` line caps an unattended run in minutes; the defaults are 60
+and before merge. The spec's `Budget:` line caps an unattended run in minutes; the defaults are 60
 for T0, 120 for T1 and 240 for T2.
 
 ## 2a. Build, attended
