@@ -54,3 +54,24 @@ Describe 'verify.ps1 scenario' {
         $report.Results[0].Detail | Should -Match 'claude'
     }
 }
+
+Describe 'Get-CriteriaTable' {
+    BeforeAll {
+        . (Join-Path (Split-Path $PSScriptRoot -Parent) '.agents/skills/verify-dotfiles/scenarios/ScenarioKit.ps1')
+    }
+
+    It 'returns a one-criterion table as one row of five cells' {
+        $spec = Join-Path $TestDrive 'one-row.md'
+        Set-Content -LiteralPath $spec -Value @(
+            '## Acceptance criteria'
+            ''
+            '| ID | Scenario | Verification run | Regression test | Pass condition |'
+            '|---|---|---|---|---|'
+            '| AC1 | Given a name, when greet runs | `pwsh greet.ps1 Ada` | none | Prints Hello, Ada |'
+        )
+        $table = Get-CriteriaTable -Path $spec
+        $table.Rows.Count | Should -Be 1
+        $table.Rows[0][0] | Should -Be 'AC1'
+        $table.Rows[0].Count | Should -Be 5
+    }
+}

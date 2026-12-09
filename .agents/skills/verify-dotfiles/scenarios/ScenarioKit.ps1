@@ -128,9 +128,10 @@ function Get-CriteriaTable
         if ($line -match '^## ') { $inSection = $line -match '^## Acceptance criteria\s*$'; continue }
         if ($inSection -and $line -match '^\s*\|') { $line.Trim() }
     }
-    $rows = foreach ($line in $lines | Select-Object -Skip 1 | Where-Object { $_ -notmatch '^\|?\s*:?-{3,}' })
+    $rows = [System.Collections.Generic.List[string[]]]::new()
+    foreach ($line in $lines | Select-Object -Skip 1 | Where-Object { $_ -notmatch '^\|?\s*:?-{3,}' })
     {
-        , @(($line -replace '^\||\|$', '') -split '(?<!\\)\|' | ForEach-Object { $_.Trim() })
+        $rows.Add([string[]](($line -replace '^\||\|$', '') -split '(?<!\\)\|' | ForEach-Object { $_.Trim() }))
     }
-    [pscustomobject]@{ Header = "$($lines | Select-Object -First 1)"; Rows = @($rows) }
+    [pscustomobject]@{ Header = "$($lines | Select-Object -First 1)"; Rows = $rows }
 }
