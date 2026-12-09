@@ -91,7 +91,7 @@ run_stage() {
     shift 6
     tr=$out/transcripts/$t-$a-$r/$s.jsonl
     (cd "$sb" && CLAUDE_CONFIG_DIR=$cfg CLAUDE_CODE_EFFORT_LEVEL=medium CLAUDE_CODE_MAX_SUBAGENT_SPAWN_DEPTH=3 CLAUDE_AUTO_BACKGROUND_TASKS=0 \
-        timeout 4h claude "$@" --permission-mode acceptEdits --output-format stream-json --verbose > "$tr" 2> "${tr%.jsonl}.err")
+        CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS=0 timeout 4h claude "$@" --permission-mode acceptEdits --output-format stream-json --verbose > "$tr" 2> "${tr%.jsonl}.err")
     code=$?
     cost=$(stage_cost "$tr")
     printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n' "$t" "$a" "$r" "$s" "$code" "$cost" "$(stage_seconds "$tr")" "$tr" >> "$out/ledger.tsv"

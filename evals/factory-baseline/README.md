@@ -71,7 +71,9 @@ same issue text, tier, models, effort, permissions and Claude Code version; each
 config folder (`CLAUDE_CONFIG_DIR`) that links that arm's skills.
 Each stage sets `CLAUDE_AUTO_BACKGROUND_TASKS=0`. Without it, `claude -p` moves a subagent that
 runs past two minutes to the background, the orchestrator ends its turn, and the builder is
-stopped before the review loop runs.
+stopped before the review loop runs. Each stage also sets `CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS=0`.
+Without it, `claude -p` stops a subagent that the orchestrator started in the background 10
+minutes after the orchestrator's last turn, and the run ends with no PR and no stopped STATUS.md.
 
 Run it after the branch passes the ready gate and before merge, in the `dotfiles` cloud
 environment with Claude Code signed in and `jq`, `pwsh`, `node`, Neovim 0.12, `bwrap` and `socat`
