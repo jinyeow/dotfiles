@@ -81,7 +81,7 @@ stage_cost() {
         | map(. * 100 | round / 100) | @tsv' "$1"
 }
 
-stage_seconds() { jq -Rrn '[inputs | fromjson? | select(.type == "result") | .duration_ms // 0] | last // 0 | ./1000 | floor' "$1"; }
+stage_seconds() { jq -Rrn '[inputs | fromjson? | .written_at // empty | sub("\\.[0-9]+Z$"; "Z") | fromdateiso8601] | if length > 1 then last - first else 0 end' "$1"; }
 
 ledger_usd() { awk -F'\t' 'NR > 1 {s += $6} END {printf "%.2f", s}' "$out/ledger.tsv"; }
 
