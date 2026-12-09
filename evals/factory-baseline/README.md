@@ -29,7 +29,7 @@ arm's are in [`results/phase4/`](results/phase4/).
 | `make-sandbox.sh`, `make-ref.sh` | A history-free snapshot of a commit, and the reference fix applied to its parent. |
 | `baselines.sh` | Runs the checks on each starting snapshot and grades each reference fix. |
 | `facts.sh` | The facts file a review starts from (check results for the arm's head). |
-| `grade.sh` | Diff, line counts, all checks, and the reference PR's changed tests run against the arm. |
+| `grade.sh` | Diff, line counts, all checks, and the reference PR's changed tests run against the arm. It grades the branch a run pushed to its bare origin, even when the run ended on main. |
 | `compare.sh`, `compare-report.sh` | The before-and-after comparison of the factory skills and its report (see "Comparing skills before and after"). |
 | `fixtures/compare/` | One `plan.tsv` and `runs.tsv` per verdict of the report's decision rule, for `tests/factory-compare.Tests.ps1`. |
 | `hidden/` | Real-run checks for the comparison tasks, frozen before any run and never shown to an arm (see "Hidden checks"). |
