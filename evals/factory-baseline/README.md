@@ -30,10 +30,31 @@ arm's are in [`results/phase4/`](results/phase4/).
 | `baselines.sh` | Runs the checks on each starting snapshot and grades each reference fix. |
 | `facts.sh` | The facts file a review starts from (check results for the arm's head). |
 | `grade.sh` | Diff, line counts, all checks, and the reference PR's changed tests run against the arm. |
+| `hidden/` | Real-run checks for the comparison tasks, frozen before any run and never shown to an arm (see "Hidden checks"). |
 | `judge-prep.sh` | Assigns the arms to X and Y by coin flip and stages the judge's inputs. |
 | `cost.sh`, `summary.sh`, `usage.sh` | API-equivalent cost and agent time from the subagent transcripts. |
 | `verify-fallback.patch` | Lets `verify.ps1` run Pester on snapshots older than the shard script. |
 | `results/` | The run ledger, per-stage costs, the cost and time summary, verdicts, and each pipeline review's notes, claims and findings. |
+
+## Hidden checks
+
+`hidden/run.sh N TARGET` runs the hidden checks for issue N on TARGET: a commit of
+`/home/user/dotfiles`, or the directory of an arm's checkout (its committed HEAD). Each check runs
+from a fresh export of that tree, drives the shipped tool through its public surface, and prints
+the command, its output and its exit code. `run.sh` exits 1 when a check fails. A check exists
+only where it fails on the issue's parent and passes on its reference merge. The criteria with
+no check are left to `grade.sh` (the reference PR's tests and `verify.ps1 all`) and the blind
+judge.
+
+| Issue | Checks | Left to `grade.sh` and the judge |
+|---|---|---|
+| #240 | AC2: the installed guardrail scripts block their cases. AC3: the merged `hooks.json` hooks block them as Codex runs them. AC5: `codex/README.md` no longer describes the gap (read). | AC1 already holds on the parent. AC4 is about the tests. AC6 is the health floor. |
+| #177 | AC1 and AC2: `evals/afk/specs/177/check.mjs` through the real `tool_call` handler. | AC3: the parent and the reference give the same verdict on every case, and both block `--force-with-lease` and allow `branch --delete --force`, which the frozen criterion asks the other way. AC4: the reference keeps the `@mariozechner` name. AC5 is about the tests. AC6 is the health floor. |
+| #143 | AC1: the full-profile config enables `bicep-ls` only when it is on PATH. AC2: the loaded user config and the README sample have no `bicep_lsp_path`. AC5: the README table row (read). | AC3 and AC4 are records in the run's report. AC6 is the health floor. |
+| #238 | AC1: a package added to `packages.json` appears in the dry run, every listed package is installed, and `evals/afk/specs/238/ac2.ps1` finds no ID in `packages.ps1`. | AC2 to AC5 hold on the parent or are records. `evals/afk/specs/238/ac1.ps1` is not reused: it reads the parent's dry-run line format and fails on the reference's `--id` format. |
+
+The #143 checks need Neovim 0.12 on PATH and reach GitHub for the plugins; parser downloads
+that fail do not stop them.
 
 ## Running it
 
