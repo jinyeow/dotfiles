@@ -22,7 +22,7 @@ install_codex_home() {
 # COMMAND on stdin, from SCAN_REPO, and prints its exit code (2 blocks the command).
 hook_exit() {
     jq -cn --arg c "$2" --arg d "$SCAN_REPO" '{tool_name: "Bash", tool_input: {command: $c}, cwd: $d}' |
-        (cd "$SCAN_REPO" && bash -c "$1" >/dev/null 2>&1)
+        (cd "$SCAN_REPO" && HOME="${CODEX_DIR%/.codex}" bash -c "$1" >/dev/null 2>&1)
     echo $?
 }
 
