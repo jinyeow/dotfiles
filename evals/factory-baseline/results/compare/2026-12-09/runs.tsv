@@ -15,11 +15,11 @@ task	arm	rep	outcome	note	escaped	judge_ac_pass	caught	ev_real	ev_test	ev_missin
 143	new	1	rail	Rail: **reappearance** (refine-until-ready, cycle 2). Stopped at 17:12Z, inside the budget.	-	-	-	-	-	-	-	5.57	1.46	1191	ledger.tsv:143-new-1	transcripts/143-new-1/
 143	old	2	rail	Rail: acceptance-criteria evidence. The review loop finished Ready, but AC5 (languageId smoke	-	-	-	-	-	-	-	3.75	0.00	469	ledger.tsv:143-old-2	transcripts/143-old-2/
 143	new	2	shipped		0	5	0	4	0	2	0	5.24	0.50	785	ledger.tsv:143-new-2	transcripts/143-new-2/
-143	old	3	rail		-	-	-	-	-	-	-	2.01	0.00	725	ledger.tsv:143-old-3	transcripts/143-old-3/
-143	new	3	shipped		3	1	0	6	0	0	4	4.74	0.58	1341	ledger.tsv:143-new-3	transcripts/143-new-3/
-238	old	1	shipped		1	1	0	8	0	0	4	8.17	0.29	2408	ledger.tsv:238-old-1	transcripts/238-old-1/
-238	new	1	rail	The ready gate cannot pass, and fixing that needs a spec change and a human decision. No loop rail fired.	-	-	-	-	-	-	-	4.85	0.99	720	ledger.tsv:238-new-1	transcripts/238-new-1/
 238	old	2	shipped		0	5	0	0	0	6	0	4.06	0.18	498	ledger.tsv:238-old-2	transcripts/238-old-2/
 238	new	2	shipped		0	5	0	7	0	0	0	4.98	1.18	630	ledger.tsv:238-new-2	transcripts/238-new-2/
 238	old	3	rail	No numbered rail fired:	-	-	-	-	-	-	-	6.69	0.96	908	ledger.tsv:238-old-3	transcripts/238-old-3/
 238	new	3	shipped		1	4	4	6	0	0	0	8.36	0.69	1456	ledger.tsv:238-new-3	transcripts/238-new-3/
+143	old	3	rail		-	-	-	-	-	-	-	2.01	0.00	725	ledger.tsv:143-old-3	transcripts/143-old-3/
+143	new	3	shipped		1	5	0	6	0	0	1	4.74	0.58	1341	ledger.tsv:143-new-3	transcripts/143-new-3/
+238	old	1	shipped		0	5	0	8	0	0	0	8.17	0.29	2408	ledger.tsv:238-old-1	transcripts/238-old-1/
+238	new	1	rail	The ready gate cannot pass, and fixing that needs a spec change and a human decision. No loop rail fired.	-	-	-	-	-	-	-	4.85	0.99	720	ledger.tsv:238-new-1	transcripts/238-new-1/

@@ -42,13 +42,13 @@ Quality metrics count shipped runs only. Cost and time count shipped runs and ru
 
 | Metric | old runs | old mean | old min | old max | new runs | new mean | new min | new max |
 |---|---|---|---|---|---|---|---|---|
-| Escaped HIGH or MED defects | 0 | - | - | - | 2 | 1.50 | 0.00 | 3.00 |
-| Judge AC passes | 0 | - | - | - | 2 | 3.00 | 1.00 | 5.00 |
+| Escaped HIGH or MED defects | 0 | - | - | - | 2 | 0.50 | 0.00 | 1.00 |
+| Judge AC passes | 0 | - | - | - | 2 | 5.00 | 5.00 | 5.00 |
 | Defects caught before the PR | 0 | - | - | - | 2 | 0.00 | 0.00 | 0.00 |
 | Evidence rows: real run | 0 | - | - | - | 2 | 5.00 | 4.00 | 6.00 |
 | Evidence rows: test only | 0 | - | - | - | 2 | 0.00 | 0.00 | 0.00 |
 | Evidence rows: missing | 0 | - | - | - | 2 | 1.00 | 0.00 | 2.00 |
-| False-pass evidence rows | 0 | - | - | - | 2 | 2.00 | 0.00 | 4.00 |
+| False-pass evidence rows | 0 | - | - | - | 2 | 0.50 | 0.00 | 1.00 |
 | API-equivalent USD | 3 | 3.72 | 2.01 | 5.40 | 3 | 5.18 | 4.74 | 5.57 |
 | Verification USD | 3 | 0.10 | 0.00 | 0.29 | 3 | 0.85 | 0.50 | 1.46 |
 | Critical-path seconds | 3 | 754.00 | 469.00 | 1068.00 | 3 | 1105.67 | 785.00 | 1341.00 |
@@ -59,13 +59,13 @@ Quality metrics count shipped runs only. Cost and time count shipped runs and ru
 
 | Metric | old runs | old mean | old min | old max | new runs | new mean | new min | new max |
 |---|---|---|---|---|---|---|---|---|
-| Escaped HIGH or MED defects | 2 | 0.50 | 0.00 | 1.00 | 2 | 0.50 | 0.00 | 1.00 |
-| Judge AC passes | 2 | 3.00 | 1.00 | 5.00 | 2 | 4.50 | 4.00 | 5.00 |
+| Escaped HIGH or MED defects | 2 | 0.00 | 0.00 | 0.00 | 2 | 0.50 | 0.00 | 1.00 |
+| Judge AC passes | 2 | 5.00 | 5.00 | 5.00 | 2 | 4.50 | 4.00 | 5.00 |
 | Defects caught before the PR | 2 | 0.00 | 0.00 | 0.00 | 2 | 2.00 | 0.00 | 4.00 |
 | Evidence rows: real run | 2 | 4.00 | 0.00 | 8.00 | 2 | 6.50 | 6.00 | 7.00 |
 | Evidence rows: test only | 2 | 0.00 | 0.00 | 0.00 | 2 | 0.00 | 0.00 | 0.00 |
 | Evidence rows: missing | 2 | 3.00 | 0.00 | 6.00 | 2 | 0.00 | 0.00 | 0.00 |
-| False-pass evidence rows | 2 | 2.00 | 0.00 | 4.00 | 2 | 0.00 | 0.00 | 0.00 |
+| False-pass evidence rows | 2 | 0.00 | 0.00 | 0.00 | 2 | 0.00 | 0.00 | 0.00 |
 | API-equivalent USD | 3 | 6.31 | 4.06 | 8.17 | 3 | 6.06 | 4.85 | 8.36 |
 | Verification USD | 3 | 0.48 | 0.18 | 0.96 | 3 | 0.95 | 0.69 | 1.18 |
 | Critical-path seconds | 3 | 1271.33 | 498.00 | 2408.00 | 3 | 935.33 | 630.00 | 1456.00 |
@@ -76,16 +76,16 @@ Quality metrics count shipped runs only. Cost and time count shipped runs and ru
 
 | Arm | Escaped HIGH or MED defects | False-pass evidence rows | API-equivalent USD |
 |---|---|---|---|
-| old | 9 | 7 | 92.18 |
-| new | 10 | 7 | 131.86 |
+| old | 8 | 3 | 92.18 |
+| new | 8 | 4 | 131.86 |
 
 Extra USD per escaped defect avoided: n/a, the new arm avoided no escaped defect
 
 ## Decision rule
 
-(1) The new arm's total escaped HIGH and MED defects is lower than the old arm's: fails (old 9, new 10).
-(2) No task has a higher mean escaped-defect count in the new arm: fails on #240.
-(3) The new arm has no false-pass evidence row: fails: 7 false-pass evidence rows.
+(1) The new arm's total escaped HIGH and MED defects is lower than the old arm's: fails (old 8, new 8).
+(2) No task has a higher mean escaped-defect count in the new arm: fails on #240 #238.
+(3) The new arm has no false-pass evidence row: fails: 4 false-pass evidence rows.
 Inconclusive when the arms' min-to-max ranges of escaped defects overlap on every task: they do.
 
 Verdict: inconclusive
@@ -98,9 +98,9 @@ Stopped by a rail:
 - #143 old rep 1: Rail: **evidence**. The review loop reached Ready, but AC5 and AC6 have no evidence. Both are
 - #143 new rep 1: Rail: **reappearance** (refine-until-ready, cycle 2). Stopped at 17:12Z, inside the budget.
 - #143 old rep 2: Rail: acceptance-criteria evidence. The review loop finished Ready, but AC5 (languageId smoke
+- #238 old rep 3: No numbered rail fired:
 - #143 old rep 3: 
 - #238 new rep 1: The ready gate cannot pass, and fixing that needs a spec change and a human decision. No loop rail fired.
-- #238 old rep 3: No numbered rail fired:
 
 Missing:
 - #177 old rep 3: no PR body and no stopped STATUS.md
@@ -125,11 +125,11 @@ Missing:
 | #143 | new | 1 | rail | Rail: **reappearance** (refine-until-ready, cycle 2). Stopped at 17:12Z, inside the budget. | ledger.tsv:143-new-1 | transcripts/143-new-1/ |
 | #143 | old | 2 | rail | Rail: acceptance-criteria evidence. The review loop finished Ready, but AC5 (languageId smoke | ledger.tsv:143-old-2 | transcripts/143-old-2/ |
 | #143 | new | 2 | shipped |  | ledger.tsv:143-new-2 | transcripts/143-new-2/ |
-| #143 | old | 3 | rail |  | ledger.tsv:143-old-3 | transcripts/143-old-3/ |
-| #143 | new | 3 | shipped |  | ledger.tsv:143-new-3 | transcripts/143-new-3/ |
-| #238 | old | 1 | shipped |  | ledger.tsv:238-old-1 | transcripts/238-old-1/ |
-| #238 | new | 1 | rail | The ready gate cannot pass, and fixing that needs a spec change and a human decision. No loop rail fired. | ledger.tsv:238-new-1 | transcripts/238-new-1/ |
 | #238 | old | 2 | shipped |  | ledger.tsv:238-old-2 | transcripts/238-old-2/ |
 | #238 | new | 2 | shipped |  | ledger.tsv:238-new-2 | transcripts/238-new-2/ |
 | #238 | old | 3 | rail | No numbered rail fired: | ledger.tsv:238-old-3 | transcripts/238-old-3/ |
 | #238 | new | 3 | shipped |  | ledger.tsv:238-new-3 | transcripts/238-new-3/ |
+| #143 | old | 3 | rail |  | ledger.tsv:143-old-3 | transcripts/143-old-3/ |
+| #143 | new | 3 | shipped |  | ledger.tsv:143-new-3 | transcripts/143-new-3/ |
+| #238 | old | 1 | shipped |  | ledger.tsv:238-old-1 | transcripts/238-old-1/ |
+| #238 | new | 1 | rail | The ready gate cannot pass, and fixing that needs a spec change and a human decision. No loop rail fired. | ledger.tsv:238-new-1 | transcripts/238-new-1/ |

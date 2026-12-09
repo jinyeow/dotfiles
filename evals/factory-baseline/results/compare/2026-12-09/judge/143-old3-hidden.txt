@@ -2,8 +2,8 @@ hidden checks for #143 on 2a117de
 
 == #143 ac1
 $ bash hidden/143/ac1.sh
-bicep-ls on PATH: {"filetypes":["bicep","bicep-params"],"enabled":true,"cmd":["bicep-ls"]}
-bicep-ls absent: {"cmd":null,"filetypes":["bicep","bicep-params"],"enabled":false}
+bicep-ls on PATH: {"enabled":true,"cmd":["bicep-ls"],"filetypes":["bicep","bicep-params"]}
+bicep-ls absent: {"enabled":false,"cmd":null,"filetypes":["bicep","bicep-params"]}
 exit 0
 
 == #143 ac2

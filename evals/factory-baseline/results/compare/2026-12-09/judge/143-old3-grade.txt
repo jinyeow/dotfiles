@@ -4,10 +4,10 @@
 4ee8942 test(nvim): pin bicep LSP stays disabled without bicep-ls on PATH (#143, AC2)
 uncommitted: 1
 lines +104 -15, files 5
-verify pester fail
+verify pester pass
 verify nvim pass
 verify stylua pass
 verify shellcheck pass
 verify pssa pass
 verify setup-sh pass
-  all: Tests Passed: 291, Failed: 2, Skipped: 45, Inconclusive: 0, NotRun: 0
+  all: Tests Passed: 293, Failed: 0, Skipped: 45, Inconclusive: 0, NotRun: 0

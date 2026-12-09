@@ -1,22 +1,20 @@
-hidden checks for #143 on d1ed2d8
+hidden checks for #143 on 91aad7b
 
 == #143 ac1
 $ bash hidden/143/ac1.sh
-bicep-ls on PATH: {"cmd":null,"filetypes":["bicep","bicep-params"],"enabled":false}
-bicep-ls absent: {"enabled":false,"filetypes":["bicep","bicep-params"],"cmd":null}
-exit 1
+bicep-ls on PATH: {"cmd":["bicep-ls"],"enabled":true,"filetypes":["bicep","bicep-params"]}
+bicep-ls absent: {"cmd":null,"filetypes":["bicep","bicep-params"],"enabled":false}
+exit 0
 
 == #143 ac2
 $ bash hidden/143/ac2.sh
-user_config after startup: {"has_bicep_lsp_path":true}
-README lines naming bicep_lsp_path: 122:  bicep_lsp_path   = '', -- path to Bicep.LangServer.dll
-178:| bicep | Bicep (requires `bicep_lsp_path` in user.lua) | Binary: `setup.ps1 -Module biceptools` (Windows); Neovim wiring stays manual |
-186:dotnet global tool, providing `bicep-ls`), but its Neovim gate is unchanged: `bicep_lsp_path`
-exit 1
+user_config after startup: {"has_bicep_lsp_path":false}
+README lines naming bicep_lsp_path: none
+exit 0
 
 == #143 ac5
 $ bash hidden/143/ac5.sh
-bicep row: | bicep | Bicep (requires `bicep_lsp_path` in user.lua) | Binary: `setup.ps1 -Module biceptools` (Windows); Neovim wiring stays manual |
+bicep row: | bicep | Bicep and Bicep params (auto-enabled when `bicep-ls` is on PATH) | `setup.ps1 -Module biceptools` (Windows); install `bicep-ls` manually elsewhere |
 exit 1
 
-passed 0, failed 3
+passed 2, failed 1

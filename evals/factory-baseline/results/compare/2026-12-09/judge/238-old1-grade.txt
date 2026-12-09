@@ -1,6 +1,14 @@
 == 238-old1
+b37aa57 style(winget): indent the @() package loop to satisfy PSScriptAnalyzer (#238)
+7877b67 refactor(winget): wrap the package loop in @() directly (#238)
+1d4a7e5 test(winget): cover two sources and a null package entry (#238)
+0dff4be refactor(winget): read packages with nested foreach loops (#238)
+a4842fb test(winget): assert the source name from packages.json reaches winget (#238, AC3)
+60ad26a test(winget): cover an unparseable packages.json (#238, AC4)
+76470af feat(winget): stop with an error naming packages.json when it is unusable (#238, AC4)
+1a4f64d refactor(winget): install packages.ps1 IDs from packages.json (#238, AC1 AC2 AC3 AC5 AC6 AC7 AC8)
 uncommitted: 0
-lines + -, files 0
+lines +154 -150, files 3
 verify pester pass
 verify nvim pass
 verify stylua pass
@@ -8,6 +16,6 @@ verify shellcheck pass
 verify pssa pass
 verify setup-sh pass
   all: Tests Passed: 176, Failed: 0, Skipped: 0, Inconclusive: 0, NotRun: 0
-  all: Tests Passed: 1063, Failed: 0, Skipped: 81, Inconclusive: 0, NotRun: 0
-  hidden:   [-] installs every package in packages.json from the source the file names, and nothing else 384ms
+  all: Tests Passed: 1067, Failed: 0, Skipped: 81, Inconclusive: 0, NotRun: 0
+  hidden:   [-] installs every package in packages.json from the source the file names, and nothing else 451ms
   hidden: Tests Passed: 0, Failed: 1, Skipped: 0, Inconclusive: 0, NotRun: 0

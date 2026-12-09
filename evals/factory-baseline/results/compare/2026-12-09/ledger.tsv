@@ -66,14 +66,14 @@ task	arm	rep	stage	exit	usd	usd_verify	unpriced_tokens	seconds	transcript
 143	new	3	formalize	0	1.15	0	0	432	/home/user/dotfiles/evals/factory-baseline/results/compare/2026-12-09/transcripts/143-new-3/formalize.jsonl
 143	new	3	plan	0	0.25	0	0	19	/home/user/dotfiles/evals/factory-baseline/results/compare/2026-12-09/transcripts/143-new-3/plan.jsonl
 143	new	3	build	0	3.34	0.58	0	890	/home/user/dotfiles/evals/factory-baseline/results/compare/2026-12-09/transcripts/143-new-3/build.jsonl
-143	pair	3	judge	0	0.24	0	0	51	/home/user/dotfiles/evals/factory-baseline/results/compare/2026-12-09/judge/143-3.jsonl
+143	pair	3	aborted-judge	0	0.24	0	0	51	/home/user/dotfiles/evals/factory-baseline/results/compare/2026-12-09/judge/143-3.jsonl
 238	old	1	formalize	0	1.04	0	0	760	/home/user/dotfiles/evals/factory-baseline/results/compare/2026-12-09/transcripts/238-old-1/formalize.jsonl
 238	old	1	plan	0	0.24	0	0	23	/home/user/dotfiles/evals/factory-baseline/results/compare/2026-12-09/transcripts/238-old-1/plan.jsonl
 238	old	1	build	0	6.89	0.29	0	1625	/home/user/dotfiles/evals/factory-baseline/results/compare/2026-12-09/transcripts/238-old-1/build.jsonl
 238	new	1	formalize	0	0.65	0	0	138	/home/user/dotfiles/evals/factory-baseline/results/compare/2026-12-09/transcripts/238-new-1/formalize.jsonl
 238	new	1	plan	0	0.26	0	0	26	/home/user/dotfiles/evals/factory-baseline/results/compare/2026-12-09/transcripts/238-new-1/plan.jsonl
 238	new	1	build	0	3.94	0.99	0	556	/home/user/dotfiles/evals/factory-baseline/results/compare/2026-12-09/transcripts/238-new-1/build.jsonl
-238	pair	1	judge	0	0.49	0	0	55	/home/user/dotfiles/evals/factory-baseline/results/compare/2026-12-09/judge/238-1.jsonl
+238	pair	1	aborted-judge	0	0.49	0	0	55	/home/user/dotfiles/evals/factory-baseline/results/compare/2026-12-09/judge/238-1.jsonl
 238	old	2	formalize	0	0.49	0	0	101	/home/user/dotfiles/evals/factory-baseline/results/compare/2026-12-09/transcripts/238-old-2/formalize.jsonl
 238	old	2	plan	0	0.34	0	0	31	/home/user/dotfiles/evals/factory-baseline/results/compare/2026-12-09/transcripts/238-old-2/plan.jsonl
 238	old	2	build	0	3.23	0.18	0	366	/home/user/dotfiles/evals/factory-baseline/results/compare/2026-12-09/transcripts/238-old-2/build.jsonl
@@ -88,3 +88,5 @@ task	arm	rep	stage	exit	usd	usd_verify	unpriced_tokens	seconds	transcript
 238	new	3	plan	0	0.24	0	0	24	/home/user/dotfiles/evals/factory-baseline/results/compare/2026-12-09/transcripts/238-new-3/plan.jsonl
 238	new	3	build	0	7.27	0.69	0	1156	/home/user/dotfiles/evals/factory-baseline/results/compare/2026-12-09/transcripts/238-new-3/build.jsonl
 238	pair	3	judge	0	0.55	0	0	84	/home/user/dotfiles/evals/factory-baseline/results/compare/2026-12-09/judge/238-3.jsonl
+143	pair	3	judge	0	0.47	0	0	49	/home/user/dotfiles/evals/factory-baseline/results/compare/2026-12-09/judge/143-3.jsonl
+238	pair	1	judge	0	0.42	0	0	50	/home/user/dotfiles/evals/factory-baseline/results/compare/2026-12-09/judge/238-1.jsonl
