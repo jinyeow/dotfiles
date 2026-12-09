@@ -87,7 +87,6 @@ function Test-Blank
 function Test-TestRunnerOnly
 {
     param([string] $Value)
-    # Each command in backticks, or the whole cell when it has none, calls a test runner.
     $runner = '(?i)\b(dotnet\s+test|Invoke-Pester|npm\s+(run\s+)?test|pytest|go\s+test|cargo\s+test)\b'
     $commands = @([regex]::Matches($Value, '`([^`]+)`') | ForEach-Object { $_.Groups[1].Value })
     if ($commands.Count -eq 0) { $commands = @($Value) }

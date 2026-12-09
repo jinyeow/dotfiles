@@ -250,6 +250,18 @@ Describe 'Test-SpecContract.ps1' {
             (Invoke-Lint (Set-Section $script:ValidSpec 'Acceptance criteria' $table)).ExitCode | Should -Be 0
         }
 
+        It 'fails a verification run that is only a test runner written without backticks' {
+            $table = "$script:TableHead`n| AC1 | Given a padded name, when it is greeted | Invoke-Pester tests | none | prints ``Hello, Ada`` |"
+            $result = Invoke-Lint (Set-Section $script:ValidSpec 'Acceptance criteria' $table)
+            $result.ExitCode | Should -Be 1
+            $result.Output | Should -Match 'AC1 has a verification run that is only a test-runner call'
+        }
+
+        It 'accepts a verification run that names a surface without backticks' {
+            $table = "$script:TableHead`n| AC1 | Given a padded name, when it is greeted | the greeting a person sees in the terminal | none | prints ``Hello, Ada`` |`n| AC2 | Given a name with no padding, when it is greeted | ``Get-Greeting -Name Ada`` | none | prints ``Hello, Ada`` |"
+            (Invoke-Lint (Set-Section $script:ValidSpec 'Acceptance criteria' $table)).ExitCode | Should -Be 0
+        }
+
         It 'fails a blank regression test cell' {
             $table = "$script:TableHead`n| AC1 | Given a padded name, when it is greeted | ``Get-Greeting`` |  | prints ``Hello, Ada`` |"
             $result = Invoke-Lint (Set-Section $script:ValidSpec 'Acceptance criteria' $table)
