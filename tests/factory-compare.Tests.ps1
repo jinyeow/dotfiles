@@ -136,3 +136,21 @@ Describe 'compare-report.sh' -Skip:$IsWindows {
         Test-Path -LiteralPath (Join-Path $dir 'report.md') | Should -BeFalse
     }
 }
+
+Describe 'prices.jq' -Skip:$IsWindows {
+    It 'prices a million of each token kind for <Model>' -TestCases @(
+        @{ Model = 'claude-opus-5-5'; Usd = '29.4' }
+        @{ Model = 'claude-sonnet-5-5'; Usd = '14.7' }
+        @{ Model = 'claude-haiku-5-5'; Usd = '0.735' }
+    ) {
+        $usage = '{"input_tokens": 1000000, "cache_creation_input_tokens": 1000000, "cache_read_input_tokens": 1000000, "output_tokens": 1000000}'
+        $program = "include `"prices`"; usd(price(`"$Model`"); $usage) * 1000 | round / 1000"
+        $result = & jq -n -L (Join-Path $script:Repo 'evals/factory-baseline') $program
+        $LASTEXITCODE | Should -Be 0
+        $result | Should -Be $Usd
+    }
+
+    It 'gives no price for an unknown model' {
+        & jq -n -L (Join-Path $script:Repo 'evals/factory-baseline') 'include "prices"; price("gpt-x")' | Should -Be 'null'
+    }
+}
