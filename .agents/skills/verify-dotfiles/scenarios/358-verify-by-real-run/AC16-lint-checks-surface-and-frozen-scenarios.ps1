@@ -3,7 +3,7 @@
 <#
 .SYNOPSIS
 AC16: the spec lint requires a Public surface section and a Scenarios line, a scenario script as
-each built criterion's Verification run, and no change plan slice that touches the scenario folder.
+each built criterion's Verification run (a `judged` criterion needs none), and no change plan slice that touches the scenario folder.
 #>
 [CmdletBinding()]
 param(
@@ -49,6 +49,7 @@ greet.ps1 cannot shout.
 |---|---|---|---|---|
 | AC1 | Given greet.ps1, when it runs with -Name Ada -Shout | ``$($folder)AC1-shout.ps1`` | ``Invoke-Pester tests`` | Prints ``HELLO, ADA``. |
 | AC2 | Given the change, when a person reads the README (attended) | The README | none | It documents -Shout. |
+| AC3 | Given the change, when a person reads the help text (judged) | ``Invoke-Pester tests`` and the help text of greet.ps1 | none | The help text explains -Shout. |
 
 Scenarios: ``$folder`` sha256 ``$('a' * 64)``
 
@@ -62,11 +63,11 @@ Scenarios: ``$folder`` sha256 ``$('a' * 64)``
 
 ## Change plan
 
-1. [behaviour] Add -Shout (AC1, AC2)
+1. [behaviour] Add -Shout (AC1, AC2, AC3)
    Files: greet.ps1, README.md
 "@
 $cases = @(
-    @{ Name = 'valid'; Text = $valid; Exit = 0; Line = 'Lint: pass\.'; Failure = 'the lint rejected a spec that meets every rule' }
+    @{ Name = 'valid'; Text = $valid; Exit = 0; Line = 'Lint: pass\.'; Failure = 'the lint rejected a spec that meets every rule, with a judged criterion that has no scenario script' }
     @{ Name = 'no-surface'; Text = ($valid -replace '(?s)## Public surface.*?(?=## Non-goals)', ''); Exit = 1; Line = 'Public surface'; Failure = 'the lint accepted a spec with no Public surface section' }
     @{ Name = 'no-scenarios-line'; Text = ($valid -replace '(?m)^Scenarios: .*\r?\n', ''); Exit = 1; Line = 'Scenarios'; Failure = 'the lint accepted a spec with no Scenarios line' }
     @{ Name = 'files-touch'; Text = ($valid -replace 'Files: greet\.ps1, README\.md', "Files: greet.ps1, README.md, $($folder)AC1-shout.ps1"); Exit = 1; Line = [regex]::Escape($folder.TrimEnd('/')); Failure = 'the lint accepted a slice whose Files line names the scenario folder' }
