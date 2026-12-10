@@ -5,8 +5,8 @@
 AC18: /formalize-spec, run headless on a fixture repo, writes the spec's scenario folder with
 frozen.sha256 as untracked files and creates no branch. Its spec has a Public surface section and a
 Scenarios line with the folder and hash, and the lint passes it. Each scenario is red on main for
-the reason it declares, or passes there when it declares "same". Then /critique-spec, told that the
-user approves, creates the build branch ref with the folder as its first commit and pushes it,
+the reason it declares, or passes there when it declares "same". Then /to-change-plan writes the
+change plan, and /critique-spec, told that the user approves, creates the build branch ref with the folder as its first commit and pushes it,
 with no checkout and no new worktree, and deletes the local folder so that the branch checks out.
 #>
 [CmdletBinding()]
@@ -73,6 +73,14 @@ else
         $row = $runner.Rows | Where-Object Criterion -EQ $script.BaseName
         if (-not $row -or $row.Result -ne $want) { $failures.Add("$($script.BaseName) on main is $(if ($row) { $row.Result } else { 'missing' }), not $want") }
     }
+
+    $prompt = @(
+        '/to-change-plan spec.md'
+        "$noTracker $headless"
+    ) -join ' '
+    $planner = Invoke-KitAgent -Repo $Repo -Out (Join-Path $Out 'plan') -WorkDir $fixture -Prompt $prompt
+    "== to-change-plan reply (claude exit $($planner.ExitCode))"
+    $planner.Reply
 
     $prompt = @(
         '/critique-spec spec.md'
