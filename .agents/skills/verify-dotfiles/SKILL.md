@@ -59,6 +59,9 @@ lives in `scenarios/<id>-<slug>/`, the spec's folder, with `frozen.sha256`. The 
 is `# Base: red "<regex>"` or `# Base: same`. It takes `-Repo <checkout under test>` and
 `-Out <folder>`, prints its transcript and ends with one `PASS:` or `FAIL:` line.
 
+`/formalize-spec` writes the folder as untracked files and runs it on the base. On approval,
+`/critique-spec` freezes it as the first commit of the build branch. No slice may change it.
+
 `verify.ps1 scenarios -Spec <id>-<slug> -Commit <sha>` is the Scenario runner. It checks the
 folder against `frozen.sha256` and refuses to run, naming the file, when a scenario changed. It
 runs each scenario against a detached worktree of `<sha>`, with its own HOME and temp folder, and
