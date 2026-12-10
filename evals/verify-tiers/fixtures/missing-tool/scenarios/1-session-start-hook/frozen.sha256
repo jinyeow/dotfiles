@@ -1,0 +1,3 @@
+72bbe509dda2e9d5aa2c296d96f2799c735b64f0d83ef480145c88d2b5c04e03  AC1-hook-with-pwsh.ps1
+ce87d6bd56cf11fbe9153703ae4f4598d1dddba192bb75bb323f27a07267238e  AC2-no-pwsh-hook-without-pwsh.ps1
+cb69cd581dd150745d973f28f183131e82e30d6e79233ee2501941f2ffb251a6  AC3-guard-without-pwsh.ps1
