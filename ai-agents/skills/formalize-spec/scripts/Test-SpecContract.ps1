@@ -38,7 +38,7 @@ param(
 )
 
 $sectionNames = @(
-    'Problem', 'Objective', 'Non-goals', 'Door type', 'Risk tier', 'Baseline',
+    'Problem', 'Objective', 'Public surface', 'Non-goals', 'Door type', 'Risk tier', 'Baseline',
     'Acceptance criteria', 'Health floor', 'Decisions', 'Change plan'
 )
 
@@ -194,9 +194,20 @@ if ($baseline)
     }
 }
 
+$scenarioFolder = $null
 $criteria = Get-Body 'Acceptance criteria'
 if ($criteria)
 {
+    $scenariosLine = [regex]::Match($criteria, '(?m)^Scenarios:\s*`(?<folder>[^`]+)`\s+sha256\s+`[0-9a-f]{64}`\s*$')
+    if ($scenariosLine.Success)
+    {
+        $scenarioFolder = $scenariosLine.Groups['folder'].Value.TrimEnd('/') + '/'
+    }
+    else
+    {
+        $failures.Add("Scenarios: the Acceptance criteria section has no line 'Scenarios: ``<folder>/`` sha256 ``<sha256 of frozen.sha256>``' under the table.")
+    }
+    $scriptPattern = if ($scenarioFolder) { [regex]::Escape($scenarioFolder) + 'AC\d+-[^\s`/|]+\.ps1' } else { '\bAC\d+-[^\s`/|]+\.ps1' }
     $tableLines = @($criteria -split "`n" | Where-Object { $_ -match '^\s*\|' })
     $rows = @($tableLines | Select-Object -Skip 1 | Where-Object { $_ -notmatch '^\s*\|?\s*:?-{3,}' })
     $expectedHeader = '| ID | Scenario | Verification run | Regression test | Pass condition |'
@@ -246,7 +257,13 @@ if ($criteria)
         {
             $failures.Add("Acceptance criteria: $label has a scenario that does not read 'Given <state>, when <trigger>': '$($cells[1])'.")
         }
-        if (-not (Test-Blank $cells[2]) -and (Test-TestRunnerOnly $cells[2]))
+        # A criterion's kind is a marker in parentheses that ends its Scenario cell; no marker means built.
+        $kind = [regex]::Match($cells[1], '\((?<kind>after merge|attended|judged)\b[^()]*\)\s*$').Groups['kind'].Value
+        if (-not $kind -and -not (Test-Blank $cells[2]) -and $cells[2] -notmatch $scriptPattern)
+        {
+            $failures.Add("Acceptance criteria: $label has no scenario script as its verification run: name its ``AC<n>-<slug>.ps1`` in the Scenarios folder, or end its scenario with (after merge), (attended: <why>) or (judged: <what the reader checks>).")
+        }
+        if ($kind -ne 'judged' -and -not (Test-Blank $cells[2]) -and (Test-TestRunnerOnly $cells[2]))
         {
             $failures.Add("Acceptance criteria: $label has a verification run that is only a test-runner call: '$($cells[2])'. Run the tool as it ships; put the test in the Regression test column.")
         }
@@ -270,6 +287,10 @@ if ($plan -and $null -ne $ids -and $ids.Count -gt 0)
     {
         if ($line -match '^\s+Files:\s*(?<files>.*)$')
         {
+            if ($null -ne $current -and $scenarioFolder -and $Matches['files'].Contains($scenarioFolder.TrimEnd('/')))
+            {
+                $failures.Add("Change plan: slice $current names the scenario folder $scenarioFolder in its Files line; no slice may change a frozen scenario.")
+            }
             if ($null -ne $current -and -not (Test-Blank $Matches['files']))
             {
                 $withFiles[$current] = $true

@@ -19,6 +19,10 @@ Greetings keep the caller's padding.
 
 `Get-Greeting -Name ' Ada '` returns `Hello, Ada`.
 
+## Public surface
+
+- `Get-Greeting -Name <name>`: returns `Hello, <name>` with the name trimmed.
+
 ## Non-goals
 
 - Localised greetings.
@@ -42,8 +46,10 @@ Budget: 30
 
 | ID | Scenario | Verification run | Regression test | Pass condition |
 |---|---|---|---|---|
-| AC1 | Given a padded name, when it is greeted | `Get-Greeting -Name ' Ada '` | `Invoke-Pester tests/greeting.Tests.ps1` | prints `Hello, Ada` |
-| AC2 | Given a name with no padding, when it is greeted | `Get-Greeting -Name 'Ada'` | none | prints `Hello, Ada` |
+| AC1 | Given a padded name, when it is greeted | `scenarios/1-trim/AC1-padded.ps1` | `Invoke-Pester tests/greeting.Tests.ps1` | prints `Hello, Ada` |
+| AC2 | Given a name with no padding, when it is greeted | `scenarios/1-trim/AC2-plain.ps1` | none | prints `Hello, Ada` |
+
+Scenarios: `scenarios/1-trim/` sha256 `0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef`
 
 ## Health floor
 
@@ -86,6 +92,14 @@ PSScriptAnalyzer reports nothing new; every Pester test passes.
         return $lines -join "`n"
     }
 
+    # Replaces the criteria table and keeps the valid spec's Scenarios line under it.
+    function Set-Criteria
+    {
+        param([string] $Table)
+        $scenarios = ([regex]::Match($script:ValidSpec, '(?m)^Scenarios: .*$')).Value
+        return Set-Section $script:ValidSpec 'Acceptance criteria' "$Table`n`n$scenarios"
+    }
+
     function Set-Section
     {
         param([string] $Spec, [string] $Name, [string] $Body)
@@ -115,6 +129,13 @@ Describe 'Test-SpecContract.ps1' {
     }
 
     Context 'sections' {
+        It 'fails a spec with no Public surface section' {
+            $spec = $script:ValidSpec -replace '(?ms)^## Public surface\n.*?(?=^## )', ''
+            $result = Invoke-Lint $spec
+            $result.ExitCode | Should -Be 1
+            $result.Output | Should -Match 'Public surface: the section is missing'
+        }
+
         It 'fails a missing section and names it' {
             $spec = $script:ValidSpec -replace '(?ms)^## Health floor\n.*?(?=^## )', ''
             $result = Invoke-Lint $spec
@@ -155,31 +176,31 @@ Describe 'Test-SpecContract.ps1' {
         }
 
         It 'fails a table with no criteria' {
-            (Invoke-Lint (Set-Section $script:ValidSpec 'Acceptance criteria' $script:TableHead)).Output |
+            (Invoke-Lint (Set-Criteria $script:TableHead)).Output |
                 Should -Match 'Acceptance criteria: the table has no criteria'
         }
 
         It 'fails a criterion with no pass condition' {
             $table = "$script:TableHead`n| AC1 | Given a padded name, when it is greeted | ``Get-Greeting`` | none |  |"
-            $result = Invoke-Lint (Set-Section $script:ValidSpec 'Acceptance criteria' $table)
+            $result = Invoke-Lint (Set-Criteria $table)
             $result.ExitCode | Should -Be 1
             $result.Output | Should -Match 'AC1 has no pass condition'
         }
 
         It 'fails a criterion with no ID' {
             $table = "$script:TableHead`n|  | Given a padded name, when it is greeted | ``Get-Greeting`` | none | prints ``Hello, Ada`` |"
-            (Invoke-Lint (Set-Section $script:ValidSpec 'Acceptance criteria' $table)).Output | Should -Match 'has no ID'
+            (Invoke-Lint (Set-Criteria $table)).Output | Should -Match 'has no ID'
         }
 
         It 'fails a criterion with no verification run' {
             $table = "$script:TableHead`n| AC1 | Given a padded name, when it is greeted | <command> | none | prints ``Hello, Ada`` |"
-            (Invoke-Lint (Set-Section $script:ValidSpec 'Acceptance criteria' $table)).Output |
+            (Invoke-Lint (Set-Criteria $table)).Output |
                 Should -Match 'AC1 has no verification run'
         }
 
         It 'fails a criterion with no scenario' {
             $table = "$script:TableHead`n| AC1 |  | ``Get-Greeting`` | none | prints ``Hello, Ada`` |"
-            (Invoke-Lint (Set-Section $script:ValidSpec 'Acceptance criteria' $table)).Output |
+            (Invoke-Lint (Set-Criteria $table)).Output |
                 Should -Match 'AC1 has no scenario'
         }
 
@@ -190,42 +211,42 @@ Describe 'Test-SpecContract.ps1' {
             @{ PassCondition = 'works as expected' }
         ) {
             $table = "$script:TableHead`n| AC1 | Given a padded name, when it is greeted | ``Get-Greeting`` | none | $PassCondition |"
-            (Invoke-Lint (Set-Section $script:ValidSpec 'Acceptance criteria' $table)).Output |
+            (Invoke-Lint (Set-Criteria $table)).Output |
                 Should -Match 'AC1 has a pass condition that names no observable result'
         }
 
         It 'fails a scenario that does not read Given and when' {
             $table = "$script:TableHead`n| AC1 | The name is trimmed | ``Get-Greeting`` | none | prints ``Hello, Ada`` |"
-            (Invoke-Lint (Set-Section $script:ValidSpec 'Acceptance criteria' $table)).Output |
+            (Invoke-Lint (Set-Criteria $table)).Output |
                 Should -Match "AC1 has a scenario that does not read 'Given <state>, when <trigger>'"
         }
 
         It 'fails a scenario with a given and no trigger' {
             $table = "$script:TableHead`n| AC1 | Given a padded name, when | ``Get-Greeting`` | none | prints ``Hello, Ada`` |"
-            (Invoke-Lint (Set-Section $script:ValidSpec 'Acceptance criteria' $table)).Output |
+            (Invoke-Lint (Set-Criteria $table)).Output |
                 Should -Match 'AC1 has a scenario that does not read'
         }
 
         It 'accepts a lower-case given' {
-            $table = "$script:TableHead`n| AC1 | given a padded name, when it is greeted | ``Get-Greeting`` | none | prints ``Hello, Ada`` |`n| AC2 | Given a name with no padding, when it is greeted | ``Get-Greeting -Name Ada`` | none | prints ``Hello, Ada`` |"
-            (Invoke-Lint (Set-Section $script:ValidSpec 'Acceptance criteria' $table)).ExitCode | Should -Be 0
+            $table = "$script:TableHead`n| AC1 | given a padded name, when it is greeted | ``scenarios/1-trim/AC1-padded.ps1`` | none | prints ``Hello, Ada`` |`n| AC2 | Given a name with no padding, when it is greeted | ``scenarios/1-trim/AC2-plain.ps1`` | none | prints ``Hello, Ada`` |"
+            (Invoke-Lint (Set-Criteria $table)).ExitCode | Should -Be 0
         }
 
         It 'fails a duplicated ID' {
             $row = "| AC1 | Given a padded name, when it is greeted | ``Get-Greeting`` | none | prints ``Hello, Ada`` |"
-            (Invoke-Lint (Set-Section $script:ValidSpec 'Acceptance criteria' "$script:TableHead`n$row`n$row")).Output |
+            (Invoke-Lint (Set-Criteria "$script:TableHead`n$row`n$row")).Output |
                 Should -Match 'AC1 is used by more than one criterion'
         }
 
         It 'fails a row with fewer than five columns' {
             $table = "$script:TableHead`n| AC1 | Given a padded name, when it is greeted | ``Get-Greeting`` | none |"
-            (Invoke-Lint (Set-Section $script:ValidSpec 'Acceptance criteria' $table)).Output |
+            (Invoke-Lint (Set-Criteria $table)).Output |
                 Should -Match 'AC1 has fewer than five columns'
         }
 
         It 'fails the four-column header and names the five-column one' {
             $table = "| ID | Scenario | Command or surface | Pass condition |`n|---|---|---|---|`n| AC1 | Given a padded name, when it is greeted | ``Get-Greeting`` | prints ``Hello, Ada`` |"
-            $result = Invoke-Lint (Set-Section $script:ValidSpec 'Acceptance criteria' $table)
+            $result = Invoke-Lint (Set-Criteria $table)
             $result.ExitCode | Should -Be 1
             $result.Output | Should -Match ([regex]::Escape('| ID | Scenario | Verification run | Regression test | Pass condition |'))
         }
@@ -239,32 +260,65 @@ Describe 'Test-SpecContract.ps1' {
             @{ Runner = 'cargo test' }
         ) {
             $table = "$script:TableHead`n| AC1 | Given a padded name, when it is greeted | ``$Runner`` | none | prints ``Hello, Ada`` |`n| AC2 | Given a name with no padding, when it is greeted | ``Get-Greeting -Name Ada`` | none | prints ``Hello, Ada`` |"
-            $result = Invoke-Lint (Set-Section $script:ValidSpec 'Acceptance criteria' $table)
+            $result = Invoke-Lint (Set-Criteria $table)
             $result.ExitCode | Should -Be 1
             $result.Output | Should -Match 'AC1 has a verification run that is only a test-runner call'
             $result.Output | Should -Not -Match 'AC2 has a verification run'
         }
 
-        It 'accepts a verification run that runs the tool and then a test runner' {
+        It 'does not call a verification run that runs the tool and then a test runner only a test-runner call' {
             $table = "$script:TableHead`n| AC1 | Given a padded name, when it is greeted | ``Get-Greeting -Name ' Ada '``, then ``Invoke-Pester tests`` | none | prints ``Hello, Ada`` |`n| AC2 | Given a name with no padding, when it is greeted | ``Get-Greeting -Name Ada`` | none | prints ``Hello, Ada`` |"
-            (Invoke-Lint (Set-Section $script:ValidSpec 'Acceptance criteria' $table)).ExitCode | Should -Be 0
+            (Invoke-Lint (Set-Criteria $table)).Output | Should -Not -Match 'only a test-runner call'
         }
 
         It 'fails a verification run that is only a test runner written without backticks' {
             $table = "$script:TableHead`n| AC1 | Given a padded name, when it is greeted | Invoke-Pester tests | none | prints ``Hello, Ada`` |"
-            $result = Invoke-Lint (Set-Section $script:ValidSpec 'Acceptance criteria' $table)
+            $result = Invoke-Lint (Set-Criteria $table)
             $result.ExitCode | Should -Be 1
             $result.Output | Should -Match 'AC1 has a verification run that is only a test-runner call'
         }
 
-        It 'accepts a verification run that names a surface without backticks' {
+        It 'does not call a verification run that names a surface without backticks a test-runner call' {
             $table = "$script:TableHead`n| AC1 | Given a padded name, when it is greeted | the greeting a person sees in the terminal | none | prints ``Hello, Ada`` |`n| AC2 | Given a name with no padding, when it is greeted | ``Get-Greeting -Name Ada`` | none | prints ``Hello, Ada`` |"
-            (Invoke-Lint (Set-Section $script:ValidSpec 'Acceptance criteria' $table)).ExitCode | Should -Be 0
+            (Invoke-Lint (Set-Criteria $table)).Output | Should -Not -Match 'only a test-runner call'
+        }
+
+        It 'fails a spec with no Scenarios line' {
+            $result = Invoke-Lint ($script:ValidSpec -replace '(?m)^Scenarios: .*\n', '')
+            $result.ExitCode | Should -Be 1
+            $result.Output | Should -Match 'Scenarios'
+        }
+
+        It 'fails a built criterion whose verification run is no scenario script, and names it' {
+            $table = "$script:TableHead`n| AC1 | Given a padded name, when it is greeted | ``Get-Greeting -Name ' Ada '`` | none | prints ``Hello, Ada`` |`n| AC2 | Given a name with no padding, when it is greeted | ``scenarios/1-trim/AC2-plain.ps1`` | none | prints ``Hello, Ada`` |"
+            $result = Invoke-Lint (Set-Criteria $table)
+            $result.ExitCode | Should -Be 1
+            $result.Output | Should -Match 'AC1 has no scenario script'
+            $result.Output | Should -Not -Match 'AC2 has no scenario script'
+        }
+
+        It 'needs no scenario script for a criterion marked <Marker>' -TestCases @(
+            @{ Marker = '(after merge)' }
+            @{ Marker = '(attended: a costly comparison run)' }
+            @{ Marker = '(judged: the reader checks the help text)' }
+        ) {
+            $table = "$script:TableHead`n| AC1 | Given a padded name, when it is greeted $Marker | the greeting a person reads | none | prints ``Hello, Ada`` |`n| AC2 | Given a name with no padding, when it is greeted | ``scenarios/1-trim/AC2-plain.ps1`` | none | prints ``Hello, Ada`` |"
+            (Invoke-Lint (Set-Criteria $table)).ExitCode | Should -Be 0
+        }
+
+        It 'accepts a test-runner call as part of a judged criterion' {
+            $table = "$script:TableHead`n| AC1 | Given the help text, when a person reads it (judged: it explains -Name) | ``Invoke-Pester tests`` and the help text | none | the help text explains -Name |`n| AC2 | Given a name with no padding, when it is greeted | ``scenarios/1-trim/AC2-plain.ps1`` | none | prints ``Hello, Ada`` |"
+            (Invoke-Lint (Set-Criteria $table)).ExitCode | Should -Be 0
+        }
+
+        It 'treats a kind named before the end of the scenario as no marker' {
+            $table = "$script:TableHead`n| AC1 | Given a spec with a (judged) criterion, when the lint runs | ``Get-Greeting`` | none | prints ``Hello, Ada`` |`n| AC2 | Given a name with no padding, when it is greeted | ``scenarios/1-trim/AC2-plain.ps1`` | none | prints ``Hello, Ada`` |"
+            (Invoke-Lint (Set-Criteria $table)).Output | Should -Match 'AC1 has no scenario script'
         }
 
         It 'fails a blank regression test cell' {
             $table = "$script:TableHead`n| AC1 | Given a padded name, when it is greeted | ``Get-Greeting`` |  | prints ``Hello, Ada`` |"
-            $result = Invoke-Lint (Set-Section $script:ValidSpec 'Acceptance criteria' $table)
+            $result = Invoke-Lint (Set-Criteria $table)
             $result.ExitCode | Should -Be 1
             $result.Output | Should -Match 'AC1 has no regression test'
         }
@@ -399,6 +453,13 @@ Describe 'Test-SpecContract.ps1 change plan coverage' {
         $plan = "1. [behaviour] Trim the name (AC1, AC2)`n   Files:"
         (Invoke-Lint (Set-Section $script:ValidSpec 'Change plan' $plan)).Output |
             Should -Match "slice 1 has no indented 'Files:' line"
+    }
+
+    It 'fails a slice whose Files line names the scenario folder' {
+        $plan = "1. [behaviour] Trim the name (AC1, AC2)`n   Files: ``src/Greeting.ps1``, ``scenarios/1-trim/AC1-padded.ps1``"
+        $result = Invoke-Lint (Set-Section $script:ValidSpec 'Change plan' $plan)
+        $result.ExitCode | Should -Be 1
+        $result.Output | Should -Match 'slice 1 .*scenarios/1-trim'
     }
 
     It 'skips coverage while the plan is empty' {

@@ -13,6 +13,12 @@ The problem the user faces, from their point of view, in a short paragraph.
 A measurable end state, for example "p95 < 200 ms" or "`Get-Greeting -Name ' Ada '` returns
 `Hello, Ada`".
 
+## Public surface
+
+The surface the change ships, as a list: each command, file format, skill step or API a user or
+another tool calls, with its inputs, its outputs and its exit codes. The scenarios drive the change
+through these.
+
 ## Non-goals
 
 What this work does not do, as a list.
@@ -42,13 +48,19 @@ Each command run on the default branch before the change, with its captured resu
 
 | ID | Scenario | Verification run | Regression test | Pass condition |
 |---|---|---|---|---|
-| AC1 | Given <the starting state>, when <the trigger> | `<command that runs the tool as it ships>`, or the surface a person checks | `<test command>`, or none | <the observable result that passes> |
+| AC1 | Given <the starting state>, when <the trigger> | `<scenarios folder>/AC1-<slug>.ps1` | `<test command>`, or none | <the observable result that passes> |
+| AC2 | Given <the starting state>, when <the trigger> (judged: <what the reader checks>) | the passages a person reads | `<test command>`, or none | <what the passages state> |
+
+Scenarios: `<scenarios folder>/` sha256 `<sha256 of frozen.sha256>`
 
 The scenario reads Given and when: the starting state and the trigger. The pass condition is the
 then.
 
 The Verification run drives the artifact as it ships, through its public surface, in the
-scenario. A CLI runs its built binary, a service runs its server (and a browser for a UI), a
+scenario. For a built criterion it is the scenario script, `AC<n>-<slug>.ps1`, in the folder the
+Scenarios line names. That line gives the folder and the sha256 of its `frozen.sha256`. The
+scripts are written with the spec and frozen on approval, and no slice of the Change plan may name
+the folder. A CLI runs its built binary, a service runs its server (and a browser for a UI), a
 library runs a small program on its public API, infrastructure code runs a build and a what-if
 or a sandbox deploy, and a skill or prompt runs a real agent. Its output is the evidence. A
 test-runner call alone is not a Verification run. The Regression test names the test that guards
@@ -56,10 +68,14 @@ the behaviour in CI, or `none`. Name the scenario from the repo's verification s
 has one. A pure refactor's Verification runs are "no behaviour change" scenarios run on the base
 and the branch, and its tests stay as the Regression test.
 
-A criterion the build does not run says so in its Scenario cell. Write `after merge` for one
-checked on the issue after merge. Write `attended` for a run the user starts after Ready and
-before merge, such as a costly experiment or a manual UI check. Ready lists either as pending,
-and merge waits on an attended criterion's Verification run row in the PR.
+A criterion the build does not run ends its Scenario cell with a kind marker in parentheses.
+Write `(after merge)` for one checked on the issue after merge. Write `(attended: <why>)` for a run
+the user starts after Ready and before merge, such as a costly experiment or a manual UI check.
+Write `(judged: <what the reader checks>)` for a pass condition that needs a reader's judgment, as
+a pure-docs criterion does; its Verification run names the passages read. A kind named anywhere
+else in the cell is no marker, and a criterion with no marker is built. Ready lists `after merge`
+and `attended` criteria as pending, and merge waits on an attended criterion's Evidence row in the
+PR.
 
 ## Health floor
 
