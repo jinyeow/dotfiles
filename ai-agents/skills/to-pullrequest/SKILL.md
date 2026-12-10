@@ -42,14 +42,15 @@ this skill — they belong to a separate skill if one is wanted later.
 ## Steps
 
 1. **Evidence guard.** Run this first, before any other step and before any `gh` or `az`
-   call, so a branch without real evidence stops in any repo. Collect a Verification run for
-   each acceptance criterion of the spec or issue the branch closes: the command that ran the
-   tool as it ships, its exit code and its key output lines, on the branch, and on the base too
-   at risk tier T1 and T2. The verifiers' rows from `prove-it`, the builder's slice gate checks
-   at T0, or the user supply them. A criterion marked `after merge` or `attended` is exempt:
-   list it as pending. When any criterion has only a test result (a test-runner call such as
-   `dotnet test`, `Invoke-Pester`, `npm test`, `pytest`, `go test` or `cargo test`) or no
-   evidence, stop and open no PR, with the line
+   call, so a branch without real evidence stops in any repo. When the spec has a Scenarios
+   line, run the repo's Scenario runner on the head commit for that folder (in this repo,
+   `verify.ps1 scenarios -Spec <id>-<slug> -Commit <head>`). Its Evidence rows are the evidence
+   for the built criteria; take their base rows from the spec's Baseline. A `judged` criterion
+   needs its Evidence row from the acceptance verifier or the user: who judged it, the passages
+   read and the verdict. A criterion marked `after merge` or `attended` is exempt: list it as
+   pending. When any built criterion has no PASS row on the head, or any criterion has only a
+   test result (a test-runner call such as `dotnet test`, `Invoke-Pester`, `npm test`, `pytest`,
+   `go test` or `cargo test`) or no evidence, stop and open no PR, with the line
    `STOPPED: no Verification run evidence for <criterion IDs>`. With no spec or acceptance
    criteria, the Evidence section still needs one run of the changed tool through its public
    surface. A change with nothing to run (docs only) says so and names the closest substitute.
@@ -93,7 +94,8 @@ this skill — they belong to a separate skill if one is wanted later.
    - No template found in either case: draft the body from [BODY-TEMPLATE.md](BODY-TEMPLATE.md).
      It has three sections: a Summary that shows the change with the smallest visual that makes
      it clear (pseudocode, a call tree, a file tree, Mermaid, or a diff sketch), the Evidence
-     table of Verification runs from step 1 with the full transcript in a collapsed block, and a
+     table of the runner's rows from step 1, with the base rows and the `judged` rows beside it
+     and the full transcript in a collapsed block, and a
      Merge Danger call (one-way or two-way door, plus blast radius). In a repo template, put
      the same table and transcript in its testing or evidence section.
 
@@ -118,7 +120,7 @@ this skill — they belong to a separate skill if one is wanted later.
 9. **Draft vs ready.** Ask the user whether the PR should be open for review now or a draft,
    unless they already said so. If they don't answer or don't care, default to a **draft**.
    With an `attended` criterion pending, open a draft and name the criterion in the body: merge
-   waits on its Verification run row.
+   waits on its Evidence row.
    On GitHub, `--draft` on `gh pr create` is reliable. On Azure DevOps, **`--draft true` on
    `az repos pr create` is confirmed unreliable** — see step 10's ADO subsection; set it via a
    follow-up `az repos pr update` and verify.

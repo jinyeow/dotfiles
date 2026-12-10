@@ -60,9 +60,12 @@ the acceptance-criteria checklist: one row per criterion, with a verdict of `met
 `after merge`, `attended` or `n/a`, and the evidence. Each `not met` row is also a finding, with
 blocking criterion `spec`. An `after merge` or `attended` row is never a finding.
 
-- A criterion checked now is `met` only when the evidence holds its Verification run from the
-  branch (the command, exit code and key output), and at T1 and T2 the base run too. A test
-  result alone, or no run, is `not met`: name the missing evidence in the finding.
+- A built criterion checked now is `met` only when the facts file holds its PASS Evidence row
+  from the Scenario runner on the head, and the spec holds its base row. A FAIL row, a test
+  result alone, or no row is `not met`: name the row or the missing evidence in the finding.
+- A criterion whose scenario ends with `(judged: <what the reader checks>)` is `met` only with a
+  MET verdict in its Evidence row: who judged it, the passages read and the verdict. At T0, with
+  no acceptance verifier, read the passages and give that verdict yourself.
 
 - A criterion about what the code must contain or do is checked now.
 - A criterion about a run, a deploy, a rollout, a notice, or work in another PR is `after
@@ -71,7 +74,7 @@ blocking criterion `spec`. An `after merge` or `attended` row is never a finding
   the work is in neither this PR nor a PR you can name, check the criterion now. A criterion's
   own Verification run is checked now.
 - A criterion whose scenario says `attended` is `attended`: a run the user starts after Ready
-  and before merge. Its row says that merge waits on its Verification run row in the PR.
+  and before merge. Its row says that merge waits on its Evidence row in the PR.
 - Split a criterion that covers both kinds of work, and give each part its own verdict.
 - Changes and comments on the work item made after the last push can change what the PR must
   do. Apply them, and quote each one you rely on with its date and author.

@@ -9,14 +9,26 @@ Use this template for the PR body when the repository has no PR template of its 
 
 ## Evidence
 
-| Criterion | Verification run | Exit | Key output | Base |
+The evidence covers the acceptance criteria only.
+
+| Scenario | Commit | Exit | Key output | Result |
 |---|---|---|---|---|
-| AC1 | `<command that runs the tool as it ships>` | <code> | <the lines that meet the pass condition> | <base result, at T1 and T2> |
+| AC1-<slug> | <head commit> | 0 | <the scenario's PASS: line> | PASS |
+
+Base rows, from the spec:
+
+| Scenario | Commit | Exit | Key output | Result |
+|---|---|---|---|---|
+| AC1-<slug> | <base commit> | 1 | <the scenario's FAIL: line> | RED |
+
+| Criterion | Judged by | Passages read | Verdict |
+|---|---|---|---|
+| AC2 | <who> | <the passages> | MET |
 
 <details><summary>Full transcript</summary>
 
 ```text
-<the Verification run output>
+<the Scenario runner output on the head>
 ```
 
 </details>
@@ -157,7 +169,7 @@ You may use one of these, you may use several, it is unlikely you will use all o
 
 ### Evidence
 
-One row per acceptance criterion, from a Verification run: the tool as it ships, driven through its public surface in the criterion's scenario. Give the command, its exit code, the output lines that meet the pass condition, and at risk tier T1 and T2 the base result. Take the rows from the `prove-it` verifiers or, at T0, the builder's slice gate checks. A criterion marked `after merge` shows as pending.
+Paste the Scenario runner's Evidence rows on the head commit as it prints them: one row per built criterion, with its scenario, the commit, the exit code, the key output and the result. Put the base rows from the spec's Baseline beside them. A `judged` criterion gets a row with who judged it, the passages read and the verdict. A criterion marked `after merge` or `attended` shows as pending. Say that the evidence covers the acceptance criteria only.
 
 A test run is a regression guard. Name the tests that guard the change, but a test result never fills a row.
 

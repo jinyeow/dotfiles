@@ -33,12 +33,13 @@ For each slice of the change plan, in order:
 1. Call the Skill tool with "tdd" at the seams the spec agreed, where possible.
 2. Run typechecking and single test files as you go.
 3. Before committing the slice, run its gate checks:
-   - the Verification runs of the acceptance criteria it carries meet their pass conditions, and their Regression tests pass; record each run's command, exit code and key output;
+   - the Regression tests of the acceptance criteria it carries pass;
    - the health floor commands show no new failure or warning against the spec's baseline;
    - a pin slice adds tests only, and they pass on the code as it is;
    - a tidy slice changes no behaviour, so the existing tests, the pin slice's among them, pass unchanged.
 4. Check the slice's diff touches only the files its `Files:` line names. A change outside them is a plan change: stop and report it, or in an attended session ask whether to amend the plan.
 5. Commit the slice on its own, with a conventional commit message that names the slice and its acceptance criteria.
+6. Run the Scenario runner on the slice's commit. Each built criterion the slice carries must have a PASS row. A FAIL row is feedback: read its transcript, fix the code in a new commit for the slice, and run it again. Never change a scenario: a wrong scenario is a spec change, so stop and report it.
 
 If a slice cannot pass its gate checks without going beyond its scope, stop and report which check fails and why. Do not widen the slice.
 
@@ -50,8 +51,8 @@ After the last slice, run the full test suite once.
 
 Call the Skill tool with "refine-until-ready" with `--cap 3`, on the branch against the default branch. You are its fixer: review and verify findings come back to you, and you fix them in this session, as `fix-findings` "Who fixes" says. Leave non-blocking findings unfixed and pre-existing ones for follow-up issues, as the review rubric says. If a rail stops the loop, stop and report it.
 
-The spec's risk tier sets how deep the loop verifies, as `prove-it` "Depth by risk tier" says. At T0 there is no separate verifier, so record each acceptance criterion's Verification run, its exit code and key output from your slice gate checks: that is the evidence. At T1 and T2, the verifiers' rows are the evidence. A criterion marked `after merge` or `attended` gets no run from the build: list it as pending.
+The spec's risk tier sets how deep the loop verifies, as `prove-it` "Depth by risk tier" says. At every tier, the Scenario runner's rows on the head are the evidence, and each FAIL row comes back to you as a blocking finding. At T1 and T2 the acceptance verifier also checks the rows, gives the `judged` verdicts and plants one defect per built criterion. A criterion marked `after merge` or `attended` gets no run from the build: list it as pending.
 
 ## 5. Report
 
-Report the branch, the slices committed with their acceptance criteria, the evidence for each criterion, the review outcome, and the follow-ups you noted. At T2, say that a human must review the evidence before merge, and open any PR as a draft. With an `attended` criterion pending, open any PR as a draft too, and name the criterion: merge waits on its Verification run row. Do not close the spec or its tickets: they close when the change merges.
+Report the branch, the slices committed with their acceptance criteria, the evidence for each criterion, the review outcome, and the follow-ups you noted. At T2, say that a human must review the evidence before merge, and open any PR as a draft. With an `attended` criterion pending, open any PR as a draft too, and name the criterion: merge waits on its Evidence row. Do not close the spec or its tickets: they close when the change merges.

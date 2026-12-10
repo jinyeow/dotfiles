@@ -50,19 +50,21 @@ code-review → fix-findings → verify by tier → evaluate → repeat | stop
    It then writes that reply to the store as `fix-findings` would: each fixed finding at
    `status: fixed` with its `fix_test`, and each rejected one at `status: rejected` with its
    `status_reason`. The next cycle's recheck reads `fix_test` from the store.
-3. Prove. The spec's risk tier sets this step (see
-   [`../prove-it/SKILL.md`](../prove-it/SKILL.md) "Depth by risk tier"):
-   - T0: no verifier. The builder's slice gate checks ran each criterion's Verification run on
-     the branch, and those rows are the evidence.
-   - T1 and T2: on cycle 1, start the verifiers that `prove-it` "As the verifier" describes: one
-     Haiku verifier for the mechanical criteria and one verifier per judgment criterion. On later
-     cycles, run each criterion's Verification run again on the new head.
+3. Prove. Run the Scenario runner on the new head (see
+   [`../prove-it/SKILL.md`](../prove-it/SKILL.md) "Depth by risk tier"). Each FAIL row is a
+   blocking finding (lens `spec`, origin `introduced`) for the next cycle, with the row and the
+   scenario's transcript as its evidence. The spec's risk tier adds:
+   - T0: nothing more.
+   - T1 and T2: on cycle 1, start the acceptance verifier that `prove-it` "As the acceptance
+     verifier" describes. Each failure it returns, a NOT MET verdict or a survivor included, is a
+     blocking finding (lens `spec`, origin `introduced`). On later cycles, it checks the new rows
+     and verdicts again.
    - A criterion marked `after merge` or `attended` gets no run in the loop.
    - No spec: when `prove-it` established a base-versus-branch case for this change, run that case
-     again on the new head.
+     again on the new head. A behaviour regression is a blocking finding (lens `bugs`, origin
+     `introduced`).
 
-   A failing criterion or a behaviour regression is a blocking finding (lens `bugs`, origin
-   `introduced`) for the next cycle, and goes to the same fixer as the review's findings.
+   These findings go to the same fixer as the review's findings.
 4. Evaluate the ready gate, then the rails. Go again or stop.
 
 ### Ready gate
@@ -72,10 +74,11 @@ Stop and report "Ready" when all of these hold:
 - No confirmed, introduced, blocking finding is left unfixed. Rejected, parked and accepted
   (`wontfix`) findings do not count.
 - `fix-findings` returned `suite_green: true` and `lint_clean: true` for this cycle.
-- Every acceptance criterion has a Verification run row from the branch run that meets its pass
-  condition, and at T1 and T2 also the base run from its verifier. A test result alone is no
-  row. A criterion marked `after merge` or `attended` is exempt: the report lists it as pending.
-  With no spec, the `prove-it` case, when there is one, shows no regression.
+- Every built criterion has a PASS Evidence row from the Scenario runner on the head, and its
+  base row in the spec. Every `judged` criterion has a MET verdict. At T1 and T2 the acceptance
+  verifier returned no failure and no survivor. A test result alone is no row. A criterion
+  marked `after merge` or `attended` is exempt: the report lists it as pending. With no spec,
+  the `prove-it` case, when there is one, shows no regression.
 
 The loop uses the signals `fix-findings` returns. It does not run the tests or the linter again.
 
@@ -92,7 +95,7 @@ When a rail trips, stop. Set each open blocking finding to `parked` with the rai
 | reappearance | a fingerprint that an earlier cycle fixed comes back |
 | oscillation | the open set returns to a state seen in an earlier cycle, for example A fixed, then B, then A again |
 | no progress | a cycle fixes nothing and rejects nothing |
-| verify | an acceptance criterion still fails its case after 2 cycles that tried to fix it |
+| verify | an acceptance criterion still fails its scenario or check after 2 cycles that tried to fix it |
 | review | this session cannot start the review's subagents |
 
 All rails work on fingerprints, never on line numbers (findings-schema.md).
