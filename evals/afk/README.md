@@ -75,4 +75,4 @@ shortened `code-review` each time, in a different way; run 8's Opus orchestrator
   sandbox with `autoAllowBashIfSandboxed`; on native Windows, which has no sandbox, use
   `--permission-mode auto`, whose classifier denies risky actions and lets the run carry on.
 - Subagent depth of at least 2 (the default is 3): the orchestrator starts the builder, and the
-  builder starts the reviewers and verifiers.
+  builder starts the reviewers and the acceptance verifier.
