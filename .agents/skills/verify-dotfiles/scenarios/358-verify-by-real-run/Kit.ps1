@@ -192,7 +192,7 @@ function Invoke-Runner
         [Parameter(Mandatory)] [string] $Commit
     )
     $verify = Join-Path $Fixture '.agents/skills/verify-dotfiles/verify.ps1'
-    $output = @(& pwsh -NoProfile -File $verify scenario -Spec $Spec -Commit $Commit 2>&1 | ForEach-Object { "$_" })
+    $output = @(& pwsh -NoProfile -File $verify scenarios -Spec $Spec -Commit $Commit 2>&1 | ForEach-Object { "$_" })
     $exitCode = $LASTEXITCODE
     $rows = foreach ($line in $output)
     {

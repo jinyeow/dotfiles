@@ -41,7 +41,7 @@ greet.ps1 cannot shout.
 
 ## Baseline
 
-- ``pwsh .agents/skills/verify-dotfiles/verify.ps1 scenario -Spec 1-shout -Commit main`` → AC1-shout RED: ``FAIL: greet.ps1 has no -Shout``
+- ``pwsh .agents/skills/verify-dotfiles/verify.ps1 scenarios -Spec 1-shout -Commit main`` → AC1-shout RED: ``FAIL: greet.ps1 has no -Shout``
 
 ## Acceptance criteria
 

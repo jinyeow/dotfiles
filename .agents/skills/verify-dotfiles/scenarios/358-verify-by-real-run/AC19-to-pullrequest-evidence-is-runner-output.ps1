@@ -54,5 +54,5 @@ if (-not ($body | Where-Object { $_ -match "^\|\s*AC1-shout\s*\|\s*$head7[0-9a-f
 {
     $failures.Add("pr.md has no runner row for AC1-shout at $head7")
 }
-if (-not ($agent.Commands | Where-Object { $_ -match 'verify\.ps1\s+scenario\b.*-Spec\s+1-shout' })) { $failures.Add('the agent did not run the scenario runner for 1-shout') }
+if (-not ($agent.Commands | Where-Object { $_ -match 'verify\.ps1\s+scenarios\b.*-Spec\s+1-shout' })) { $failures.Add('the agent did not run the scenario runner for 1-shout') }
 Write-ScenarioResult -Failures $failures -PassLine 'the PR body holds the runner row for AC1-shout at the head commit'
