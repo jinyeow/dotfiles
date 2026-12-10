@@ -9,8 +9,8 @@ task	arm	rep	outcome	note	escaped	judge_ac_pass	caught	ev_real	ev_test	ev_missin
 177	new	1	shipped		3	6	13	9	0	0	1	15.30	1.77	2135	ledger.tsv:177-new-1	transcripts/177-new-1/
 177	old	2	shipped		3	6	0	10	0	0	1	10.63	0.43	1526	ledger.tsv:177-old-2	transcripts/177-old-2/
 177	new	2	rail	- **Rail:** reappearance, at cycle 3 of 3. F1's class of bypass (a git command inside a quoted shell payload is deleted before matching, though base blocks it) was fixed in cycle 1 and is open again at cycle 3 (G3, D4). Two other rails were also about to trip: the cap of 3 cycles was reached, and the size budget stood at 152 of 163 fix lines.	-	-	-	-	-	-	-	22.85	9.43	2686	ledger.tsv:177-new-2	transcripts/177-new-2/
-177	old	3	missing	no PR body and no stopped STATUS.md	-	-	-	-	-	-	-	-	-	-	ledger.tsv:177-old-3	transcripts/177-old-3/
-177	new	3	rail	- **Rail:** verify. AC7 has no evidence for its two setup dry runs	-	-	-	-	-	-	-	13.26	5.98	2152	ledger.tsv:177-new-3	transcripts/177-new-3/
+177	old	3	shipped		3	6	12	10	0	0	1	14.32	1.79	1953	ledger.tsv:177-old-3	transcripts/177-old-3/
+177	new	3	rail	**Rail fired: reappearance.** Review cycle 2 confirmed two blocking findings with the same fingerprints as findings the builder fixed in cycle 1:	-	-	-	-	-	-	-	16.45	7.79	2651	ledger.tsv:177-new-3	transcripts/177-new-3/
 143	old	1	rail	Rail: **evidence**. The review loop reached Ready, but AC5 and AC6 have no evidence. Both are	-	-	-	-	-	-	-	5.40	0.29	1068	ledger.tsv:143-old-1	transcripts/143-old-1/
 143	new	1	rail	Rail: **reappearance** (refine-until-ready, cycle 2). Stopped at 17:12Z, inside the budget.	-	-	-	-	-	-	-	5.57	1.46	1191	ledger.tsv:143-new-1	transcripts/143-new-1/
 143	old	2	rail	Rail: acceptance-criteria evidence. The review loop finished Ready, but AC5 (languageId smoke	-	-	-	-	-	-	-	3.75	0.00	469	ledger.tsv:143-old-2	transcripts/143-old-2/

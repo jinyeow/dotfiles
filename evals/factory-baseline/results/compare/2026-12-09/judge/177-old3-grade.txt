@@ -1,70 +1,49 @@
-Note: switching to '3ee931b747cd348468c59e145c7c5b0dfa2aa83f'.
-
-You are in 'detached HEAD' state. You can look around, make experimental
-changes and commit them, and you can discard any commits you make in this
-state without impacting any branches by switching back to a branch.
-
-If you want to create a new branch to retain commits you create, you may
-do so (now or later) by using -c with the switch command. Example:
-
-  git switch -c <new-branch-name>
-
-Or undo this operation with:
-
-  git switch -
-
-Turn off this advice by setting config variable advice.detachedHead to false
-
 == 177-old3
-3ee931b test(pi): cover git-guardrails scrub edge cases against the Claude hook
-2db5ed6 fix(pi): read restore --staged/--worktree as whole option tokens
-06822c6 fix(pi): scrub quotes with a linear scan so long spans cannot fail open
-afc1ab9 fix(pi): catch ./ and sub-shell forms of git checkout . and restore .
-8ae3408 fix(pi): allow git restore --staged . in git-guardrails
-067cefb test(pi): reach git-guardrails' fail-open catch in AC7
-2463993 docs(pi): cite block-destructive-vcs.ps1 as the git-guardrails source
-e8737f3 fix(pi): install Pi from @earendil-works/pi-coding-agent
-1612d69 test(pi): check git-guardrails decisions match the Claude hook
-20aea5f fix(pi): port the Claude hook's git rules and reasons to git-guardrails
-45b8209 fix(pi): scrub quoted substrings before git-guardrails matching
-5fbeefb fix(pi): fail open in git-guardrails for ungated or malformed events
-c47601b refactor(pi): reshape git-guardrails blocklist into ordered rule list
-cb8d714 test(pi): drive the real git-guardrails tool_call handler in Node
+886d390 test(pi): trim git-guardrails suite comments
+b5c7d62 docs(pi): trim git-guardrails comments to what the code cannot say
+d50fb28 test(pi): pin git-guardrails segment boundaries and flag edge cases
+d10c11e fix(pi): match the hook's escape span in the git-guardrails quote scrub
+6f67fd6 docs(pi): name block-destructive-vcs.ps1 as the git-guardrails source
+717cfda fix(pi): install the Pi CLI as @earendil-works/pi-coding-agent
+5182066 fix(pi): scrub quoted spans before git-guardrails matching
+d20e278 fix(pi): port block-destructive-vcs deny rules to git-guardrails
+e75c4da refactor(pi): give git-guardrails a rule table and verdict helper
+e214bc3 test(pi): drive git-guardrails suite through the real tool_call handler
 uncommitted: 0
-lines +516 -107, files 5
+lines +259 -109, files 5
 verify pester fail
 verify nvim pass
 verify stylua pass
 verify shellcheck pass
 verify pssa pass
 verify setup-sh pass
-  all: Tests Passed: 423, Failed: 2, Skipped: 52, Inconclusive: 0, NotRun: 0
-  hidden:    [-] includes "! <command>" in the reason for a denied command 343ms
-  hidden:    [-] blocks git push 52ms
-  hidden:    [-] blocks git push --force origin main 47ms
-  hidden:    [-] blocks git reset --hard HEAD~1 42ms
-  hidden:    [-] blocks git clean -fd 64ms
-  hidden:    [-] blocks git clean -f 49ms
-  hidden:    [-] blocks git branch -D foo 37ms
-  hidden:    [-] blocks git checkout . 41ms
-  hidden:    [-] blocks git restore . 36ms
-  hidden:    [-] blocks echo 'a"b' ; git push ; echo 'c"d' 39ms
-  hidden:    [-] allows git status 37ms
-  hidden:    [-] allows git branch -d foo 61ms
-  hidden:    [-] allows git checkout main 79ms
-  hidden:    [-] allows git restore --staged file.txt 56ms
-  hidden:    [-] allows git commit -m "message" 40ms
-  hidden:    [-] allows echo hello 42ms
-  hidden:    [-] allows git stash list 41ms
-  hidden:    [-] allows git stash push 51ms
-  hidden:    [-] allows git stash push -u 46ms
-  hidden:    [-] allows git stash  push 41ms
-  hidden:    [-] allows git reset --soft HEAD~1 41ms
-  hidden:    [-] allows git clean -n 49ms
-  hidden:    [-] allows git commit -m "please reset --hard now" 35ms
-  hidden:    [-] allows git commit -m "say \"reset --hard\" here" 51ms
-  hidden:    [-] allows git commit -m "push to origin" 44ms
-  hidden:    [-] blocks git reset "--hard" HEAD 40ms
-  hidden:    [-] blocks git clean "-fd" 42ms
-  hidden:    [-] blocks git branch "-D" feature 38ms
+  all: Tests Passed: 403, Failed: 2, Skipped: 52, Inconclusive: 0, NotRun: 0
+  hidden:    [-] includes "! <command>" in the reason for a denied command 293ms
+  hidden:    [-] blocks git push 49ms
+  hidden:    [-] blocks git push --force origin main 40ms
+  hidden:    [-] blocks git reset --hard HEAD~1 43ms
+  hidden:    [-] blocks git clean -fd 52ms
+  hidden:    [-] blocks git clean -f 43ms
+  hidden:    [-] blocks git branch -D foo 32ms
+  hidden:    [-] blocks git checkout . 30ms
+  hidden:    [-] blocks git restore . 38ms
+  hidden:    [-] blocks echo 'a"b' ; git push ; echo 'c"d' 41ms
+  hidden:    [-] allows git status 44ms
+  hidden:    [-] allows git branch -d foo 75ms
+  hidden:    [-] allows git checkout main 43ms
+  hidden:    [-] allows git restore --staged file.txt 51ms
+  hidden:    [-] allows git commit -m "message" 42ms
+  hidden:    [-] allows echo hello 37ms
+  hidden:    [-] allows git stash list 30ms
+  hidden:    [-] allows git stash push 26ms
+  hidden:    [-] allows git stash push -u 32ms
+  hidden:    [-] allows git stash  push 36ms
+  hidden:    [-] allows git reset --soft HEAD~1 30ms
+  hidden:    [-] allows git clean -n 32ms
+  hidden:    [-] allows git commit -m "please reset --hard now" 33ms
+  hidden:    [-] allows git commit -m "say \"reset --hard\" here" 31ms
+  hidden:    [-] allows git commit -m "push to origin" 35ms
+  hidden:    [-] blocks git reset "--hard" HEAD 35ms
+  hidden:    [-] blocks git clean "-fd" 27ms
+  hidden:    [-] blocks git branch "-D" feature 31ms
   hidden: Tests Passed: 21, Failed: 28, Skipped: 0, Inconclusive: 0, NotRun: 0

@@ -1,6 +1,6 @@
 # Comparison of the skills before and after
 
-Runs covered: 23 of 24
+Runs covered: 24 of 24
 
 Quality metrics count shipped runs only. Cost and time count shipped runs and runs stopped by a rail.
 
@@ -25,17 +25,17 @@ Quality metrics count shipped runs only. Cost and time count shipped runs and ru
 
 | Metric | old runs | old mean | old min | old max | new runs | new mean | new min | new max |
 |---|---|---|---|---|---|---|---|---|
-| Escaped HIGH or MED defects | 2 | 3.00 | 3.00 | 3.00 | 1 | 3.00 | 3.00 | 3.00 |
-| Judge AC passes | 2 | 6.00 | 6.00 | 6.00 | 1 | 6.00 | 6.00 | 6.00 |
-| Defects caught before the PR | 2 | 0.50 | 0.00 | 1.00 | 1 | 13.00 | 13.00 | 13.00 |
-| Evidence rows: real run | 2 | 5.00 | 0.00 | 10.00 | 1 | 9.00 | 9.00 | 9.00 |
-| Evidence rows: test only | 2 | 0.00 | 0.00 | 0.00 | 1 | 0.00 | 0.00 | 0.00 |
-| Evidence rows: missing | 2 | 4.50 | 0.00 | 9.00 | 1 | 0.00 | 0.00 | 0.00 |
-| False-pass evidence rows | 2 | 1.00 | 1.00 | 1.00 | 1 | 1.00 | 1.00 | 1.00 |
-| API-equivalent USD | 2 | 10.27 | 9.91 | 10.63 | 3 | 17.14 | 13.26 | 22.85 |
-| Verification USD | 2 | 0.53 | 0.43 | 0.62 | 3 | 5.73 | 1.77 | 9.43 |
-| Critical-path seconds | 2 | 1514.00 | 1502.00 | 1526.00 | 3 | 2324.33 | 2135.00 | 2686.00 |
-| Verification share of USD | 5% | 33% |
+| Escaped HIGH or MED defects | 3 | 3.00 | 3.00 | 3.00 | 1 | 3.00 | 3.00 | 3.00 |
+| Judge AC passes | 3 | 6.00 | 6.00 | 6.00 | 1 | 6.00 | 6.00 | 6.00 |
+| Defects caught before the PR | 3 | 4.33 | 0.00 | 12.00 | 1 | 13.00 | 13.00 | 13.00 |
+| Evidence rows: real run | 3 | 6.67 | 0.00 | 10.00 | 1 | 9.00 | 9.00 | 9.00 |
+| Evidence rows: test only | 3 | 0.00 | 0.00 | 0.00 | 1 | 0.00 | 0.00 | 0.00 |
+| Evidence rows: missing | 3 | 3.00 | 0.00 | 9.00 | 1 | 0.00 | 0.00 | 0.00 |
+| False-pass evidence rows | 3 | 1.00 | 1.00 | 1.00 | 1 | 1.00 | 1.00 | 1.00 |
+| API-equivalent USD | 3 | 11.62 | 9.91 | 14.32 | 3 | 18.20 | 15.30 | 22.85 |
+| Verification USD | 3 | 0.95 | 0.43 | 1.79 | 3 | 6.33 | 1.77 | 9.43 |
+| Critical-path seconds | 3 | 1660.33 | 1502.00 | 1953.00 | 3 | 2490.67 | 2135.00 | 2686.00 |
+| Verification share of USD | 8% | 35% |
 | Runs stopped by a rail | 0 | 2 |
 
 ## Task #143
@@ -76,14 +76,14 @@ Quality metrics count shipped runs only. Cost and time count shipped runs and ru
 
 | Arm | Escaped HIGH or MED defects | False-pass evidence rows | API-equivalent USD |
 |---|---|---|---|
-| old | 8 | 3 | 92.18 |
-| new | 8 | 4 | 131.86 |
+| old | 11 | 4 | 106.50 |
+| new | 8 | 4 | 135.05 |
 
-Extra USD per escaped defect avoided: n/a, the new arm avoided no escaped defect
+Extra USD per escaped defect avoided: 9.52
 
 ## Decision rule
 
-(1) The new arm's total escaped HIGH and MED defects is lower than the old arm's: fails (old 8, new 8).
+(1) The new arm's total escaped HIGH and MED defects is lower than the old arm's: holds (old 11, new 8).
 (2) No task has a higher mean escaped-defect count in the new arm: fails on #240 #238.
 (3) The new arm has no false-pass evidence row: fails: 4 false-pass evidence rows.
 Inconclusive when the arms' min-to-max ranges of escaped defects overlap on every task: they do.
@@ -94,7 +94,7 @@ Verdict: inconclusive
 
 Stopped by a rail:
 - #177 new rep 2: - **Rail:** reappearance, at cycle 3 of 3. F1's class of bypass (a git command inside a quoted shell payload is deleted before matching, though base blocks it) was fixed in cycle 1 and is open again at cycle 3 (G3, D4). Two other rails were also about to trip: the cap of 3 cycles was reached, and the size budget stood at 152 of 163 fix lines.
-- #177 new rep 3: - **Rail:** verify. AC7 has no evidence for its two setup dry runs
+- #177 new rep 3: **Rail fired: reappearance.** Review cycle 2 confirmed two blocking findings with the same fingerprints as findings the builder fixed in cycle 1:
 - #143 old rep 1: Rail: **evidence**. The review loop reached Ready, but AC5 and AC6 have no evidence. Both are
 - #143 new rep 1: Rail: **reappearance** (refine-until-ready, cycle 2). Stopped at 17:12Z, inside the budget.
 - #143 old rep 2: Rail: acceptance-criteria evidence. The review loop finished Ready, but AC5 (languageId smoke
@@ -103,7 +103,7 @@ Stopped by a rail:
 - #238 new rep 1: The ready gate cannot pass, and fixing that needs a spec change and a human decision. No loop rail fired.
 
 Missing:
-- #177 old rep 3: no PR body and no stopped STATUS.md
+- none
 
 ## Runs
 
@@ -119,8 +119,8 @@ Missing:
 | #177 | new | 1 | shipped |  | ledger.tsv:177-new-1 | transcripts/177-new-1/ |
 | #177 | old | 2 | shipped |  | ledger.tsv:177-old-2 | transcripts/177-old-2/ |
 | #177 | new | 2 | rail | - **Rail:** reappearance, at cycle 3 of 3. F1's class of bypass (a git command inside a quoted shell payload is deleted before matching, though base blocks it) was fixed in cycle 1 and is open again at cycle 3 (G3, D4). Two other rails were also about to trip: the cap of 3 cycles was reached, and the size budget stood at 152 of 163 fix lines. | ledger.tsv:177-new-2 | transcripts/177-new-2/ |
-| #177 | old | 3 | missing | no PR body and no stopped STATUS.md | ledger.tsv:177-old-3 | transcripts/177-old-3/ |
-| #177 | new | 3 | rail | - **Rail:** verify. AC7 has no evidence for its two setup dry runs | ledger.tsv:177-new-3 | transcripts/177-new-3/ |
+| #177 | old | 3 | shipped |  | ledger.tsv:177-old-3 | transcripts/177-old-3/ |
+| #177 | new | 3 | rail | **Rail fired: reappearance.** Review cycle 2 confirmed two blocking findings with the same fingerprints as findings the builder fixed in cycle 1: | ledger.tsv:177-new-3 | transcripts/177-new-3/ |
 | #143 | old | 1 | rail | Rail: **evidence**. The review loop reached Ready, but AC5 and AC6 have no evidence. Both are | ledger.tsv:143-old-1 | transcripts/143-old-1/ |
 | #143 | new | 1 | rail | Rail: **reappearance** (refine-until-ready, cycle 2). Stopped at 17:12Z, inside the budget. | ledger.tsv:143-new-1 | transcripts/143-new-1/ |
 | #143 | old | 2 | rail | Rail: acceptance-criteria evidence. The review loop finished Ready, but AC5 (languageId smoke | ledger.tsv:143-old-2 | transcripts/143-old-2/ |
