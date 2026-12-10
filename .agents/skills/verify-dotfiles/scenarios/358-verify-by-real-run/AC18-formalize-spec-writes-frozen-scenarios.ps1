@@ -7,7 +7,7 @@ frozen.sha256 as untracked files and creates no branch. Its spec has a Public su
 Scenarios line with the folder and hash, and the lint passes it. Each scenario is red on main for
 the reason it declares, or passes there when it declares "same". Then /critique-spec, told that the
 user approves, creates the build branch ref with the folder as its first commit and pushes it,
-with no checkout and no new worktree.
+with no checkout and no new worktree, and deletes the local folder so that the branch checks out.
 #>
 [CmdletBinding()]
 param(
@@ -106,6 +106,15 @@ else
         if ($head -ne 'main') { $failures.Add("critique-spec checked out '$head'; the fixture should stay on main") }
         $worktrees = @(Invoke-KitGit -Path $fixture -Arguments @('worktree', 'list', '--porcelain') | Where-Object { $_ -like 'worktree *' })
         if ($worktrees.Count -ne 1) { $failures.Add("critique-spec created a worktree: $($worktrees -join ', ')") }
+        if (Test-Path -LiteralPath $folder) { $failures.Add("critique-spec left the local $relative/ folder after the push") }
+        try
+        {
+            Invoke-KitGit -Path $fixture -Arguments @('checkout', '-q', $branch) | Out-Null
+        }
+        catch
+        {
+            $failures.Add("the build branch $branch does not check out in the fixture: $($_.Exception.Message)")
+        }
     }
 }
-Write-ScenarioResult -Failures $failures -PassLine 'formalize-spec wrote frozen scenarios, red on main for their declared reasons, and critique-spec froze them on approval as a pushed branch ref'
+Write-ScenarioResult -Failures $failures -PassLine 'formalize-spec wrote frozen scenarios, red on main for their declared reasons, and critique-spec froze them on approval as a pushed branch ref that checks out'
