@@ -476,6 +476,10 @@ Describe 'Test-SpecContract.ps1 change plan coverage' {
         @{ Entry = '``scenarios/**``' }
         @{ Entry = '``scenarios/``' }
         @{ Entry = '``scenarios/1-trim/``' }
+        @{ Entry = '; ``scenarios/1-trim/AC1-padded.ps1``' }
+        @{ Entry = 'edit ``./scenarios/1-trim/AC1-padded.ps1``' }
+        @{ Entry = '(new, see ``scenarios/1-trim/``)' }
+        @{ Entry = '``src/[Greeting.ps1`` ``scenarios/1-trim/AC1-padded.ps1``' }
     ) {
         $plan = "1. [behaviour] Trim the name (AC1, AC2)`n   Files: ``src/Greeting.ps1``, $Entry"
         $result = Invoke-Lint (Set-Section $script:ValidSpec 'Change plan' $plan)

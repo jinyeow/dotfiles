@@ -282,13 +282,14 @@ if ($plan -and $null -ne $ids -and $ids.Count -gt 0)
     $pinned = $null
     $withFiles = @{}
     $current = $null
+    $probe = "$($scenarioFolder)AC1-probe.ps1"
     foreach ($line in $plan -split "`n")
     {
         if ($line -match '^\s+Files:\s*(?<files>.*)$')
         {
-            $probe = "$($scenarioFolder)AC1-probe.ps1"
-            $coversFolder = $scenarioFolder -and @($Matches['files'] -split ',' | ForEach-Object { $_.Trim().Trim('`').Trim() } | Where-Object {
-                    $_ -and ($_.StartsWith($scenarioFolder) -or $probe -like $_ -or $probe -like ($_.TrimEnd('/') + '/*'))
+            $coversFolder = $scenarioFolder -and @($Matches['files'] -split '[\s,;]+' | ForEach-Object { $_.Trim('`', '(', ')', '"', "'") -replace '^\./', '' } | Where-Object {
+                    $glob = [regex]::Escape($_.TrimEnd('/')).Replace('\*', '.*').Replace('\?', '.')
+                    $_ -and ($_.StartsWith($scenarioFolder) -or [regex]::IsMatch($probe, "^$glob(/.*)?$"))
                 }).Count -gt 0
             if ($null -ne $current -and $coversFolder)
             {
