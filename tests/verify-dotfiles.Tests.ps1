@@ -16,7 +16,7 @@ BeforeAll {
     function Write-Frozen
     {
         param([string] $Folder)
-        $lines = Get-ChildItem -LiteralPath $Folder -File -Recurse |
+        $lines = Get-ChildItem -LiteralPath $Folder -File -Recurse -Force |
             ForEach-Object { [pscustomobject]@{ File = $_; Name = [IO.Path]::GetRelativePath($Folder, $_.FullName).Replace('\', '/') } } |
             Where-Object Name -NE 'frozen.sha256' | Sort-Object Name |
             ForEach-Object { "$((Get-FileHash -LiteralPath $_.File.FullName -Algorithm SHA256).Hash.ToLowerInvariant())  $($_.Name)" }
@@ -143,8 +143,12 @@ Describe 'verify.ps1 scenarios' {
         $fixture = New-RunnerFixture @{
             'AC1-shout.ps1' = $script:Shout
             'data/name.txt' = 'Ada'
+            'data/AC9-not-a-scenario.ps1' = "'FAIL: ran a helper'`nexit 1"
+            'data/.hidden' = 'x'
         }
-        (Invoke-Runner $fixture.Path $fixture.Head).Rows[0].Result | Should -Be 'PASS'
+        $first = Invoke-Runner $fixture.Path $fixture.Head
+        $first.Rows.Scenario | Should -Be @('AC1-shout')
+        $first.Rows[0].Result | Should -Be 'PASS'
         Set-Content -LiteralPath (Join-Path $fixture.Folder 'data/name.txt') -Value 'Bob'
 
         $run = Invoke-Runner $fixture.Path $fixture.Head

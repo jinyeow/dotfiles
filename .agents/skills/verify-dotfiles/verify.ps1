@@ -287,7 +287,7 @@ function Invoke-ScenarioRunner
     {
         if ($line -match '^([0-9a-f]{64})  (.+)$') { $recorded[$Matches[2]] = $Matches[1] }
     }
-    $files = @(Get-ChildItem -LiteralPath $folder -File -Recurse |
+    $files = @(Get-ChildItem -LiteralPath $folder -File -Recurse -Force |
             ForEach-Object { [pscustomobject]@{ File = $_; Name = [IO.Path]::GetRelativePath($folder, $_.FullName).Replace('\', '/') } } |
             Where-Object Name -NE 'frozen.sha256')
     $changed = @(foreach ($file in $files)
