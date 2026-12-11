@@ -1,6 +1,4 @@
 #Requires -Version 7
-# Behavioural tests for the Scenario runner, `verify.ps1 scenarios`, run on fixture repos that hold
-# a spec's frozen scenario folder. The fixture scenarios call only pwsh, so CI runs them.
 
 BeforeAll {
     . (Join-Path $PSScriptRoot 'TestSafety.ps1')
@@ -18,14 +16,13 @@ BeforeAll {
     function Write-Frozen
     {
         param([string] $Folder)
-        $lines = Get-ChildItem -LiteralPath $Folder -File | Where-Object Name -NE 'frozen.sha256' | Sort-Object Name |
-            ForEach-Object { "$((Get-FileHash -LiteralPath $_.FullName -Algorithm SHA256).Hash.ToLowerInvariant())  $($_.Name)" }
+        $lines = Get-ChildItem -LiteralPath $Folder -File -Recurse |
+            ForEach-Object { [pscustomobject]@{ File = $_; Name = [IO.Path]::GetRelativePath($Folder, $_.FullName).Replace('\', '/') } } |
+            Where-Object Name -NE 'frozen.sha256' | Sort-Object Name |
+            ForEach-Object { "$((Get-FileHash -LiteralPath $_.File.FullName -Algorithm SHA256).Hash.ToLowerInvariant())  $($_.Name)" }
         [IO.File]::WriteAllText((Join-Path $Folder 'frozen.sha256'), (($lines -join "`n") + "`n"))
     }
 
-    # A repo whose base commit has greet.ps1 and this checkout's verify.ps1, then on a branch a
-    # commit with the spec folder 1-shout holding $Scenarios and frozen.sha256, then a commit that
-    # adds -Shout (the head). The working copy stays at the head.
     function New-RunnerFixture
     {
         param([hashtable] $Scenarios)
@@ -41,7 +38,11 @@ BeforeAll {
         Invoke-FixtureGit $path @('checkout', '-qb', 'feat/1-shout') | Out-Null
         $folder = Join-Path $skill 'scenarios/1-shout'
         New-Item -ItemType Directory -Path $folder | Out-Null
-        foreach ($name in $Scenarios.Keys) { Set-Content -LiteralPath (Join-Path $folder $name) -Value $Scenarios[$name] }
+        foreach ($name in $Scenarios.Keys)
+        {
+            New-Item -ItemType Directory -Path (Split-Path (Join-Path $folder $name) -Parent) -Force | Out-Null
+            Set-Content -LiteralPath (Join-Path $folder $name) -Value $Scenarios[$name]
+        }
         Write-Frozen $folder
         Invoke-FixtureGit $path @('add', '-A') | Out-Null
         Invoke-FixtureGit $path @('commit', '-qm', 'spec: scenarios') | Out-Null
@@ -136,6 +137,51 @@ Describe 'verify.ps1 scenarios' {
         $run.Rows[0].Result | Should -Be 'PASS'
         Join-Path $callerHome '.probe' | Should -Not -Exist
         ($run.Output | Where-Object { $_ -like 'HOME=*' }) | Should -Not -Be "HOME=$callerHome"
+    }
+
+    It 'refuses a helper in a subfolder changed after it was frozen' {
+        $fixture = New-RunnerFixture @{
+            'AC1-shout.ps1' = $script:Shout
+            'data/name.txt' = 'Ada'
+        }
+        (Invoke-Runner $fixture.Path $fixture.Head).Rows[0].Result | Should -Be 'PASS'
+        Set-Content -LiteralPath (Join-Path $fixture.Folder 'data/name.txt') -Value 'Bob'
+
+        $run = Invoke-Runner $fixture.Path $fixture.Head
+
+        $run.ExitCode | Should -Be 1
+        ($run.Output -join "`n") | Should -Match 'data/name\.txt'
+        $run.Rows.Count | Should -Be 0
+    }
+
+    It 'refuses a frozen scenario that is gone, and names it as missing' {
+        $fixture = New-RunnerFixture @{ 'AC1-shout.ps1' = $script:Shout; 'AC2-extra.ps1' = $script:Shout }
+        Remove-Item -LiteralPath (Join-Path $fixture.Folder 'AC2-extra.ps1')
+
+        $run = Invoke-Runner $fixture.Path $fixture.Head
+
+        $run.ExitCode | Should -Be 1
+        ($run.Output -join "`n") | Should -Match 'AC2-extra\.ps1 \(missing\)'
+        $run.Rows.Count | Should -Be 0
+    }
+
+    It 'exits 1 and names the commit when it is not a commit' {
+        $fixture = New-RunnerFixture @{ 'AC1-shout.ps1' = $script:Shout }
+
+        $run = Invoke-Runner $fixture.Path 'no-such-ref'
+
+        $run.ExitCode | Should -Be 1
+        ($run.Output -join "`n") | Should -Match "'no-such-ref' is not a commit"
+        $run.Rows.Count | Should -Be 0
+    }
+
+    It 'exits 1 when the folder holds no scenario script' {
+        $fixture = New-RunnerFixture @{ 'Kit.ps1' = "'helper'" }
+
+        $run = Invoke-Runner $fixture.Path $fixture.Head
+
+        $run.ExitCode | Should -Be 1
+        $run.Rows.Count | Should -Be 0
     }
 
     It 'exits 1 and names the spec when it has no frozen scenarios' {

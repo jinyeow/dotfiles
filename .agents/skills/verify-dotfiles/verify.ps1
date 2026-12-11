@@ -287,10 +287,12 @@ function Invoke-ScenarioRunner
     {
         if ($line -match '^([0-9a-f]{64})  (.+)$') { $recorded[$Matches[2]] = $Matches[1] }
     }
-    $files = @(Get-ChildItem -LiteralPath $folder -File | Where-Object Name -NE 'frozen.sha256')
+    $files = @(Get-ChildItem -LiteralPath $folder -File -Recurse |
+            ForEach-Object { [pscustomobject]@{ File = $_; Name = [IO.Path]::GetRelativePath($folder, $_.FullName).Replace('\', '/') } } |
+            Where-Object Name -NE 'frozen.sha256')
     $changed = @(foreach ($file in $files)
         {
-            if ($recorded[$file.Name] -ne (Get-FileHash -LiteralPath $file.FullName -Algorithm SHA256).Hash.ToLowerInvariant()) { $file.Name }
+            if ($recorded[$file.Name] -ne (Get-FileHash -LiteralPath $file.File.FullName -Algorithm SHA256).Hash.ToLowerInvariant()) { $file.Name }
         }) + @($recorded.Keys | Where-Object { $_ -notin $files.Name } | ForEach-Object { "$_ (missing)" })
     if ($changed)
     {
@@ -305,7 +307,7 @@ function Invoke-ScenarioRunner
     $saved = @{}
     try
     {
-        $scripts = $files | Where-Object Name -Match '^AC(\d+)-.+\.ps1$' | Sort-Object { [int]($_.Name -replace '^AC(\d+)-.*', '$1') }, Name
+        $scripts = $files | Where-Object Name -Match '^AC(\d+)-[^/]+\.ps1$' | Sort-Object { [int]($_.Name -replace '^AC(\d+)-.*', '$1') }, Name | ForEach-Object File
         foreach ($scenario in $scripts)
         {
             $name = $scenario.BaseName

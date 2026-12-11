@@ -22,7 +22,7 @@ Check with the user that these seams match their expectations.
 
 5. Write the scenarios. They go in the repo's verification skill, in `scenarios/<id>-<slug>/`: the spec's issue number, or the ID the user gives, and a slug from its title. The skill's Scenarios section states the script contract and names the Scenario runner. If the repo has no runner, say so and tell the user to run `/setup-factory`.
    - Write one script `AC<n>-<slug>.ps1` per built criterion. It drives the Public surface in the criterion's scenario and checks the pass condition, and nothing more. Its first line is `# Base: red "<regex>"`, with the reason it fails on the base, or `# Base: same` when the base already passes it. Other files in the folder are helpers that the scripts share.
-   - Write `frozen.sha256`: one `<sha256>  <file name>` line per other file in the folder, in name order, as `sha256sum` prints it.
+   - Write `frozen.sha256`: one `<sha256>  <path>` line per other file in the folder, subfolders included, with the path relative to the folder, in path order, as `sha256sum` prints it.
    - Run the runner on the default branch head. Each row must be what its `Base` line declares: `RED` for `red`, `PASS` for `same`. Fix a scenario that gives another row, write `frozen.sha256` again, and run it again. Record the command and its rows in the Baseline.
    - Under the criteria table, write the line ``Scenarios: `<folder>/` sha256 `<sha256 of frozen.sha256>` ``, with the folder's path from the repo root.
    - Leave the folder as untracked files: create no branch and make no commit. `/critique-spec` freezes it on approval. Until then the folder exists only on this machine, so run the chain up to approval here.
