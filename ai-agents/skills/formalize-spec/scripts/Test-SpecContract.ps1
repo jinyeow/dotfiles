@@ -257,7 +257,6 @@ if ($criteria)
         {
             $failures.Add("Acceptance criteria: $label has a scenario that does not read 'Given <state>, when <trigger>': '$($cells[1])'.")
         }
-        # A criterion's kind is a marker in parentheses that ends its Scenario cell; no marker means built.
         $kind = [regex]::Match($cells[1], '\((?<kind>after merge|attended|judged)\b[^()]*\)\s*$').Groups['kind'].Value
         if (-not $kind -and -not (Test-Blank $cells[2]) -and $cells[2] -notmatch $scriptPattern)
         {

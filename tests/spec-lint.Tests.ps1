@@ -92,7 +92,6 @@ PSScriptAnalyzer reports nothing new; every Pester test passes.
         return $lines -join "`n"
     }
 
-    # Replaces the criteria table and keeps the valid spec's Scenarios line under it.
     function Set-Criteria
     {
         param([string] $Table)
@@ -286,7 +285,18 @@ Describe 'Test-SpecContract.ps1' {
         It 'fails a spec with no Scenarios line' {
             $result = Invoke-Lint ($script:ValidSpec -replace '(?m)^Scenarios: .*\n', '')
             $result.ExitCode | Should -Be 1
-            $result.Output | Should -Match 'Scenarios'
+            $result.Output | Should -Match 'Scenarios: the Acceptance criteria section has no line'
+        }
+
+        It 'fails a Scenarios line whose hash is not a sha256' {
+            $result = Invoke-Lint ($script:ValidSpec -replace '(?m)^(Scenarios: .* sha256 `)[0-9a-f]{64}', '${1}0123abcd')
+            $result.ExitCode | Should -Be 1
+            $result.Output | Should -Match 'Scenarios: the Acceptance criteria section has no line'
+        }
+
+        It 'fails a built criterion whose scenario script is outside the Scenarios folder' {
+            $table = "$script:TableHead`n| AC1 | Given a padded name, when it is greeted | ``other/AC1-padded.ps1`` | none | prints ``Hello, Ada`` |`n| AC2 | Given a name with no padding, when it is greeted | ``scenarios/1-trim/AC2-plain.ps1`` | none | prints ``Hello, Ada`` |"
+            (Invoke-Lint (Set-Criteria $table)).Output | Should -Match 'AC1 has no scenario script'
         }
 
         It 'fails a built criterion whose verification run is no scenario script, and names it' {
