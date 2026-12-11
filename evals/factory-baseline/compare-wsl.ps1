@@ -185,8 +185,8 @@ if ($kernel -notmatch 'WSL2')
 $wslUser = "$(& wsl.exe -d $Distro -- whoami)".Trim()
 
 Add-Type -Namespace CompareWsl -Name Power -MemberDefinition '[DllImport("kernel32.dll")] public static extern uint SetThreadExecutionState(uint esFlags);'
-$esContinuous = [uint32] 0x80000000
-$esSystemRequired = [uint32] 0x00000001
+$esContinuous = 0x80000000u
+$esSystemRequired = 0x00000001u
 [CompareWsl.Power]::SetThreadExecutionState($esContinuous -bor $esSystemRequired) | Out-Null
 try
 {
