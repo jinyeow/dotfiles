@@ -152,12 +152,12 @@ function Invoke-WslScript
     [System.IO.File]::WriteAllText($file, ($Script -replace "`r`n", "`n"))
     try
     {
-        $wslFile = & wsl.exe -d $Distro -- wslpath -a $file
+        $wslFile = & wsl.exe -d $Distro --exec wslpath -a $file
         if ($LASTEXITCODE -ne 0)
         {
             throw [System.InvalidOperationException]::new("wslpath could not convert '$file' (exit $LASTEXITCODE).")
         }
-        & wsl.exe -d $Distro -u $User -- bash $wslFile @ArgumentList
+        & wsl.exe -d $Distro -u $User --exec bash $wslFile @ArgumentList
         if ($LASTEXITCODE -ne 0)
         {
             throw [System.InvalidOperationException]::new("WSL step '$Name' failed with exit code $LASTEXITCODE; its message is above.")
@@ -173,7 +173,7 @@ if (-not (Get-Command wsl.exe -ErrorAction SilentlyContinue))
 {
     throw [System.InvalidOperationException]::new('wsl.exe is not on PATH. Install WSL with: wsl --install -d Ubuntu-24.04')
 }
-$kernel = & wsl.exe -d $Distro -- uname -r 2> $null
+$kernel = & wsl.exe -d $Distro --exec uname -r 2> $null
 if ($LASTEXITCODE -ne 0)
 {
     throw [System.ArgumentException]::new("WSL distro '$Distro' did not start (exit $LASTEXITCODE). List distros with 'wsl -l -v', or install one with: wsl --install -d Ubuntu-24.04")
@@ -182,7 +182,7 @@ if ($kernel -notmatch 'WSL2')
 {
     throw [System.InvalidOperationException]::new("Distro '$Distro' runs kernel '$kernel', which is not WSL 2. Convert it with: wsl --set-version $Distro 2")
 }
-$wslUser = "$(& wsl.exe -d $Distro -- whoami)".Trim()
+$wslUser = "$(& wsl.exe -d $Distro --exec whoami)".Trim()
 
 Add-Type -Namespace CompareWsl -Name Power -MemberDefinition '[DllImport("kernel32.dll")] public static extern uint SetThreadExecutionState(uint esFlags);'
 $esContinuous = 0x80000000u
