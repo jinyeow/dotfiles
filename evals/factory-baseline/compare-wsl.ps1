@@ -58,8 +58,9 @@ dpkg -s packages-microsoft-prod > /dev/null 2>&1 || {
     dpkg -i /tmp/packages-microsoft-prod.deb
 }
 grep -rqs git-core /etc/apt/sources.list.d/ || add-apt-repository -y ppa:git-core/ppa
-node_major=$(node --version 2> /dev/null | sed 's/^v\([0-9]*\).*/\1/')
-[ "${node_major:-0}" -ge 22 ] || curl -fsSL https://deb.nodesource.com/setup_22.x | bash -
+node_major=0
+if command -v node > /dev/null; then node_major=$(node --version | sed 's/^v\([0-9]*\).*/\1/'); fi
+[ "$node_major" -ge 22 ] || curl -fsSL https://deb.nodesource.com/setup_22.x | bash -
 apt-get update -q
 apt-get install -yq git jq shellcheck powershell nodejs bubblewrap socat
 
