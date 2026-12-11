@@ -155,12 +155,14 @@ says, after you freeze the scenarios:
 
 1. Freeze the scenarios as the first commit of the build branch `<type>/<id>-<slug>`: a
    conventional-commit type for the change, and the folder's `<id>-<slug>`. Create the branch
-   as a ref only, with plumbing and a temporary index (`GIT_INDEX_FILE`): `git read-tree` the
-   default branch head, `git add` the scenario folder, `git write-tree`, then
-   `git commit-tree <tree> -p <default branch head> -m "test: freeze the scenarios for <id>-<slug>"`
-   and `git update-ref refs/heads/<branch> <commit>`. When the branch already exists, as after an
-   amendment, the parent is its tip. Check out nothing and create no worktree: `/implement` does
-   that.
+   as a ref only, with plumbing and a temporary index (`GIT_INDEX_FILE`). The base is the
+   default branch head, or the branch tip when the branch already exists, as after an amendment:
+   `git read-tree` the base, `git add -A` the scenario folder, `git write-tree`, then
+   `git commit-tree <tree> -p <base> -m "test: freeze the scenarios for <id>-<slug>"` and
+   `git update-ref refs/heads/<branch> <commit>`. Check out nothing and create no worktree:
+   `/implement` does that. When `git worktree list --porcelain` shows the branch checked out,
+   do not move it with plumbing: commit the folder in that worktree with `git add` and
+   `git commit` instead.
 2. Push the branch to origin. Once the push succeeds, delete the local scenario folder, which
    the branch now holds, so that a checkout of the branch does not stop on untracked files. Where
    `rm` is not allowed, run `pwsh -NoProfile -Command "Remove-Item -LiteralPath '<folder>' -Recurse -Force"`.
