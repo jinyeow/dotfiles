@@ -31,6 +31,7 @@ arm's are in [`results/phase4/`](results/phase4/).
 | `facts.sh` | The facts file a review starts from (check results for the arm's head). |
 | `grade.sh` | Diff, line counts, all checks, and the reference PR's changed tests run against the arm. It grades the branch a run pushed to its bare origin, even when the run ended on main. |
 | `compare.sh`, `compare-report.sh` | The before-and-after comparison of the factory skills and its report (see "Comparing skills before and after"). |
+| `compare-wsl.ps1` | Runs `setup.sh`, `compare.sh` and `compare-report.sh` in WSL 2 from Windows, after it installs their tools there. |
 | `fixtures/compare/` | One `plan.tsv` and `runs.tsv` per verdict of the report's decision rule, for `tests/factory-compare.Tests.ps1`. |
 | `hidden/` | Real-run checks for the comparison tasks, frozen before any run and never shown to an arm (see "Hidden checks"). |
 | `judge-prep.sh` | Assigns the arms to X and Y by coin flip and stages the judge's inputs. |
@@ -91,6 +92,10 @@ copy without the signing keys.
    stopped before its `runs.tsv` rows get an `aborted-` stage prefix: the cap counts them, the
    run's cost does not.
 3. `bash evals/factory-baseline/compare-report.sh evals/factory-baseline/results/compare/<date>`
+
+On Windows, `pwsh evals/factory-baseline/compare-wsl.ps1 -Branch <branch>` installs these tools in a
+WSL 2 Ubuntu distro and runs the three steps there. Sign in to Claude Code inside WSL first. A
+rerun skips the steps that are done.
 
 Git ignores `transcripts/` and the judge transcripts; the TSV files and `report.md` are tracked.
 `plan.tsv` lists the planned runs; the report names each planned run with no `runs.tsv` row as
