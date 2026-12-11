@@ -161,8 +161,8 @@ says, after you freeze the scenarios:
    `git commit-tree <tree> -p <base> -m "test: freeze the scenarios for <id>-<slug>"` and
    `git update-ref refs/heads/<branch> <commit>`. Check out nothing and create no worktree:
    `/implement` does that. When `git worktree list --porcelain` shows the branch checked out,
-   freeze nothing: tell the user which worktree holds the branch, and ask them to remove it
-   first.
+   freeze nothing, push nothing, keep the local folder and add no label: tell the user which
+   worktree holds the branch, and ask them to remove it first.
 2. Push the branch to origin. Once the push succeeds, delete the local scenario folder, which
    the branch now holds, so that a checkout of the branch does not stop on untracked files. Where
    `rm` is not allowed, run `pwsh -NoProfile -Command "Remove-Item -LiteralPath '<folder>' -Recurse -Force"`.
