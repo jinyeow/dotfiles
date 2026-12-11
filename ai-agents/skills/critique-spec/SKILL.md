@@ -159,7 +159,10 @@ says, after you freeze the scenarios:
    default branch head, or the branch tip when the branch already exists, as after an amendment:
    `git read-tree` the base, `git add -A` the scenario folder, `git write-tree`, then
    `git commit-tree <tree> -p <base> -m "test: freeze the scenarios for <id>-<slug>"` and
-   `git update-ref refs/heads/<branch> <commit>`. Check out nothing and create no worktree:
+   `git update-ref refs/heads/<branch> <commit>`. Run these steps in one
+   `pwsh -NoProfile -Command` that sets `$env:GIT_INDEX_FILE` first, so that a `pwsh` or `git`
+   allow rule covers them: a shell command that starts with an environment variable matches
+   neither. Check out nothing and create no worktree:
    `/implement` does that. When `git worktree list --porcelain` shows the branch checked out,
    freeze nothing, push nothing, keep the local folder and add no label: tell the user which
    worktree holds the branch, and ask them to remove it first.
