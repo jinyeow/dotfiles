@@ -71,7 +71,8 @@ amendment moves the scenarios to spec time and freezes them.
 ## Consequences
 
 - `to-pullrequest` stops before any forge call when a criterion has only a test result.
-- The `code-review` Spec lens raises a criterion with no Verification run row as a `spec` finding.
+- The `code-review` Spec lens raises a built criterion with no PASS Evidence row on the head, or a
+  `judged` criterion with no MET verdict, as a `spec` finding.
 - Each repo gets its runner from `setup-factory`, and its scenarios from each spec.
 - An approved spec leaves a pushed build branch whose first commit is its frozen scenarios.
   `/implement` checks that branch out.

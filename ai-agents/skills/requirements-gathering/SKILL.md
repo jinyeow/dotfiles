@@ -36,6 +36,8 @@ In a working directory with a repo, also call the Skill tool with "domain-modeli
 When the interview is about work to build, the design tree includes the spec contract in [the spec template](../formalize-spec/SPEC-TEMPLATE.md). It is done only when the frontier is empty and the contract is settled:
 
 - a measurable objective, and the non-goals;
+- the public surface the change ships (commands, formats, skill steps), with their inputs,
+  outputs and exit codes;
 - the door type and why, with the user's sign-off for a one-way door;
 - the risk tier and why;
 - the commands that make up the baseline and the health floor;
