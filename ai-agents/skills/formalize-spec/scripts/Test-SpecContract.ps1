@@ -287,7 +287,11 @@ if ($plan -and $null -ne $ids -and $ids.Count -gt 0)
     {
         if ($line -match '^\s+Files:\s*(?<files>.*)$')
         {
-            if ($null -ne $current -and $scenarioFolder -and $Matches['files'].Contains($scenarioFolder.TrimEnd('/')))
+            $probe = "$($scenarioFolder)AC1-probe.ps1"
+            $coversFolder = $scenarioFolder -and @($Matches['files'] -split ',' | ForEach-Object { $_.Trim().Trim('`').Trim() } | Where-Object {
+                    $_ -and ($_.StartsWith($scenarioFolder) -or $probe -like $_ -or $probe -like ($_.TrimEnd('/') + '/*'))
+                }).Count -gt 0
+            if ($null -ne $current -and $coversFolder)
             {
                 $failures.Add("Change plan: slice $current names the scenario folder $scenarioFolder in its Files line; no slice may change a frozen scenario.")
             }

@@ -462,6 +462,22 @@ Describe 'Test-SpecContract.ps1 change plan coverage' {
         $result.Output | Should -Match 'slice 1 .*scenarios/1-trim'
     }
 
+    It 'fails a slice whose Files line covers the scenario folder with <Entry>' -TestCases @(
+        @{ Entry = '``scenarios/**``' }
+        @{ Entry = '``scenarios/``' }
+        @{ Entry = '``scenarios/1-trim/``' }
+    ) {
+        $plan = "1. [behaviour] Trim the name (AC1, AC2)`n   Files: ``src/Greeting.ps1``, $Entry"
+        $result = Invoke-Lint (Set-Section $script:ValidSpec 'Change plan' $plan)
+        $result.ExitCode | Should -Be 1
+        $result.Output | Should -Match 'slice 1 .*scenarios/1-trim'
+    }
+
+    It 'passes a slice whose Files line names a sibling of the scenario folder' {
+        $plan = "1. [behaviour] Trim the name (AC1, AC2)`n   Files: ``src/Greeting.ps1``, ``scenarios/1-trim-v2/AC1-a.ps1``"
+        (Invoke-Lint (Set-Section $script:ValidSpec 'Change plan' $plan)).ExitCode | Should -Be 0
+    }
+
     It 'skips coverage while the plan is empty' {
         (Invoke-Lint (Set-Section $script:ValidSpec 'Change plan' (Add-SliceFiles ''))).ExitCode | Should -Be 0
     }
