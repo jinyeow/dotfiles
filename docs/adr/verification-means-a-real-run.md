@@ -42,7 +42,7 @@ amendment moves the scenarios to spec time and freezes them.
    each slice gate, in each fix cycle, and on the head before the PR. Its failing rows are the
    feedback to the builder and the fixer, and the reviewers read them in the `code-review` facts.
    At T0 the review loop reads the rows. At T1 and T2 one acceptance verifier (Sonnet at T1, Opus
-   at T2) also reads each row against its pass condition, gives the `judged` verdicts, plants one
+   at T2) replaces the Haiku mechanical verifier of the factory ADR's decision 16, and reads each row against its pass condition, gives the `judged` verdicts, plants one
    defect per built criterion and reruns its scenario, and names the safety fact. A defect that
    survives sends the scenario back to the spec. T2 adds human review before merge.
 5. `formalize-spec` writes the scenarios with the spec, as scripts `AC<n>-<slug>.ps1` in the
