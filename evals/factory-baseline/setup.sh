@@ -12,7 +12,7 @@ if [ "$(git -C "$repo" rev-parse --is-shallow-repository)" = true ]; then
 fi
 
 mkdir -p "$tools/skills" "$tools/agents" "$tools/verify-dotfiles" /home/user/eval-runs/grades
-cp "$here"/*.sh "$here"/*.md "$here/issues.tsv" "$tools/"
+cp "$here"/*.sh "$here"/*.md "$here"/*.jq "$here/issues.tsv" "$tools/"
 cp -r "$here/issues" "$here/ac" "$tools/"
 
 # The pipeline arm reads the current pipeline's definitions from these copies.
@@ -27,7 +27,7 @@ done
 
 # Every sandbox gets this verify skill; the patch adds a Pester fallback for snapshots older
 # than the shard script.
-cp "$repo/.agents/skills/verify-dotfiles/"* "$tools/verify-dotfiles/"
+find "$repo/.agents/skills/verify-dotfiles" -maxdepth 1 -type f -exec cp {} "$tools/verify-dotfiles/" \;
 patch -s "$tools/verify-dotfiles/verify.ps1" < "$here/verify-fallback.patch"
 
 echo "Harness ready in $tools; runs go to /home/user/eval-runs."

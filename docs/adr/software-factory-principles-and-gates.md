@@ -4,6 +4,10 @@
 
 Accepted (2026-12-03; amended 2026-12-04). Design and phased plan: [`docs/design/software-factory.md`](../design/software-factory.md).
 No skill has changed yet; each phase of the plan lands as its own change.
+The "command or scenario" wording of decision 1 is superseded by
+[`verification-means-a-real-run.md`](verification-means-a-real-run.md) (2026-12-08; amended
+2026-12-10: frozen scenarios at spec time, one Scenario runner at every tier, and one acceptance
+verifier at T1 and T2). The same ADR supersedes the Haiku mechanical verification of decision 16.
 
 ## Context
 

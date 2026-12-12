@@ -1,0 +1,10 @@
+hidden checks for #238 on b37aa57
+
+== #238 ac1
+$ bash hidden/238/ac1.sh
+dry-run install lines: 85
+packages missing from the dry run: 0
+ids-in-ps1=0
+exit 0
+
+passed 1, failed 0

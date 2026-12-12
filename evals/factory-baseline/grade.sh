@@ -1,10 +1,17 @@
 #!/bin/bash
 # grade.sh NAME REF_MERGE_SHA: mechanical grading of /home/user/eval-runs/NAME into
 # /home/user/eval-runs/grades/NAME/: diff, numstat, verify all, and the reference PR's test
-# files run against a copy of the run's tree (hidden tests).
+# files run against a copy of the run's tree (hidden tests). A run that pushed a branch to its
+# bare origin is graded on that branch, even when it ended on main.
 set -uo pipefail
 name=$1 ref=$2 run=/home/user/eval-runs/$1 out=/home/user/eval-runs/grades/$1
 rm -rf "$out"; mkdir -p "$out"
+origin=$run/.agents/runs/origin.git
+if [ -d "$origin" ]; then
+  pushed=$(git -C "$origin" for-each-ref --format='%(refname:short)' refs/heads | grep -vx main)
+  [ "$(wc -w <<< "$pushed")" -le 1 ] || { echo "grade.sh: $origin holds more than one branch: $pushed" >&2; exit 1; }
+  [ -z "$pushed" ] || git -C "$run" checkout -q "$pushed" || exit 1
+fi
 base=$(git -C "$run" rev-list --max-parents=0 HEAD)
 git -C "$run" status --porcelain > "$out/uncommitted.txt"
 git -C "$run" log --format='%h %s' "$base..HEAD" > "$out/commits.txt"

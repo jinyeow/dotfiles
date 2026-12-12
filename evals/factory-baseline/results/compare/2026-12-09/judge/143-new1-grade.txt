@@ -1,0 +1,15 @@
+== 143-new1
+592ffa5 test(nvim): explain the nvim skip flag in the bicep-lsp test
+03454da test(nvim): root bicep-lsp test scratch tree under TestDrive (AC1-AC4)
+0b18d72 docs(nvim): README names biceptools and the bicep-ls PATH gate (AC5)
+5970551 refactor(nvim): remove dead bicep_lsp_path knob (AC3, AC4)
+62b4880 feat(nvim): enable bicep server via bicep-ls PATH gate for bicep and bicep-params (AC1, AC2)
+uncommitted: 1
+lines +207 -15, files 5
+verify pester fail
+verify nvim pass
+verify stylua pass
+verify shellcheck pass
+verify pssa pass
+verify setup-sh pass
+  all: Tests Passed: 292, Failed: 2, Skipped: 45, Inconclusive: 0, NotRun: 0

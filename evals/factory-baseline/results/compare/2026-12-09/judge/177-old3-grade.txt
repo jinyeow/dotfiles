@@ -1,0 +1,49 @@
+== 177-old3
+886d390 test(pi): trim git-guardrails suite comments
+b5c7d62 docs(pi): trim git-guardrails comments to what the code cannot say
+d50fb28 test(pi): pin git-guardrails segment boundaries and flag edge cases
+d10c11e fix(pi): match the hook's escape span in the git-guardrails quote scrub
+6f67fd6 docs(pi): name block-destructive-vcs.ps1 as the git-guardrails source
+717cfda fix(pi): install the Pi CLI as @earendil-works/pi-coding-agent
+5182066 fix(pi): scrub quoted spans before git-guardrails matching
+d20e278 fix(pi): port block-destructive-vcs deny rules to git-guardrails
+e75c4da refactor(pi): give git-guardrails a rule table and verdict helper
+e214bc3 test(pi): drive git-guardrails suite through the real tool_call handler
+uncommitted: 0
+lines +259 -109, files 5
+verify pester fail
+verify nvim pass
+verify stylua pass
+verify shellcheck pass
+verify pssa pass
+verify setup-sh pass
+  all: Tests Passed: 403, Failed: 2, Skipped: 52, Inconclusive: 0, NotRun: 0
+  hidden:    [-] includes "! <command>" in the reason for a denied command 293ms
+  hidden:    [-] blocks git push 49ms
+  hidden:    [-] blocks git push --force origin main 40ms
+  hidden:    [-] blocks git reset --hard HEAD~1 43ms
+  hidden:    [-] blocks git clean -fd 52ms
+  hidden:    [-] blocks git clean -f 43ms
+  hidden:    [-] blocks git branch -D foo 32ms
+  hidden:    [-] blocks git checkout . 30ms
+  hidden:    [-] blocks git restore . 38ms
+  hidden:    [-] blocks echo 'a"b' ; git push ; echo 'c"d' 41ms
+  hidden:    [-] allows git status 44ms
+  hidden:    [-] allows git branch -d foo 75ms
+  hidden:    [-] allows git checkout main 43ms
+  hidden:    [-] allows git restore --staged file.txt 51ms
+  hidden:    [-] allows git commit -m "message" 42ms
+  hidden:    [-] allows echo hello 37ms
+  hidden:    [-] allows git stash list 30ms
+  hidden:    [-] allows git stash push 26ms
+  hidden:    [-] allows git stash push -u 32ms
+  hidden:    [-] allows git stash  push 36ms
+  hidden:    [-] allows git reset --soft HEAD~1 30ms
+  hidden:    [-] allows git clean -n 32ms
+  hidden:    [-] allows git commit -m "please reset --hard now" 33ms
+  hidden:    [-] allows git commit -m "say \"reset --hard\" here" 31ms
+  hidden:    [-] allows git commit -m "push to origin" 35ms
+  hidden:    [-] blocks git reset "--hard" HEAD 35ms
+  hidden:    [-] blocks git clean "-fd" 27ms
+  hidden:    [-] blocks git branch "-D" feature 31ms
+  hidden: Tests Passed: 21, Failed: 28, Skipped: 0, Inconclusive: 0, NotRun: 0

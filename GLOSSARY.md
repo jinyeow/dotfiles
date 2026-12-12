@@ -36,6 +36,33 @@ _Avoid_: area, brain area (the word "area" keeps one meaning: a group of repos i
 An optional git repo directly inside a workspace's scope folder that holds `AGENTS.md`, a `CLAUDE.md` pointer, `repos/` pointer files, a `wiki/`, workspace-only `skills/`, and the `brain/` folder. The `AGENTS.md` carries the workspace default tracker under Work tracking. See `docs/adr/home-repo-is-workspace-brain.md`.
 _Avoid_: hub repo, meta repo, brain repo (the brain is only the `brain/` folder inside it)
 
+**Verification run**:
+The run that proves an acceptance criterion: the artifact as it ships, driven through its public surface in a Scenario, with its command, exit code and key output as the evidence. A CLI runs its published binary, a skill runs a real agent. A test-runner call is never one. A `judged` criterion has no script: its Verification run cell names what the reader checks. See `docs/adr/verification-means-a-real-run.md`.
+_Avoid_: command or surface, check, proof run
+
+**Regression test**:
+The test that guards an acceptance criterion's behaviour in CI, named in the criteria table next to its Verification run, or `none`. It never counts as verification on its own.
+_Avoid_: acceptance test, verification test
+
+**Scenario**:
+The case that proves one acceptance criterion. Its criteria-table cell states it as Given and when, and its frozen script `AC<n>-<slug>.ps1` runs it. One script may hold several examples.
+_Avoid_: acceptance harness, scenario harness (in this repo, harness means the agent harness or an eval harness)
+
+**Scenario runner**:
+The repo command that runs a spec's Scenarios on one commit and prints one Evidence row per Scenario. In this repo it is `verify.ps1 scenarios -Spec <id>-<slug> -Commit <sha>`.
+_Avoid_: scenario command
+
+**Evidence row**:
+One line of the Evidence table, for one criterion on one commit. For a built criterion it is the Scenario runner's output: the Scenario, the commit, the exit code, the key output, and PASS, RED or FAIL. For an `after merge` or `attended` criterion it records that run the same way. For a `judged` criterion it gives who judged it, the passages read and the verdict, MET or NOT MET.
+_Avoid_: Verification run row
+
+**Built criterion**:
+An acceptance criterion that is not `after merge`, `attended` or `judged`. It has a Scenario, and the build runs it.
+
+**Acceptance verifier**:
+The agent that checks the Evidence rows at risk tier T1 and T2. It reads each row against its pass condition, gives the `judged` verdicts, plants one defect per built criterion to show that its Scenario catches it, and names the safety fact. It differs from a review validator, which confirms a finding, and from `fix_verification`, which rechecks a fixed finding.
+_Avoid_: verifier (alone; `health` keeps its own sense of the word)
+
 **gateroom**:
 The fixed name of the Home Repo in every workspace, so skills and docs describe one layout.
 _Avoid_: other Home Repo names such as `home` or `hub`

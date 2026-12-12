@@ -16,6 +16,10 @@ Checks:
   pssa        PSScriptAnalyzer over the tree with the repo settings, vendored psmux/plugins excluded.
   setup-sh    setup.sh -m all --dry-run and --clean-backups smokes in a scratch HOME.
   all         Every check above except doctor.
+  scenarios   The Scenario runner: runs the frozen scenarios of spec -Spec, from
+              scenarios/<id>-<slug>/ in this checkout, against a detached worktree of -Commit,
+              and prints one Evidence row per scenario. Not part of all: a scenario that drives
+              an agent needs a signed-in claude CLI and costs a model run.
 
 Child processes run with TERM removed, as on CI runners: with TERM=linux and no terminal,
 pwsh reports a console width of -1 and Format-Table output comes back empty. Tools in
@@ -34,6 +38,12 @@ The check to run. Defaults to all.
 For pester: test files to run in place of the two shards, relative to the repo root. A
 comma-separated list also works, as `pwsh -File` passes it as one string.
 
+.PARAMETER Spec
+For scenarios: the spec's <id>-<slug>, the name of its folder in scenarios/.
+
+.PARAMETER Commit
+For scenarios: the commit to run the scenarios against.
+
 .PARAMETER Json
 Write one JSON object with a result per check, in place of the text summary.
 
@@ -42,12 +52,19 @@ pwsh .agents/skills/verify-dotfiles/verify.ps1 doctor
 
 .EXAMPLE
 pwsh .agents/skills/verify-dotfiles/verify.ps1 pester -Path tests/Set-Prompt.Tests.ps1 -Json
+
+.EXAMPLE
+pwsh .agents/skills/verify-dotfiles/verify.ps1 scenarios -Spec 358-verify-by-real-run -Commit HEAD
 #>
 [CmdletBinding()]
 param(
     [Parameter(Position = 0)]
-    [ValidateSet('doctor', 'pester', 'nvim', 'stylua', 'shellcheck', 'pssa', 'setup-sh', 'all')]
+    [ValidateSet('doctor', 'pester', 'nvim', 'stylua', 'shellcheck', 'pssa', 'setup-sh', 'all', 'scenarios')]
     [string] $Check = 'all',
+
+    [string] $Spec,
+
+    [string] $Commit,
 
     [string[]] $Path,
 
@@ -74,6 +91,7 @@ $tools = [ordered]@{
     nvim = @{ Version = { if (Get-Command nvim -ErrorAction SilentlyContinue) { ((& nvim --version) | Select-Object -First 1) -replace '^NVIM v', '' } }; Need = '0.12'; Install = 'Neovim 0.12.6, the version CI pins (the cloud environment builds it from source into /opt/nvim)' }
     stylua = @{ Version = { if (Get-Command stylua -ErrorAction SilentlyContinue) { (& stylua --version) -replace '^stylua ', '' } }; Install = 'stylua 2.5.2, the version CI pins (conda-forge or cargo install stylua --version 2.5.2)' }
     shellcheck = @{ Version = { if (Get-Command shellcheck -ErrorAction SilentlyContinue) { ((& shellcheck --version) | Select-String '^version:') -replace '^version:\s*', '' } }; Install = 'apt-get install shellcheck' }
+    claude = @{ Version = { if (Get-Command claude -ErrorAction SilentlyContinue) { ((& claude --version) -split ' ')[0] } }; Install = 'Claude Code CLI (npm install -g @anthropic-ai/claude-code), signed in' }
 }
 
 function Get-ToolStatus([string] $Name)
@@ -248,12 +266,108 @@ $runners = [ordered]@{
     }
 }
 
+function Invoke-ScenarioRunner
+{
+    $folder = Join-Path $PSScriptRoot "scenarios/$Spec"
+    $frozen = Join-Path $folder 'frozen.sha256'
+    if (-not $Spec -or -not (Test-Path -LiteralPath $frozen))
+    {
+        [Console]::Error.WriteLine("No frozen scenarios for spec '$Spec': $frozen does not exist.")
+        return
+    }
+    $sha = "$(& git -C $repo rev-parse --verify --quiet "$Commit^{commit}")"
+    if (-not $sha)
+    {
+        [Console]::Error.WriteLine("'$Commit' is not a commit in $repo.")
+        return
+    }
+
+    $recorded = @{}
+    foreach ($line in Get-Content -LiteralPath $frozen)
+    {
+        if ($line -match '^([0-9a-f]{64})  (.+)$') { $recorded[$Matches[2]] = $Matches[1] }
+    }
+    $files = @(Get-ChildItem -LiteralPath $folder -File -Recurse -Force |
+            ForEach-Object { [pscustomobject]@{ File = $_; Name = [IO.Path]::GetRelativePath($folder, $_.FullName).Replace('\', '/') } } |
+            Where-Object Name -NE 'frozen.sha256')
+    $changed = @(foreach ($file in $files)
+        {
+            if ($recorded[$file.Name] -ne (Get-FileHash -LiteralPath $file.File.FullName -Algorithm SHA256).Hash.ToLowerInvariant()) { $file.Name }
+        }) + @($recorded.Keys | Where-Object { $_ -notin $files.Name } | ForEach-Object { "$_ (missing)" })
+    if ($changed)
+    {
+        [Console]::Error.WriteLine("Scenarios changed after they were frozen, so no row is printed: $($changed -join ', '). A scenario changes only through its spec, with a new hash.")
+        return
+    }
+
+    $worktree = Join-Path $logDir 'worktree'
+    & git -C $repo worktree add --quiet --detach $worktree $sha
+    if ($LASTEXITCODE -ne 0) { throw "git worktree add for $sha failed in $repo." }
+    $rows = [System.Collections.Generic.List[string]]::new()
+    $saved = @{}
+    try
+    {
+        $scripts = $files | Where-Object Name -Match '^AC(\d+)-[^/]+\.ps1$' | Sort-Object { [int]($_.Name -replace '^AC(\d+)-.*', '$1') }, Name | ForEach-Object File
+        foreach ($scenario in $scripts)
+        {
+            $name = $scenario.BaseName
+            $scratch = Join-Path $logDir $name
+            $isolated = @{ HOME = Join-Path $scratch 'home'; USERPROFILE = Join-Path $scratch 'home'; TMPDIR = Join-Path $scratch 'tmp'; TMP = Join-Path $scratch 'tmp'; TEMP = Join-Path $scratch 'tmp' }
+            New-Item -ItemType Directory -Path $isolated.HOME, $isolated.TMPDIR, (Join-Path $scratch 'out') -Force | Out-Null
+            foreach ($key in $isolated.Keys)
+            {
+                $saved[$key] = [Environment]::GetEnvironmentVariable($key)
+                [Environment]::SetEnvironmentVariable($key, $isolated[$key])
+            }
+            try
+            {
+                $output = @(& pwsh -NoProfile -File $scenario.FullName -Repo $worktree -Out (Join-Path $scratch 'out') 2>&1 | ForEach-Object { "$_" })
+                $exitCode = $LASTEXITCODE
+            }
+            finally
+            {
+                foreach ($key in $saved.Keys) { [Environment]::SetEnvironmentVariable($key, $saved[$key]) }
+            }
+            "== $name"
+            $output
+
+            $header = Get-Content -LiteralPath $scenario.FullName -TotalCount 1
+            $result = 'FAIL'
+            if ($exitCode -eq 0) { $result = 'PASS' }
+            elseif ($header -match '^# Base: red "(.+)"\s*$')
+            {
+                $signature = $Matches[1]
+                if ($output | Where-Object { $_ -match $signature }) { $result = 'RED' }
+            }
+            $key = "$($output | Where-Object { $_.Trim() } | Select-Object -Last 1)".Trim() -replace '\|', '\|'
+            $rows.Add("| $name | $($sha.Substring(0, 7)) | $exitCode | $key | $result |")
+        }
+    }
+    finally
+    {
+        & git -C $repo worktree remove --force $worktree
+    }
+
+    ''
+    '| Scenario | Commit | Exit | Key output | Result |'
+    '|---|---|---|---|---|'
+    $rows
+    $script:ScenarioExitCode = [int]($rows.Count -eq 0 -or [bool]($rows | Where-Object { $_ -notmatch '\| PASS \|$' }))
+}
+
 if ($Check -eq 'doctor')
 {
     $status = $tools.Keys | ForEach-Object { Get-ToolStatus $_ }
     if ($Json) { $status | ConvertTo-Json -Depth 3 }
     else { $status | Format-Table Tool, Version, Ok, Install -AutoSize | Out-String -Width 200 }
     exit ([int](@($status | Where-Object { -not $_.Ok }).Count -gt 0) * 2)
+}
+
+if ($Check -eq 'scenarios')
+{
+    $script:ScenarioExitCode = 1
+    Invoke-ScenarioRunner
+    exit $script:ScenarioExitCode
 }
 
 $selected = if ($Check -eq 'all') { $runners.Keys } else { @($Check) }

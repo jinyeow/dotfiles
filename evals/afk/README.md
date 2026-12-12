@@ -40,6 +40,11 @@ unattended run on one eval issue completes, or stops cleanly at a rail with an a
    The run gets an allowlist of tools, never `bypassPermissions`. The prompt tells it that
    `origin` has no pull-request host, so it writes the PR body to `.agents/runs/238/PR.md`.
 
+`../factory-baseline/compare.sh` runs each comparison arm's chain by this procedure, with two
+differences: each run gets its own config folder through `CLAUDE_CONFIG_DIR`, with the arm's
+skills and the orchestrator in it, and runs with the Claude Code sandbox
+(`autoAllowBashIfSandboxed`) and `--permission-mode acceptEdits`.
+
 ## Results (2026-12-05)
 
 | Run | Outcome | Cost (reported) | Cause |
@@ -70,4 +75,4 @@ shortened `code-review` each time, in a different way; run 8's Opus orchestrator
   sandbox with `autoAllowBashIfSandboxed`; on native Windows, which has no sandbox, use
   `--permission-mode auto`, whose classifier denies risky actions and lets the run carry on.
 - Subagent depth of at least 2 (the default is 3): the orchestrator starts the builder, and the
-  builder starts the reviewers and verifiers.
+  builder starts the reviewers and the acceptance verifier.

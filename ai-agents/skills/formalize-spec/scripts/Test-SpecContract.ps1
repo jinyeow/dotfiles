@@ -4,8 +4,9 @@
 .DESCRIPTION
     Reads a spec in Markdown (a file, or an issue body saved to one) and checks the rules that
     critique-spec step 1 lists: every template section present and filled in, every acceptance
-    criterion with an ID, a scenario that reads 'Given <state>, when <trigger>', a command or
-    surface and a pass condition, a baseline with
+    criterion with an ID, a scenario that reads 'Given <state>, when <trigger>', a verification
+    run that is more than a test-runner call, a regression test (a command, or none) and a pass
+    condition, in the five-column criteria table, a baseline with
     captured results, a door type with a reason and a sign-off on a one-way door, and a risk tier
     of T0, T1 or T2 with a reason.
 
@@ -37,7 +38,7 @@ param(
 )
 
 $sectionNames = @(
-    'Problem', 'Objective', 'Non-goals', 'Door type', 'Risk tier', 'Baseline',
+    'Problem', 'Objective', 'Public surface', 'Non-goals', 'Door type', 'Risk tier', 'Baseline',
     'Acceptance criteria', 'Health floor', 'Decisions', 'Change plan'
 )
 
@@ -81,6 +82,15 @@ function Test-Blank
     # A template placeholder such as <what happens> counts as blank.
     $trimmed = $Value.Trim().Trim('`').Trim()
     return $trimmed -eq '' -or $trimmed -match '^<[^>]*>$'
+}
+
+function Test-TestRunnerOnly
+{
+    param([string] $Value)
+    $runner = '(?i)\b(dotnet\s+test|Invoke-Pester|npm\s+(run\s+)?test|pytest|go\s+test|cargo\s+test)\b'
+    $commands = @([regex]::Matches($Value, '`([^`]+)`') | ForEach-Object { $_.Groups[1].Value })
+    if ($commands.Count -eq 0) { $commands = @($Value) }
+    return @($commands | Where-Object { $_ -notmatch $runner }).Count -eq 0
 }
 
 function Get-WordCount
@@ -184,11 +194,28 @@ if ($baseline)
     }
 }
 
+$scenarioFolder = $null
 $criteria = Get-Body 'Acceptance criteria'
 if ($criteria)
 {
-    $rows = @($criteria -split "`n" | Where-Object { $_ -match '^\s*\|' } | Select-Object -Skip 1 |
-            Where-Object { $_ -notmatch '^\s*\|?\s*:?-{3,}' })
+    $scenariosLine = [regex]::Match($criteria, '(?m)^Scenarios:\s*`(?<folder>[^`]+)`\s+sha256\s+`[0-9a-f]{64}`\s*$')
+    if ($scenariosLine.Success)
+    {
+        $scenarioFolder = $scenariosLine.Groups['folder'].Value.TrimEnd('/') + '/'
+    }
+    else
+    {
+        $failures.Add("Scenarios: the Acceptance criteria section has no line 'Scenarios: ``<folder>/`` sha256 ``<sha256 of frozen.sha256>``' under the table.")
+    }
+    $scriptPattern = if ($scenarioFolder) { [regex]::Escape($scenarioFolder) + 'AC\d+-[^\s`/|]+\.ps1' } else { '\bAC\d+-[^\s`/|]+\.ps1' }
+    $tableLines = @($criteria -split "`n" | Where-Object { $_ -match '^\s*\|' })
+    $rows = @($tableLines | Select-Object -Skip 1 | Where-Object { $_ -notmatch '^\s*\|?\s*:?-{3,}' })
+    $expectedHeader = '| ID | Scenario | Verification run | Regression test | Pass condition |'
+    $header = if ($tableLines.Count -gt 0) { @(($tableLines[0].Trim() -replace '^\||\|$', '') -split '\|' | ForEach-Object { $_.Trim() }) } else { @() }
+    if ($tableLines.Count -gt 0 -and ($header -join '|') -ne 'ID|Scenario|Verification run|Regression test|Pass condition')
+    {
+        $failures.Add("Acceptance criteria: the table header is '$($tableLines[0].Trim())'; use '$expectedHeader'.")
+    }
     if ($rows.Count -eq 0)
     {
         $failures.Add('Acceptance criteria: the table has no criteria.')
@@ -201,9 +228,9 @@ if ($criteria)
         $cells = @(($row.Trim() -replace '^\||\|$', '') -split '(?<!\\)\|' | ForEach-Object { $_.Trim() })
         $id = $cells[0]
         $label = if (Test-Blank $id) { "row '$($row.Trim())'" } else { $id }
-        if ($cells.Count -lt 4)
+        if ($cells.Count -lt 5)
         {
-            $failures.Add("Acceptance criteria: $label has fewer than four columns.")
+            $failures.Add("Acceptance criteria: $label has fewer than five columns.")
             continue
         }
         if (Test-Blank $id)
@@ -218,8 +245,8 @@ if ($criteria)
         {
             $ids[$id] = $true
         }
-        $columns = @{ 1 = 'scenario'; 2 = 'command or surface'; 3 = 'pass condition' }
-        foreach ($column in 1, 2, 3)
+        $columns = @{ 1 = 'scenario'; 2 = 'verification run'; 3 = 'regression test'; 4 = 'pass condition' }
+        foreach ($column in 1, 2, 3, 4)
         {
             if (Test-Blank $cells[$column])
             {
@@ -230,10 +257,19 @@ if ($criteria)
         {
             $failures.Add("Acceptance criteria: $label has a scenario that does not read 'Given <state>, when <trigger>': '$($cells[1])'.")
         }
-        $pass = $cells[3].Trim().TrimEnd('.').Trim()
+        $kind = [regex]::Match($cells[1], '\((?<kind>after merge|attended|judged)\b[^()]*\)\s*$').Groups['kind'].Value
+        if (-not $kind -and -not (Test-Blank $cells[2]) -and $cells[2] -notmatch $scriptPattern)
+        {
+            $failures.Add("Acceptance criteria: $label has no scenario script as its verification run: name its ``AC<n>-<slug>.ps1`` in the Scenarios folder, or end its scenario with (after merge), (attended: <why>) or (judged: <what the reader checks>).")
+        }
+        if ($kind -ne 'judged' -and -not (Test-Blank $cells[2]) -and (Test-TestRunnerOnly $cells[2]))
+        {
+            $failures.Add("Acceptance criteria: $label has a verification run that is only a test-runner call: '$($cells[2])'. Run the tool as it ships; put the test in the Regression test column.")
+        }
+        $pass = $cells[4].Trim().TrimEnd('.').Trim()
         if (-not (Test-Blank $pass) -and $pass -match $vague)
         {
-            $failures.Add("Acceptance criteria: $label has a pass condition that names no observable result: '$($cells[3])'.")
+            $failures.Add("Acceptance criteria: $label has a pass condition that names no observable result: '$($cells[4])'.")
         }
     }
 }
@@ -246,10 +282,19 @@ if ($plan -and $null -ne $ids -and $ids.Count -gt 0)
     $pinned = $null
     $withFiles = @{}
     $current = $null
+    $probe = "$($scenarioFolder)AC1-probe.ps1"
     foreach ($line in $plan -split "`n")
     {
         if ($line -match '^\s+Files:\s*(?<files>.*)$')
         {
+            $coversFolder = $scenarioFolder -and @($Matches['files'] -split '[\s,;]+' | ForEach-Object { $_.Trim('`', '(', ')', '"', "'") -replace '^\./', '' } | Where-Object {
+                    $glob = [regex]::Escape($_.TrimEnd('/')).Replace('\*', '.*').Replace('\?', '.')
+                    $_ -and ($_.StartsWith($scenarioFolder) -or [regex]::IsMatch($probe, "^$glob(/.*)?$"))
+                }).Count -gt 0
+            if ($null -ne $current -and $coversFolder)
+            {
+                $failures.Add("Change plan: slice $current names the scenario folder $scenarioFolder in its Files line; no slice may change a frozen scenario.")
+            }
             if ($null -ne $current -and -not (Test-Blank $Matches['files']))
             {
                 $withFiles[$current] = $true

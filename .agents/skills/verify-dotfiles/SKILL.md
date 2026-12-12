@@ -14,6 +14,7 @@ pwsh .agents/skills/verify-dotfiles/verify.ps1 doctor                 # tools, v
 pwsh .agents/skills/verify-dotfiles/verify.ps1 <check> [-Json]        # one check
 pwsh .agents/skills/verify-dotfiles/verify.ps1 pester -Path tests/X.Tests.ps1 [-Json]
 pwsh .agents/skills/verify-dotfiles/verify.ps1 all -Json              # everything, about 5 minutes
+pwsh .agents/skills/verify-dotfiles/verify.ps1 scenarios -Spec <id>-<slug> -Commit <sha> # a spec's frozen scenarios; not part of all
 ```
 
 | Check | Mirrors CI job | Time |
@@ -24,6 +25,7 @@ pwsh .agents/skills/verify-dotfiles/verify.ps1 all -Json              # everythi
 | `shellcheck` | shellcheck (active shell); the file list is read from ci.yml | seconds |
 | `pssa` | PSScriptAnalyzer, run on Linux; CI runs it on Windows | about 20 s |
 | `setup-sh` | setup.sh -m all --dry-run and --clean-backups smokes | seconds |
+| `scenarios` | none: CI never runs a model | seconds; a few minutes and one model run per scenario that drives an agent |
 
 Exit code 0 means every check passed, 1 that one failed and 2 that a tool is missing. With `-Json`, each result carries `Status` (pass, fail or missing), `Detail` (the last lines of output) and `Log` (the full output). Quote the log lines as evidence; do not summarise a failure from memory.
 
@@ -45,8 +47,33 @@ Each area lists where it lives and what proves it works. A test file not named h
 | Claude Code hooks | `claude/` | `tests/no-claude-session-trailer.Tests.ps1`, `tests/statusline-command.Tests.ps1`, `tests/block-*.Tests.ps1`, `tests/warn-*.Tests.ps1` |
 | Codex CLI hooks | `codex/` | `tests/codex-*.Tests.ps1`; `shellcheck` |
 | Pi extensions | `pi/` | `tests/pi-*.Tests.ps1` |
+| Spec template and lint | `ai-agents/skills/formalize-spec/` | `tests/spec-lint.Tests.ps1` |
+| Scenario runner | `verify.ps1 scenarios` | `tests/verify-dotfiles.Tests.ps1` |
 | Agent skills and instructions | `ai-agents/`, `AGENTS.md` | `tests/agent-skills.Tests.ps1`, `tests/installed-skill-projections.Tests.ps1`, `tests/instruction-hierarchy.Tests.ps1`, `tests/public-repo-hygiene.Tests.ps1` |
 | psmux, winget, Windows Terminal | `psmux/`, `winget/`, `windowsterminal/` | `tests/psmux.Tests.ps1`, `tests/winget-packages.Tests.ps1`; Windows behaviour runs only in CI's Windows shards |
+
+## Scenarios
+
+A Scenario is the case that proves one acceptance criterion. Its frozen script `AC<n>-<slug>.ps1`
+lives in `scenarios/<id>-<slug>/`, the spec's folder, with `frozen.sha256`. The script's first line
+is `# Base: red "<regex>"` or `# Base: same`. It takes `-Repo <checkout under test>` and
+`-Out <folder>`, prints its transcript and ends with one `PASS:` or `FAIL:` line.
+
+`/formalize-spec` writes the folder as untracked files and runs it on the base. On approval,
+`/critique-spec` freezes it as the first commit of the build branch. No slice may change it.
+
+`verify.ps1 scenarios -Spec <id>-<slug> -Commit <sha>` is the Scenario runner. It checks the
+folder against `frozen.sha256` and refuses to run, naming the file, when a scenario changed. It
+runs each scenario against a detached worktree of `<sha>`, with its own HOME and temp folder, and
+removes the worktree after. It prints each transcript, then one Evidence row per scenario:
+`| <scenario> | <commit> | <exit code> | <key output> | <PASS, RED or FAIL> |`. The key output
+is the last non-empty line. PASS is exit 0; RED is a non-zero exit whose output matches the `red`
+signature; anything else is FAIL. The runner exits 0 only when every row is PASS.
+
+A scenario that drives a skill starts a headless Claude Code session in a fixture repo, with
+`CLAUDE_CONFIG_DIR` pointing at a scratch config whose `skills/` links to the checkout's
+`ai-agents/skills/`. It needs a signed-in `claude` CLI and costs a model run. CI does not run
+scenarios.
 
 ## Known differences from CI
 
