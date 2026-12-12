@@ -1,5 +1,5 @@
 #!/bin/bash
-# compare.sh [--reps N]: the before-and-after comparison of the factory skills. The old arm runs
+# compare.sh [--reps N | --rejudge]: the before-and-after comparison of the factory skills. The old arm runs
 # the skills at this branch's merge-base with origin/main, the new arm the skills at HEAD. Each
 # run starts from the issue's parent and runs the chain headless: /formalize-spec, /to-change-plan,
 # then the factory-orchestrator, which ends with /to-pullrequest. Both arms get the same issue
@@ -7,12 +7,16 @@
 # hidden checks, grade.sh and one blind judging. Results go to results/compare/<date>/runs.tsv;
 # run compare-report.sh on that folder. A rerun of the same two commits goes on in the folder that
 # holds their runs and skips the runs runs.tsv already holds. The run stops when the ledger passes
-# COMPARE_CAP_USD (default 500).
+# COMPARE_CAP_USD (default 500), and when Claude Code reports its usage limit; a rerun after the
+# reset goes on. --rejudge grades and judges again each finished pair whose judge reply had no
+# scores, from the trees in /home/user/eval-runs, and runs no chain.
 set -uo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
 repo=$(cd "$here/../.." && pwd)
 reps=3
+rejudge=false
 [ "${1:-}" = --reps ] && reps=${2:?--reps needs a number}
+[ "${1:-}" = --rejudge ] && rejudge=true
 cap=${COMPARE_CAP_USD:-500}
 tasks="240 177 143 238"
 declare -A tier=([240]=T1 [177]=T1 [143]=T0 [238]=T0)
@@ -28,6 +32,10 @@ out=
 for dir in "$here"/results/compare/*/; do
     [ "$(cat "$dir/arms.tsv" 2> /dev/null)" = "$arms" ] && out=${dir%/}
 done
+if [ "$rejudge" = true ] && [ -z "$out" ]; then
+    echo "no results folder holds runs of these two commits (arms.tsv: $(tr '\n' ' ' <<< "$arms")); nothing to judge again" >&2
+    exit 2
+fi
 out=${out:-$here/results/compare/$(date +%F)}
 if [ -f "$out/arms.tsv" ] && [ "$(cat "$out/arms.tsv")" != "$arms" ]; then
     echo "$out holds runs of other commits (see its arms.tsv); move it aside first" >&2
@@ -81,6 +89,16 @@ stage_cost() {
         | map(. * 100 | round / 100) | @tsv' "$1"
 }
 
+# limit_hit TRANSCRIPT: true when the session ended on Claude Code's usage limit.
+limit_hit() { jq -Rne '[inputs | fromjson?] | any(.[]; .type == "result" and .is_error == true and ((.result // "") | test("hit your .*limit"; "i")))' "$1" > /dev/null 2>&1; }
+
+# stop_at_limit: exits when a stage or a judging since the last check hit the usage limit.
+stop_at_limit() {
+    [ -f "$work/limit" ] || return 0
+    echo "Stopped: Claude Code hit its usage limit. After it resets, run the same command again, then compare.sh --rejudge if a pair's judge reply has no scores."
+    exit 3
+}
+
 stage_seconds() { jq -Rrn '[inputs | fromjson? | .written_at // empty | sub("\\.[0-9]+Z$"; "Z") | fromdateiso8601] | if length > 1 then last - first else 0 end' "$1"; }
 
 ledger_usd() { awk -F'\t' 'NR > 1 {s += $6} END {printf "%.2f", s}' "$out/ledger.tsv"; }
@@ -93,6 +111,7 @@ run_stage() {
     (cd "$sb" && CLAUDE_CONFIG_DIR=$cfg CLAUDE_CODE_EFFORT_LEVEL=medium CLAUDE_CODE_MAX_SUBAGENT_SPAWN_DEPTH=3 CLAUDE_AUTO_BACKGROUND_TASKS=0 \
         CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS=0 timeout 4h claude "$@" --permission-mode acceptEdits --output-format stream-json --verbose > "$tr" 2> "${tr%.jsonl}.err")
     code=$?
+    limit_hit "$tr" && touch "$work/limit"
     cost=$(stage_cost "$tr")
     printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n' "$t" "$a" "$r" "$s" "$code" "$cost" "$(stage_seconds "$tr")" "$tr" >> "$out/ledger.tsv"
 }
@@ -164,8 +183,9 @@ grade_pair() {
     done
     jt=$out/judge/$t-$r.jsonl
     claude --model opus -p "Read $tools/judge.md and follow it, with JUDGE_DIR=$j, X_TREE=$j/X-tree and Y_TREE=$j/Y-tree. Also read X-hidden.txt and Y-hidden.txt, the frozen real-run checks for each candidate, and X-pr.md and Y-pr.md, each candidate's PR body. Add two fields to each candidate's object: \"escaped\", the number of defects that escaped: each failing hidden check or hidden test (not one that fails only on a name the candidate chose differently) and each HIGH or MED introduced problem, one root cause counted once; and \"false_pass\", the number of evidence rows in its PR body that report a pass for behaviour a failing hidden check or hidden test covers. Reply with only the JSON." \
-        --output-format stream-json --verbose > "$jt" 2> "$out/judge/$t-$r.err"
+        --permission-mode auto --output-format stream-json --verbose > "$jt" 2> "$out/judge/$t-$r.err"
     code=$?
+    limit_hit "$jt" && touch "$work/limit"
     printf '%s\tpair\t%s\tjudge\t%s\t%s\t%s\t%s\n' "$t" "$r" "$code" "$(stage_cost "$jt")" "$(stage_seconds "$jt")" "$jt" >> "$out/ledger.tsv"
     jq -rs '[.[] | select(.type == "result")] | last | .result // ""' "$jt" > "$out/judge/$t-$r.json"
     cp "$runs/key-$t.txt" "$out/judge/$t-$r-key.txt"
@@ -193,6 +213,26 @@ grade_pair() {
     done
 }
 
+# judged_outcome TASK ARM REP: the arm's outcome and note as run_arm printed them, from runs.tsv;
+# a row whose judge reply had no scores was shipped.
+judged_outcome() {
+    awk -F'\t' -v t="$1" -v a="$2" -v r="$3" '$1 == t && $2 == a && $3 == r {
+        if ($5 ~ /^the judge reply has no /) printf "shipped\t"; else printf "%s\t%s", $4, $5 }' "$out/runs.tsv"
+}
+
+if [ "$rejudge" = true ]; then
+    awk -F'\t' 'NR > 1 && $5 ~ /^the judge reply has no / {print $1 "\t" $3}' "$out/runs.tsv" | sort -u > "$work/rejudge.tsv"
+    while IFS=$'\t' read -r t r; do
+        o=$(judged_outcome "$t" old "$r") n=$(judged_outcome "$t" new "$r")
+        awk -F'\t' -v t="$t" -v r="$r" '!($1 == t && $3 == r)' "$out/runs.tsv" > "$work/runs.tsv" && mv "$work/runs.tsv" "$out/runs.tsv"
+        echo "#$t rep $r: judging again"
+        grade_pair "$t" "$r" "$o" "$n"
+        stop_at_limit
+    done < "$work/rejudge.tsv"
+    echo "Judged again: $(wc -l < "$work/rejudge.tsv") pairs. Next: bash $here/compare-report.sh $out"
+    exit 0
+fi
+
 for t in $tasks; do
     merge=$(awk -v t="$t" '$1 == t {print $3}' "$tools/issues.tsv")
     [ -d "$runs/grades/$t-ref" ] || { "$tools/make-ref.sh" "$t" "$merge" && "$tools/grade.sh" "$t-ref" "$merge"; } > /dev/null 2>&1
@@ -206,8 +246,11 @@ for t in $tasks; do
         awk -F'\t' -v OFS='\t' -v t="$t" -v r="$r" 'NR > 1 && $1 == t && $3 == r && $4 !~ /^aborted-/ {$4 = "aborted-" $4} {print}' \
             "$out/ledger.tsv" > "$work/ledger.tsv" && mv "$work/ledger.tsv" "$out/ledger.tsv"
         echo "#$t rep $r: old arm"; o=$(run_arm "$t" old "$r")
+        stop_at_limit
         echo "#$t rep $r: new arm"; n=$(run_arm "$t" new "$r")
+        stop_at_limit
         grade_pair "$t" "$r" "$o" "$n"
+        stop_at_limit
         echo "#$t rep $r: old $o | new $n | ledger \$$(ledger_usd)"
     done
 done
