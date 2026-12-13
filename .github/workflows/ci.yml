@@ -3,8 +3,8 @@ name: CI
 on:
   push:
     branches: [main]
+  # Run the same checks for stacked PRs that target a feature branch.
   pull_request:
-    branches: [main]
 
 permissions:
   contents: read
@@ -87,10 +87,27 @@ jobs:
       # Neovim is not on the runner images, and tests/nvim-statusline.Tests.ps1 fails without
       # it. The pin matches the version the bars were developed on, because statusline and
       # vim.pack behaviour can change between releases.
-      - uses: rhysd/action-setup-vim@v1.6.1
-        with:
-          neovim: true
-          version: v0.12.6
+      - name: Install Neovim on Windows
+        env:
+          NEOVIM_VERSION: v0.12.6
+          NEOVIM_SHA256: 4e12b7103b601ffc8f25954b4da100f339faa73dccb69a5b135e897fa3d893ed
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $installDir = Join-Path $env:RUNNER_TEMP "nvim-$env:NEOVIM_VERSION"
+          $archive = "$installDir.zip"
+          $uri = "https://github.com/neovim/neovim/releases/download/$env:NEOVIM_VERSION/nvim-win64.zip"
+          Invoke-WebRequest -Uri $uri -OutFile $archive
+          if ((Get-FileHash -LiteralPath $archive -Algorithm SHA256).Hash -ne $env:NEOVIM_SHA256) {
+            throw 'The Neovim archive does not match its pinned SHA256.'
+          }
+
+          # Use PowerShell's ZIP extractor so this job does not depend on unzip in PATH.
+          Expand-Archive -LiteralPath $archive -DestinationPath $installDir
+          $bin = Join-Path $installDir 'nvim-win64/bin'
+          if (-not (Test-Path -LiteralPath (Join-Path $bin 'nvim.exe') -PathType Leaf)) {
+            throw "Neovim executable not found in $bin."
+          }
+          Add-Content -LiteralPath $env:GITHUB_PATH -Value $bin -Encoding utf8
 
       - name: Pester (tests/, shard ${{ matrix.shard }} of 4)
         run: ./.github/scripts/Invoke-PesterShard.ps1 -Platform Windows -Shard ${{ matrix.shard }} -Count 4
