@@ -18,17 +18,9 @@ param([switch] $DryRun)
 
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
-
-function Install-WingetPackage ([string]$Id, [string]$Source)
-{
-    if ($DryRun)
-    {
-        Write-Host "[DRY RUN] winget install --id $Id --source $Source" -ForegroundColor Cyan
-        return
-    }
-    Write-Host "Installing $Id..." -ForegroundColor Cyan
-    winget install --id $Id --source $Source --silent --accept-package-agreements --accept-source-agreements
-}
+# Collect native failures even when the caller has enabled automatic native command errors.
+$PSNativeCommandUseErrorActionPreference = $false
+$noApplicableUpdate = 0x8A15002B # WinGet reports this when the installed package is up to date.
 
 $listPath = Join-Path $PSScriptRoot 'packages.json'
 if (-not (Test-Path -LiteralPath $listPath))
@@ -44,6 +36,7 @@ if ($sources.Count -eq 0)
 
 if ($DryRun) { Write-Host 'DRY RUN — no packages will be installed.' -ForegroundColor Yellow }
 
+$failures = [System.Collections.Generic.List[string]]::new()
 foreach ($source in $sources)
 {
     [string]$sourceName = $source.SourceDetails.Name
@@ -51,8 +44,26 @@ foreach ($source in $sources)
     Write-Host "`n=== $sourceName ($($packages.Count) packages) ===" -ForegroundColor Green
     foreach ($package in $packages)
     {
-        Install-WingetPackage -Id $package.PackageIdentifier -Source $sourceName
+        [string]$id = $package.PackageIdentifier
+        if ($DryRun)
+        {
+            Write-Host "[DRY RUN] winget install --id $id --source $sourceName" -ForegroundColor Cyan
+            continue
+        }
+
+        Write-Host "Installing $id..." -ForegroundColor Cyan
+        winget install --id $id --source $sourceName --silent --accept-package-agreements --accept-source-agreements
+        $code = $LASTEXITCODE
+        if ($code -ne 0 -and $code -ne $noApplicableUpdate)
+        {
+            $failures.Add("$id ($sourceName, exit $code)")
+        }
     }
+}
+
+if ($failures.Count -gt 0)
+{
+    throw "WinGet failed for $($failures.Count) package(s): $($failures -join '; ')"
 }
 
 Write-Host "`nDone." -ForegroundColor Green

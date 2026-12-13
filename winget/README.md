@@ -23,6 +23,8 @@ each package from the source the file names; `winget import` takes the same file
 
 For a package that is already installed, winget upgrades it when a newer version
 exists, and otherwise reports that no upgrade is available.
+If an install fails, the script tries the remaining packages, then lists the
+failures and exits with an error.
 
 ### winget import (JSON)
 
