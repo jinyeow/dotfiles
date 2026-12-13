@@ -228,7 +228,7 @@ $runners = [ordered]@{
             $failed = 0
             $scratchHome = Join-Path $logDir 'setup-home'
             New-Item -ItemType Directory -Path $scratchHome | Out-Null
-            & env "HOME=$scratchHome" "XDG_CONFIG_HOME=$scratchHome/.config" bash (Join-Path $repo 'setup.sh') -m all --dry-run
+            & env "HOME=$scratchHome" "XDG_CONFIG_HOME=$scratchHome/.config" (Join-Path $repo 'setup.sh') -m all --dry-run
             if ($LASTEXITCODE -ne 0) { "setup.sh -m all --dry-run exited $LASTEXITCODE"; $failed++ }
 
             $backupHome = Join-Path $logDir 'backup-home'
@@ -238,7 +238,7 @@ $runners = [ordered]@{
             New-Item -ItemType File -Path $older | Out-Null
             (Get-Item -LiteralPath $older -Force).LastWriteTime = (Get-Date).AddSeconds(-5)
             New-Item -ItemType File -Path $newer | Out-Null
-            $out = & env "HOME=$backupHome" bash (Join-Path $repo 'setup.sh') --clean-backups --keep-backups 1 | Out-String
+            $out = & env "HOME=$backupHome" (Join-Path $repo 'setup.sh') --clean-backups --keep-backups 1 | Out-String
             $out
             if ($out -notmatch 'Removed \(count\)') { 'expected --clean-backups to report a removed backup'; $failed++ }
             if (Test-Path -LiteralPath $older) { 'the older backup should have been removed'; $failed++ }

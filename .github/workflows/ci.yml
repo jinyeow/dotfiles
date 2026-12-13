@@ -175,11 +175,9 @@ jobs:
         run: |
           set -euo pipefail
           scratch_home="$(mktemp -d)"
-          # Invoked via `bash`, not `./setup.sh`: the file is tracked non-executable (100644)
-          # in git, so a fresh checkout would hit "Permission denied" on a direct exec.
           # The runner sets XDG_CONFIG_HOME, which setup.sh prefers over $HOME/.config, so
           # point it into the scratch home too.
-          HOME="$scratch_home" XDG_CONFIG_HOME="$scratch_home/.config" bash setup.sh -m all --dry-run
+          HOME="$scratch_home" XDG_CONFIG_HOME="$scratch_home/.config" ./setup.sh -m all --dry-run
           echo "setup.sh -m all --dry-run: exit 0, no changes made to $scratch_home"
 
       - name: setup.sh --clean-backups smoke
@@ -193,7 +191,7 @@ jobs:
           touch "$scratch_home/.gitconfig.bak.20200101_010101"
           sleep 1
           touch "$scratch_home/.gitconfig.bak.20200101_020202"
-          out="$(HOME="$scratch_home" bash setup.sh --clean-backups --keep-backups 1)"
+          out="$(HOME="$scratch_home" ./setup.sh --clean-backups --keep-backups 1)"
           echo "$out"
           echo "$out" | grep -q 'Removed (count)' || {
             echo "expected --clean-backups to detect and remove a seeded .bak file"
