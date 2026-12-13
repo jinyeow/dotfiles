@@ -30,4 +30,39 @@ Describe 'winget/packages.ps1' {
         Compare-Object -ReferenceObject ($expected | Sort-Object) -DifferenceObject ($planned | Sort-Object) | Should -BeNullOrEmpty
         $planned.Count | Should -Be $expected.Count -Because 'each package is installed once'
     }
+
+    It 'reports failed installs after trying all packages and accepts an up-to-date package' {
+        $fixture = Join-Path $TestDrive 'packages.ps1'
+        Copy-Item -LiteralPath $script:ScriptPath -Destination $fixture
+        @{
+            Sources = @(
+                @{
+                    SourceDetails = @{ Name = 'test-source' }
+                    Packages = @(
+                        @{ PackageIdentifier = 'Test.Broken' }
+                        @{ PackageIdentifier = 'Test.Current' }
+                        @{ PackageIdentifier = 'Test.Unavailable' }
+                        @{ PackageIdentifier = 'Test.Success' }
+                    )
+                }
+            )
+        } | ConvertTo-Json -Depth 5 | Set-Content -LiteralPath (Join-Path $TestDrive 'packages.json')
+
+        $attempted = [System.Collections.Generic.List[string]]::new()
+        $codes = @{
+            'Test.Broken' = 1
+            'Test.Current' = 0x8A15002B
+            'Test.Unavailable' = 2
+            'Test.Success' = 0
+        }
+        function winget
+        {
+            $id = $args[2]
+            $attempted.Add($id)
+            Set-Variable -Name LASTEXITCODE -Scope 1 -Value $codes[$id]
+        }
+
+        { & $fixture } | Should -Throw '*Test.Broken (test-source, exit 1); Test.Unavailable (test-source, exit 2)*'
+        ($attempted -join ', ') | Should -Be 'Test.Broken, Test.Current, Test.Unavailable, Test.Success'
+    }
 }
