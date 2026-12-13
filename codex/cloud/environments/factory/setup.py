@@ -5,6 +5,7 @@ import argparse
 import json
 import os
 from pathlib import Path
+import re
 import tempfile
 import tomllib
 
@@ -18,7 +19,28 @@ def skill_sources(root):
     return skills
 
 
-def config_with_factory(current, source, instructions):
+def config_with_findings_store(current, existing, store):
+    sandbox = existing.get("sandbox_workspace_write", {})
+    roots = sandbox.get("writable_roots")
+    if roots is not None:
+        if any(Path(root).expanduser().resolve() == store for root in roots):
+            return current
+        raise ValueError(f"Add {store} to sandbox_workspace_write.writable_roots in config.toml")
+
+    setting = f"writable_roots = [{json.dumps(str(store), ensure_ascii=False)}]"
+    if "sandbox_workspace_write" not in existing:
+        return current.rstrip() + f"\n\n[sandbox_workspace_write]\n{setting}\n"
+
+    header = re.search(r"(?m)^\s*\[sandbox_workspace_write\][^\S\n]*(?:#[^\n]*)?$", current)
+    if header:
+        updated = current[:header.end()] + "\n" + setting + current[header.end():]
+        expected = {**existing, "sandbox_workspace_write": {**sandbox, "writable_roots": [str(store)]}}
+        if tomllib.loads(updated) == expected:
+            return updated
+    raise ValueError(f"Add {store} to sandbox_workspace_write.writable_roots in config.toml")
+
+
+def config_with_factory(current, source, instructions, store):
     existing = tomllib.loads(current)
     defaults = tomllib.loads(source)
     minimum = max(defaults["project_doc_max_bytes"], instructions.stat().st_size)
@@ -37,6 +59,7 @@ def config_with_factory(current, source, instructions):
             continue
         description = json.dumps(role["description"], ensure_ascii=False)
         current = current.rstrip() + f"\n\n[agents.{name}]\ndescription = {description}\n"
+    current = config_with_findings_store(current, tomllib.loads(current), store)
     tomllib.loads(current)
     return current
 
@@ -75,9 +98,15 @@ def install(root, destination):
     if config.is_symlink():
         raise ValueError(f"Resolve the linked config before installing: {config}")
     original = config.read_text(encoding="utf-8") if config.exists() else ""
-    updated = config_with_factory(original, (root / "codex/config.toml").read_text(), instructions)
+    store = destination / "findings-store"
+    if store.is_symlink():
+        raise ValueError(f"Use a real directory for the findings store: {store}")
+    updated = config_with_factory(original, (root / "codex/config.toml").read_text(), instructions, store)
 
-    destination.mkdir(parents=True, exist_ok=True)
+    store.mkdir(mode=0o700, parents=True, exist_ok=True)
+    # Check that the directory is writable by the user running setup.
+    with tempfile.TemporaryFile(dir=store):
+        pass
     for target, source in links.items():
         target.parent.mkdir(parents=True, exist_ok=True)
         if not target.is_symlink():
@@ -85,7 +114,7 @@ def install(root, destination):
     if updated != original:
         write_config(config, updated)
     print(f"Installed AGENTS.md, AGENTS.d, {len(skills) - ('_shared' in skills)} skills, "
-          f"and the reviewer and fixer roles in {destination}")
+          f"the reviewer and fixer roles, and the findings store in {destination}")
 
 
 def main():

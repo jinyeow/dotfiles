@@ -17,6 +17,12 @@ An existing file or role with a conflicting definition stops the install and
 prints its location. Re-running from the same checkout is safe. Keep the checkout
 available because the installed links point into it.
 
+The installer creates `findings-store/` in the Codex configuration directory
+and grants that directory to Codex CLI sessions using `workspace-write`. If
+you already configure `sandbox_workspace_write.writable_roots`, add the printed
+findings store path alongside your existing entries and rerun setup. A managed
+environment still needs to allow writes there in its own permission policy.
+
 Start a fresh Codex session to load the files. The Markdown agents in
 `ai-agents/agents/` use Claude Code's agent and hook format. The Codex reviewer
 and fixer roles come from `codex/config.toml`. The reviewer description guides
