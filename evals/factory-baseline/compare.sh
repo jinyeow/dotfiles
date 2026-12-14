@@ -214,19 +214,22 @@ grade_pair() {
 }
 
 # judged_outcome TASK ARM REP: the arm's outcome and note as run_arm printed them, from runs.tsv;
-# a row whose judge reply had no scores was shipped.
+# a row whose judge reply had no scores was shipped. The first row counts, since an interrupted
+# --rejudge can leave the new rows after the old ones.
 judged_outcome() {
     awk -F'\t' -v t="$1" -v a="$2" -v r="$3" '$1 == t && $2 == a && $3 == r {
-        if ($5 ~ /^the judge reply has no /) printf "shipped\t"; else printf "%s\t%s", $4, $5 }' "$out/runs.tsv"
+        if ($5 ~ /^the judge reply has no /) printf "shipped\t"; else printf "%s\t%s", $4, $5; exit }' "$out/runs.tsv"
 }
 
 if [ "$rejudge" = true ]; then
     awk -F'\t' 'NR > 1 && $5 ~ /^the judge reply has no / {print $1 "\t" $3}' "$out/runs.tsv" | sort -u > "$work/rejudge.tsv"
     while IFS=$'\t' read -r t r; do
         o=$(judged_outcome "$t" old "$r") n=$(judged_outcome "$t" new "$r")
-        awk -F'\t' -v t="$t" -v r="$r" '!($1 == t && $3 == r)' "$out/runs.tsv" > "$work/runs.tsv" && mv "$work/runs.tsv" "$out/runs.tsv"
+        awk -F'\t' -v t="$t" -v r="$r" '$1 == t && $3 == r' "$out/runs.tsv" > "$work/old-rows.tsv"
         echo "#$t rep $r: judging again"
         grade_pair "$t" "$r" "$o" "$n"
+        awk 'NR == FNR {drop[$0]++; next} ($0 in drop) && drop[$0]-- > 0 {next} {print}' \
+            "$work/old-rows.tsv" "$out/runs.tsv" > "$work/runs.tsv" && mv "$work/runs.tsv" "$out/runs.tsv"
         stop_at_limit
     done < "$work/rejudge.tsv"
     echo "Judged again: $(wc -l < "$work/rejudge.tsv") pairs. Next: bash $here/compare-report.sh $out"
