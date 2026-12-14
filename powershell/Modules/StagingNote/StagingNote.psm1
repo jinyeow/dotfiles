@@ -61,7 +61,10 @@ function Add-StagingNote
     }
     end
     {
-        [string]$content = if ($items.Count) { $items | Out-String } else { Get-Clipboard -Raw }
+        # With no console (width -1), Out-String renders objects as blank lines.
+        $width = $Host.UI.RawUI.BufferSize.Width
+        if ($width -le 0) { $width = 120 }
+        [string]$content = if ($items.Count) { $items | Out-String -Width $width } else { Get-Clipboard -Raw }
         $content = ($content -replace "`r`n?", "`n").Trim("`n")
         if (-not $content.Trim())
         {
