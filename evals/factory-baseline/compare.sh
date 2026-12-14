@@ -93,7 +93,7 @@ stage_cost() {
 
 # account_blocked TRANSCRIPT: true when the session ended on Claude Code's usage limit or a failed
 # sign-in, which no rerun of the same pair gets past until the account is fixed.
-account_blocked() { jq -Rne '[inputs | fromjson?] | any(.[]; .type == "result" and .is_error == true and ((.result // "") | test("hit your .*limit|failed to authenticate"; "i")))' "$1" > /dev/null 2>&1; }
+account_blocked() { jq -Rne '[inputs | fromjson?] | any(.[]; .type == "result" and .is_error == true and ((.result // "") | test("hit your .*limit|failed to authenticate|oauth session expired|could not be refreshed|run /login"; "i")))' "$1" > /dev/null 2>&1; }
 
 # stop_if_blocked: exits when a stage or a judging since the last check was blocked by the account.
 stop_if_blocked() {
