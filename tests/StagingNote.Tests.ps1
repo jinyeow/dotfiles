@@ -72,7 +72,7 @@ Describe 'Add-StagingNote' {
 
     It 'formats piped objects the way the console shows them' {
         [IO.File]::WriteAllText($script:dailyFile, '')
-        $expected = ([pscustomobject]@{ Name = 'alpha'; Size = 1 } | Out-String).Trim() -replace "`r`n", "`n"
+        $expected = ([pscustomobject]@{ Name = 'alpha'; Size = 1 } | Out-String -Width 120).Trim() -replace "`r`n", "`n"
 
         [pscustomobject]@{ Name = 'alpha'; Size = 1 } | Add-StagingNote 'objects'
 
