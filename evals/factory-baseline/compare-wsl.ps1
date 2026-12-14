@@ -101,8 +101,8 @@ branch=$1 reps=$2
 repo=/home/user/dotfiles
 here=$repo/evals/factory-baseline
 
-if [ ! -f "$HOME/.claude/.credentials.json" ]; then
-    echo "Claude Code is not signed in inside WSL. Open WSL, run 'claude', sign in with /login, quit, then run this script again." >&2
+if [ -z "${CLAUDE_CODE_OAUTH_TOKEN:-}" ] && [ ! -f "$HOME/.claude/.credentials.json" ]; then
+    echo "Claude Code is not signed in inside WSL. Set CLAUDE_CODE_OAUTH_TOKEN to a 'claude setup-token' token, or open WSL, run 'claude', sign in with /login and quit; then run this script again." >&2
     exit 3
 fi
 

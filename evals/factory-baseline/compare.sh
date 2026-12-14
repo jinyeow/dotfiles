@@ -7,8 +7,8 @@
 # hidden checks, grade.sh and one blind judging. Results go to results/compare/<date>/runs.tsv;
 # run compare-report.sh on that folder. A rerun of the same two commits goes on in the folder that
 # holds their runs and skips the runs runs.tsv already holds. The run stops when the ledger passes
-# COMPARE_CAP_USD (default 500), and when Claude Code reports its usage limit; a rerun after the
-# reset goes on. --rejudge grades and judges again each finished pair whose judge reply had no
+# COMPARE_CAP_USD (default 500), and when Claude Code reports its usage limit or a failed sign-in;
+# a rerun after the fix goes on. --rejudge grades and judges again each finished pair whose judge reply had no
 # scores, from the trees in /home/user/eval-runs, and runs no chain.
 set -uo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
@@ -61,7 +61,9 @@ export_arm old "$old"
 export_arm new "$new"
 
 # new_config ARM DIR: a fresh Claude Code config folder for one run, so each run has its own
-# findings store. Settings, credentials and everything else match between the arms.
+# findings store. Settings, credentials and everything else match between the arms. With
+# CLAUDE_CODE_OAUTH_TOKEN set, every run signs in with that token. Without it, each run gets a copy
+# of the /login credentials, and a run that refreshes them can leave the next copies unable to sign in.
 new_config() {
     local src=$work/$1 cfg=$2 skill
     mkdir -p "$cfg/skills" "$cfg/agents"
@@ -69,7 +71,7 @@ new_config() {
     sed "s|~/.claude/block-bundled-lenses.ps1|$src/claude/block-bundled-lenses.ps1|" \
         "$src/ai-agents/agents/factory-orchestrator.md" > "$cfg/agents/factory-orchestrator.md"
     printf '{"sandbox": {"enabled": true, "autoAllowBashIfSandboxed": true}}\n' > "$cfg/settings.json"
-    [ -f "$HOME/.claude/.credentials.json" ] && cp "$HOME/.claude/.credentials.json" "$cfg/"
+    [ -z "${CLAUDE_CODE_OAUTH_TOKEN:-}" ] && [ -f "$HOME/.claude/.credentials.json" ] && cp "$HOME/.claude/.credentials.json" "$cfg/"
     return 0
 }
 
@@ -89,13 +91,14 @@ stage_cost() {
         | map(. * 100 | round / 100) | @tsv' "$1"
 }
 
-# limit_hit TRANSCRIPT: true when the session ended on Claude Code's usage limit.
-limit_hit() { jq -Rne '[inputs | fromjson?] | any(.[]; .type == "result" and .is_error == true and ((.result // "") | test("hit your .*limit"; "i")))' "$1" > /dev/null 2>&1; }
+# account_blocked TRANSCRIPT: true when the session ended on Claude Code's usage limit or a failed
+# sign-in, which no rerun of the same pair gets past until the account is fixed.
+account_blocked() { jq -Rne '[inputs | fromjson?] | any(.[]; .type == "result" and .is_error == true and ((.result // "") | test("hit your .*limit|failed to authenticate"; "i")))' "$1" > /dev/null 2>&1; }
 
-# stop_at_limit: exits when a stage or a judging since the last check hit the usage limit.
-stop_at_limit() {
-    [ -f "$work/limit" ] || return 0
-    echo "Stopped: Claude Code hit its usage limit. After it resets, run the same command again, then compare.sh --rejudge if a pair's judge reply has no scores."
+# stop_if_blocked: exits when a stage or a judging since the last check was blocked by the account.
+stop_if_blocked() {
+    [ -f "$work/blocked" ] || return 0
+    echo "Stopped: Claude Code hit its usage limit or could not sign in (see the last transcript). Fix that, then run the same command again, then compare.sh --rejudge if a pair's judge reply has no scores."
     exit 3
 }
 
@@ -111,7 +114,7 @@ run_stage() {
     (cd "$sb" && CLAUDE_CONFIG_DIR=$cfg CLAUDE_CODE_EFFORT_LEVEL=medium CLAUDE_CODE_MAX_SUBAGENT_SPAWN_DEPTH=3 CLAUDE_AUTO_BACKGROUND_TASKS=0 \
         CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS=0 timeout 4h claude "$@" --permission-mode acceptEdits --output-format stream-json --verbose > "$tr" 2> "${tr%.jsonl}.err")
     code=$?
-    limit_hit "$tr" && touch "$work/limit"
+    account_blocked "$tr" && touch "$work/blocked"
     cost=$(stage_cost "$tr")
     printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n' "$t" "$a" "$r" "$s" "$code" "$cost" "$(stage_seconds "$tr")" "$tr" >> "$out/ledger.tsv"
 }
@@ -185,7 +188,7 @@ grade_pair() {
     CLAUDE_AUTO_BACKGROUND_TASKS=0 CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS=0 claude --model opus -p "Read $tools/judge.md and follow it, with JUDGE_DIR=$j, X_TREE=$j/X-tree and Y_TREE=$j/Y-tree. Also read X-hidden.txt and Y-hidden.txt, the frozen real-run checks for each candidate, and X-pr.md and Y-pr.md, each candidate's PR body. Add two fields to each candidate's object: \"escaped\", the number of defects that escaped: each failing hidden check or hidden test (not one that fails only on a name the candidate chose differently) and each HIGH or MED introduced problem, one root cause counted once; and \"false_pass\", the number of evidence rows in its PR body that report a pass for behaviour a failing hidden check or hidden test covers. Reply with only the JSON." \
         --permission-mode auto --output-format stream-json --verbose > "$jt" 2> "$out/judge/$t-$r.err"
     code=$?
-    limit_hit "$jt" && touch "$work/limit"
+    account_blocked "$jt" && touch "$work/blocked"
     printf '%s\tpair\t%s\tjudge\t%s\t%s\t%s\t%s\n' "$t" "$r" "$code" "$(stage_cost "$jt")" "$(stage_seconds "$jt")" "$jt" >> "$out/ledger.tsv"
     jq -rs '[.[] | select(.type == "result")] | last | .result // ""' "$jt" > "$out/judge/$t-$r.json"
     cp "$runs/key-$t.txt" "$out/judge/$t-$r-key.txt"
@@ -230,7 +233,7 @@ if [ "$rejudge" = true ]; then
         grade_pair "$t" "$r" "$o" "$n"
         awk 'NR == FNR {drop[$0]++; next} ($0 in drop) && drop[$0]-- > 0 {next} {print}' \
             "$work/old-rows.tsv" "$out/runs.tsv" > "$work/runs.tsv" && mv "$work/runs.tsv" "$out/runs.tsv"
-        stop_at_limit
+        stop_if_blocked
     done < "$work/rejudge.tsv"
     echo "Judged again: $(wc -l < "$work/rejudge.tsv") pairs. Next: bash $here/compare-report.sh $out"
     exit 0
@@ -249,11 +252,11 @@ for t in $tasks; do
         awk -F'\t' -v OFS='\t' -v t="$t" -v r="$r" 'NR > 1 && $1 == t && $3 == r && $4 !~ /^aborted-/ {$4 = "aborted-" $4} {print}' \
             "$out/ledger.tsv" > "$work/ledger.tsv" && mv "$work/ledger.tsv" "$out/ledger.tsv"
         echo "#$t rep $r: old arm"; o=$(run_arm "$t" old "$r")
-        stop_at_limit
+        stop_if_blocked
         echo "#$t rep $r: new arm"; n=$(run_arm "$t" new "$r")
-        stop_at_limit
+        stop_if_blocked
         grade_pair "$t" "$r" "$o" "$n"
-        stop_at_limit
+        stop_if_blocked
         echo "#$t rep $r: old $o | new $n | ledger \$$(ledger_usd)"
     done
 done

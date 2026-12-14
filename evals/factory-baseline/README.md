@@ -91,16 +91,20 @@ copy without the signing keys.
    `COMPARE_CAP_USD` (default 500). A rerun of the same two commits goes on in the folder whose
    `arms.tsv` names them and skips the runs `runs.tsv` already holds. Ledger rows of a pair that
    stopped before its `runs.tsv` rows get an `aborted-` stage prefix: the cap counts them, the
-   run's cost does not. It also stops, with exit 3, when Claude Code reports its usage limit:
-   run it again after the reset.
+   run's cost does not. It also stops, with exit 3, when Claude Code reports its usage limit or a
+   failed sign-in: run it again after the reset or the new sign-in.
 3. `bash evals/factory-baseline/compare.sh --rejudge`, when a run has a pair whose judge reply has
    no scores. It grades and judges each such pair again from its trees in `/home/user/eval-runs`
    and runs no chain.
 4. `bash evals/factory-baseline/compare-report.sh evals/factory-baseline/results/compare/<date>`
 
 On Windows, `pwsh evals/factory-baseline/compare-wsl.ps1 -Branch <branch>` installs these tools in a
-WSL 2 Ubuntu distro and runs steps 1, 2 and 4 there. Sign in to Claude Code inside WSL first. A
-rerun skips the steps that are done.
+WSL 2 Ubuntu distro and runs steps 1, 2 and 4 there. A rerun skips the steps that are done.
+
+Sign the runs in with a long-lived token: run `claude setup-token` and set `CLAUDE_CODE_OAUTH_TOKEN`
+to the token it prints (from Windows, also set `WSLENV=CLAUDE_CODE_OAUTH_TOKEN/u` so WSL gets it).
+Without it, each run copies the `/login` credentials, and once one run refreshes them, the later
+runs fail with "OAuth session expired and could not be refreshed".
 
 Git ignores `transcripts/` and the judge transcripts; the TSV files and `report.md` are tracked.
 `plan.tsv` lists the planned runs; the report names each planned run with no `runs.tsv` row as
