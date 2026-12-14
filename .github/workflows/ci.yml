@@ -86,11 +86,16 @@ jobs:
 
       # Neovim is not on the runner images, and tests/nvim-statusline.Tests.ps1 fails without
       # it. The pin matches the version the bars were developed on, because statusline and
-      # vim.pack behaviour can change between releases.
-      - uses: rhysd/action-setup-vim@v1.6.1
-        with:
-          neovim: true
-          version: v0.12.6
+      # vim.pack behaviour can change between releases. It is installed by hand because
+      # rhysd/action-setup-vim needs unzip, which the Windows image no longer ships.
+      - name: Install Neovim v0.12.6
+        run: |
+          $zip = Join-Path $env:RUNNER_TEMP 'nvim-win64.zip'
+          Invoke-WebRequest -Uri 'https://github.com/neovim/neovim/releases/download/v0.12.6/nvim-win64.zip' -OutFile $zip
+          Expand-Archive -LiteralPath $zip -DestinationPath $env:RUNNER_TEMP
+          $bin = Join-Path $env:RUNNER_TEMP 'nvim-win64/bin'
+          Add-Content -LiteralPath $env:GITHUB_PATH -Value $bin
+          & (Join-Path $bin 'nvim.exe') --version
 
       - name: Pester (tests/, shard ${{ matrix.shard }} of 4)
         run: ./.github/scripts/Invoke-PesterShard.ps1 -Platform Windows -Shard ${{ matrix.shard }} -Count 4
