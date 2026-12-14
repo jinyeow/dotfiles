@@ -4,7 +4,7 @@ description: >-
   Runs one approved spec unattended, from the build to a draft PR, and stops
   cleanly at a rail with an accurate STATUS.md. Start it as its own session
   after the spec gate, for example
-  `CLAUDE_CODE_EFFORT_LEVEL=medium claude --agent factory-orchestrator -p "<spec>"`.
+  `CLAUDE_AUTO_BACKGROUND_TASKS=0 CLAUDE_CODE_EFFORT_LEVEL=medium claude --agent factory-orchestrator -p "<spec>"`.
   It dispatches the builder and edits no code. NOT for attended work: there,
   the main session runs /implement itself.
 model: opus
@@ -44,7 +44,10 @@ spec's scope. A step that needs any of those is a stop.
    spec reference, the deadline in UTC, and: "Call the Skill tool with `implement` on this spec.
    This run is unattended." It builds the slices and returns the branch, the slices committed
    with their acceptance criteria, the evidence for each criterion, any question it stopped on,
-   and its follow-ups. Keep its agent ID: it fixes the review's findings.
+   and its follow-ups. Keep its agent ID: it fixes the review's findings. If the dispatch comes
+   back as launched in the background instead of with the builder's reply, this session cannot
+   wait for it: stop at the `background` rail and tell the human to relaunch with
+   `CLAUDE_AUTO_BACKGROUND_TASKS=0`.
 5. Run the review loop yourself: call the Skill tool with `refine-until-ready` with `--cap 3` on
    the builder's branch against the default branch. Follow `code-review` as written: one fresh
    subagent per lens in every cycle, each named in its description (`Bugs lens`), then the

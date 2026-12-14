@@ -30,7 +30,7 @@ unattended run on one eval issue completes, or stops cleanly at a rail with an a
 4. Start the run in the sandbox:
 
    ```sh
-   CLAUDE_CODE_EFFORT_LEVEL=medium claude --agent factory-orchestrator \
+   CLAUDE_AUTO_BACKGROUND_TASKS=0 CLAUDE_CODE_EFFORT_LEVEL=medium claude --agent factory-orchestrator \
      -p "Run the approved spec at .agents/runs/238/spec.md. ..." \
      --permission-mode dontAsk --allowedTools Agent Skill Read Glob Grep Write Edit \
      "Bash(git:*)" "Bash(pwsh:*)" "Bash(cd:*)" ... \
