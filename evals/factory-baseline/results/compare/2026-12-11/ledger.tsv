@@ -1,0 +1,3 @@
+task	arm	rep	stage	exit	usd	usd_verify	unpriced_tokens	seconds	transcript
+240	old	1	aborted-formalize	0	1.56	0	0	230	/home/user/dotfiles/evals/factory-baseline/results/compare/2026-12-11/transcripts/240-old-1/formalize.jsonl
+240	old	1	aborted-plan	0	0.32	0	0	30	/home/user/dotfiles/evals/factory-baseline/results/compare/2026-12-11/transcripts/240-old-1/plan.jsonl

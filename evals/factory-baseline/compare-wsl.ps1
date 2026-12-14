@@ -8,8 +8,8 @@
     in a WSL 2 Ubuntu distro. The script:
       1. checks that the distro exists and runs WSL 2;
       2. installs the tools as root: git 2.54 or later, jq, shellcheck, PowerShell with Pester 5.5
-         and PSScriptAnalyzer 1.25.0, Node 22, bubblewrap, socat, Neovim 0.12.6, stylua 2.5.2 and the
-         Claude Code CLI;
+         and PSScriptAnalyzer 1.25.0, Node 22, bubblewrap, socat, a C compiler, Neovim 0.12.6,
+         stylua 2.5.2 and the Claude Code CLI;
       3. gives /home/user to your WSL user;
       4. as your WSL user: checks the Claude sign-in, clones or fast-forwards the branch, runs
          setup.sh, compare.sh and compare-report.sh.
@@ -62,7 +62,7 @@ node_major=0
 if command -v node > /dev/null; then node_major=$(node --version | sed 's/^v\([0-9]*\).*/\1/'); fi
 [ "$node_major" -ge 22 ] || curl -fsSL https://deb.nodesource.com/setup_22.x | bash -
 apt-get update -q
-apt-get install -yq git jq shellcheck powershell nodejs bubblewrap socat
+apt-get install -yq git jq shellcheck powershell nodejs bubblewrap socat build-essential
 
 if [ "$(nvim --version 2> /dev/null | head -1)" != "NVIM v0.12.6" ]; then
     rm -rf /opt/nvim-linux-x86_64

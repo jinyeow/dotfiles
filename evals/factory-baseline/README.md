@@ -77,8 +77,9 @@ Without it, `claude -p` stops a subagent that the orchestrator started in the ba
 minutes after the orchestrator's last turn, and the run ends with no PR and no stopped STATUS.md.
 
 Run it after the branch passes the ready gate and before merge, in the `dotfiles` cloud
-environment with Claude Code signed in and `jq`, `pwsh`, `node`, Neovim 0.12, `bwrap` and `socat`
-on PATH, and git 2.54 or later and stylua 2.5.2 in `/opt/factory-tools`, which that environment's
+environment with Claude Code signed in and `jq`, `pwsh`, `node`, Neovim 0.12, `bwrap`, `socat` and
+a C compiler on PATH (orgmode builds its parser when Neovim starts, and the #143 hidden checks
+start Neovim), and git 2.54 or later and stylua 2.5.2 in `/opt/factory-tools`, which that environment's
 setup script installs. Without them `verify.ps1` reports Pester and stylua as missing, the hidden
 tests do not run and the judge gets no checks. The stages rely on the Claude Code sandbox to
 allow their commands, and on Linux the sandbox needs bubblewrap and socat. If your global git
