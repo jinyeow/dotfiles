@@ -64,12 +64,13 @@ Start a separate session that runs the `factory-orchestrator` agent on the issue
 ```powershell
 # Windows (PowerShell)
 $env:CLAUDE_CODE_EFFORT_LEVEL = 'medium'
+$env:CLAUDE_AUTO_BACKGROUND_TASKS = '0'
 claude --agent factory-orchestrator --permission-mode auto -p "Run the factory on issue #400"
 ```
 
 ```bash
 # Linux, macOS, WSL 2, with the Claude Code sandbox on and autoAllowBashIfSandboxed
-CLAUDE_CODE_EFFORT_LEVEL=medium claude --agent factory-orchestrator -p "Run the factory on issue #400"
+CLAUDE_AUTO_BACKGROUND_TASKS=0 CLAUDE_CODE_EFFORT_LEVEL=medium claude --agent factory-orchestrator -p "Run the factory on issue #400"
 ```
 
 - The agent must come from `~/.claude/agents/`: a `-p` session skips the hooks of an agent in the
@@ -77,6 +78,9 @@ CLAUDE_CODE_EFFORT_LEVEL=medium claude --agent factory-orchestrator -p "Run the 
 - The run cannot answer permission prompts. A `dontAsk` allowlist denies commands with shell
   expansions, which stops it. The eval runs used `--permission-mode bypassPermissions` in a
   throwaway sandbox only.
+- `CLAUDE_AUTO_BACKGROUND_TASKS=0` keeps the builder in the foreground. Without it, `claude -p`
+  moves a subagent that runs past two minutes to the background, the session ends before the
+  builder returns, and the review loop and the PR never run.
 - It needs a subagent depth of at least 2. Claude Code's default is 3; if your environment sets
   `CLAUDE_CODE_MAX_SUBAGENT_SPAWN_DEPTH` lower, set it to 3 for the run.
 
