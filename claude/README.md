@@ -325,7 +325,7 @@ Seeded agents:
   integrates, and verifies once at the end. Deliberately has **no Write/Edit tools** — every
   file change flows through a dispatched worker. `model: inherit`.
 - **`factory-orchestrator`**: runs one approved spec unattended, as its own session
-  (`claude --agent factory-orchestrator -p "<spec>"`). It dispatches the builder by risk tier,
+  (`CLAUDE_AUTO_BACKGROUND_TASKS=0 claude --agent factory-orchestrator -p "<spec>"`). It dispatches the builder by risk tier,
   runs the review loop itself with the builder as fixer, escalates a stuck Sonnet builder to Opus once, enforces the spec's time budget, and ends with
   a draft PR or a clean stop recorded in `STATUS.md` and on the issue. `model: opus`, because
   Sonnet orchestrators shortened `code-review` in the eval. Opus orchestrators still bundled

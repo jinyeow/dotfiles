@@ -24,7 +24,7 @@ Describe 'TestSafety Remove-Item guard' {
     }
 
     It 'refuses an ancestor of home' {
-        { Remove-Item -LiteralPath (Split-Path $script:RealHome -Parent) -Recurse -WhatIf } | Should -Throw '*TestSafety*'
+        { Remove-Item -LiteralPath ([IO.Path]::GetDirectoryName($script:RealHome)) -Recurse -WhatIf } | Should -Throw '*TestSafety*'
     }
 
     It 'refuses the temp root itself' {
