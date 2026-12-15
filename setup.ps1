@@ -1139,12 +1139,10 @@ function Install-Langservers
     # Installed through Volta, the machine's Node toolchain manager (Volta.Volta, from the winget
     # module) rather than `npm install -g`: under Volta a bare global npm install does not produce
     # working shims. Verified — all three shim cleanly into Volta's bin dir.
-    $servers = @(
-        @{ Package = 'vscode-langservers-extracted';    Binary = 'vscode-json-language-server' }
-        @{ Package = 'yaml-language-server';            Binary = 'yaml-language-server' }
-        @{ Package = 'azure-pipelines-language-server'; Binary = 'azure-pipelines-language-server' }
-        @{ Package = 'bash-language-server';            Binary = 'bash-language-server' }
-    )
+    # The list is the Volta entries of nvim/language-servers.json, which the offline installer
+    # (nvim/offline/Install-NvimServers.ps1) also reads.
+    $allServers = (Get-Content (Join-Path $Dotfiles 'nvim/language-servers.json') -Raw | ConvertFrom-Json).servers
+    $servers = @($allServers | Where-Object installer -EQ 'volta')
 
     # The dry run reports which packages this module OWNS, not which the machine happens to have,
     # so it stays deterministic once they are installed. Hence it sits ahead of both the volta
@@ -1194,7 +1192,8 @@ function Install-BicepTools
     # azure/azure-resource-manager/bicep/install), documented for AI coding tools and other LSP
     # clients — this is binary-only: it installs bicep-ls and nothing else. Agent registration
     # is separate: Codex registers the Bicep MCP server in codex/config.toml.
-    $package = 'Azure.Bicep.LangServer'
+    $allServers = (Get-Content (Join-Path $Dotfiles 'nvim/language-servers.json') -Raw | ConvertFrom-Json).servers
+    $package = ($allServers | Where-Object name -EQ 'bicep').package
 
     if ($DryRun)
     {
