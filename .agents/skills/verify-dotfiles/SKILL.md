@@ -42,6 +42,7 @@ Each area lists where it lives and what proves it works. A test file not named h
 | Profile modules and pickers | `powershell/Modules/` | `tests/StagingNote.Tests.ps1`, `tests/AzCliAccount.Tests.ps1`, `tests/fzf-pickers.Tests.ps1` |
 | Git config and hooks | `git/` | `tests/git-config.Tests.ps1`, `tests/git-templates-*.Tests.ps1`, `tests/git-work-hooks.Tests.ps1`, `tests/prepare-commit-msg.Tests.ps1`, `tests/ctags-hook.Tests.ps1`; `shellcheck` |
 | Neovim | `nvim/` | `nvim`; `stylua`; `tests/nvim-statusline.Tests.ps1`, `tests/nvim-pwsh-resolve.Tests.ps1`, `tests/nvim-keymaps-autocmds.Tests.ps1`, `tests/nvim-lsp.Tests.ps1` |
+| tmux plugin loader | `tmux/plugins.sh` | `tests/tmux-plugins.Tests.ps1`; `shellcheck` |
 | Linux installer | `setup.sh` | `setup-sh`; `tests/setup-sh.Tests.ps1`; `shellcheck` |
 | Windows installer | `setup.ps1` | `tests/setup.Tests.ps1`, `tests/setup-git.Tests.ps1`, `tests/setup-bat.Tests.ps1` (Windows parts run only in CI) |
 | Claude Code hooks | `claude/` | `tests/no-claude-session-trailer.Tests.ps1`, `tests/statusline-command.Tests.ps1`, `tests/block-*.Tests.ps1`, `tests/warn-*.Tests.ps1` |
