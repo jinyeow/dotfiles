@@ -69,6 +69,11 @@ if [ ! -x /opt/nvim/bin/nvim ]; then
   else warn "Neovim build (log: /opt/nvim-build/build.log)"; fi
 fi
 
+# gitleaks for to-pullrequest's evidence scan (Protect-Evidence.ps1), built with Go from the
+# module proxy because GitHub release downloads are blocked here.
+go=$(command -v go || echo /usr/local/go/bin/go)
+GOBIN=/usr/local/bin "$go" install github.com/zricethezav/gitleaks/v8@v8.30.1 >/dev/null 2>&1 || warn "gitleaks"
+
 # Codex CLI for Claude Code second opinions, called read-only with `codex exec`.
 npm install -g -q @openai/codex@0.174.0 >/dev/null || warn "Codex CLI"
 exit 0
