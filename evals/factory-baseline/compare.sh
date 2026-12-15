@@ -79,11 +79,25 @@ check_tasks() {
     done
 }
 
+# check_claude_version: both arms of every run in a results folder use one Claude Code version, so
+# a rerun on another version stops; the first start records the version once the preflight passes.
+check_claude_version() {
+    version=$(claude --version 2> /dev/null | head -n 1)
+    [ -f "$out/claude-version.txt" ] || return 0
+    local recorded
+    recorded=$(cat "$out/claude-version.txt")
+    [ "$version" = "$recorded" ] ||
+        preflight_fail "claude version" "claude is $version, but the runs in $out used $recorded; install that version or start a new results folder"
+}
+
 # preflight: the checks that stop a run on a machine that cannot finish it, before the first
 # claude stage and before anything is written to the results folder. Exit 4 names the failed check.
 preflight() {
     check_tools
     check_tasks
+    check_claude_version
+    mkdir -p "$out"
+    [ -f "$out/claude-version.txt" ] || printf '%s\n' "$version" > "$out/claude-version.txt"
 }
 preflight
 

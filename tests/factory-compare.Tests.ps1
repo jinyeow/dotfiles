@@ -385,6 +385,19 @@ git init -q -b main "$sb" && git -C "$sb" -c user.name=test -c user.email=test@e
         $r.Calls | Where-Object { $_ -ne 'version' } | Should -BeNullOrEmpty
     }
 
+    It 'records the claude version in a new results folder and stops a later start on another version' {
+        $m = New-CompareMachine
+        $r = Invoke-Compare -Machine $m -Arguments '--reps', '1' -Env @{ COMPARE_CAP_USD = '0'; FAKE_CLAUDE_VERSION = '2.1.345' }
+        $r.ExitCode | Should -Be 0 -Because $r.Output
+        Get-Content -LiteralPath (Join-Path $m.Folder 'claude-version.txt') | Should -Be '2.1.345 (Claude Code)'
+        $r = Invoke-Compare -Machine $m -Arguments '--reps', '1' -Env @{ COMPARE_CAP_USD = '0'; FAKE_CLAUDE_VERSION = '2.1.345' }
+        $r.ExitCode | Should -Be 0 -Because $r.Output
+        $r = Invoke-Compare -Machine $m -Arguments '--reps', '1' -Env @{ COMPARE_CAP_USD = '0'; FAKE_CLAUDE_VERSION = '2.1.347' }
+        $r.ExitCode | Should -Be 4 -Because $r.Output
+        $r.Output | Should -Match 'Preflight failed: claude version: .*2\.1\.347.*2\.1\.345'
+        $r.Calls | Where-Object { $_ -ne 'version' } | Should -BeNullOrEmpty
+    }
+
     It 'exits 3 when a stage ends on the usage limit' {
         $m = New-CompareMachine
         $r = Invoke-Compare -Machine $m -Arguments '--reps', '1' -Env @{ FAKE_CLAUDE_STAGE = 'limit' }
