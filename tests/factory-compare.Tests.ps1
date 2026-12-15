@@ -107,6 +107,23 @@ Describe 'compare-report.sh' -Skip:$IsWindows {
         $r.Report | Should -Match '(?m)^- #238 new rep 3: not run, runs\.tsv has no row for it$'
     }
 
+    It 'lists a setup-error run as stopped by the machine and counts it in no metric' {
+        $note = 'stopped by the machine in the formalize stage: usage limit or sign-in'
+        $r = Invoke-CompareReport -Case 'worth-it' -EditRuns {
+            if ($_.task -eq '238' -and $_.rep -eq '3')
+            {
+                $_.outcome = 'setup-error'; $_.note = $note
+                foreach ($c in 'escaped', 'judge_ac_pass', 'caught', 'ev_real', 'ev_test', 'ev_missing', 'false_pass', 'usd', 'usd_verify', 'seconds') { $_.$c = '-' }
+            }
+            $_
+        }
+        $r.Report | Should -Match 'Runs covered: 22 of 24'
+        $r.Report | Should -Match '(?m)^Stopped by the machine:$'
+        $r.Report | Should -Match "(?m)^- #238 old rep 3: $([regex]::Escape($note))$"
+        $r.Report | Should -Match "(?m)^- #238 new rep 3: $([regex]::Escape($note))$"
+        Get-TaskSection -Report $r.Report -Task '238' | Should -Match ([regex]::Escape('| API-equivalent USD | 2 | 10.00 | 10.00 | 10.00 | 2 | 15.00 | 15.00 | 15.00 |'))
+    }
+
     It 'fails rule (1) and gives no extra USD figure when the new arm escapes as many defects' {
         $r = Invoke-CompareReport -Case 'worth-it' -EditRuns { if ($_.outcome -eq 'shipped') { $_.escaped = '1' }; $_ }
         $r.Report | Should -Match '(?m)^\(1\) .*: fails \(old \d+, new \d+\)\.$'

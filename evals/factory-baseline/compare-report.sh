@@ -1,7 +1,8 @@
 #!/bin/bash
 # compare-report.sh DIR: writes DIR/report.md from DIR/plan.tsv, the planned runs, and DIR/runs.tsv,
 # one row per comparison run (the columns are in the README's "Comparing skills before and after"
-# section). A planned run with no row counts as missing. Per task and arm it
+# section). A planned run with no row counts as missing, and a setup-error run, stopped by the
+# machine, counts like a missing one but has its own list. Per task and arm it
 # gives the run count and the mean, min and max of each metric, then the extra USD per escaped
 # defect avoided and the verdict of the decision rule fixed before the runs.
 set -euo pipefail
@@ -36,6 +37,7 @@ FNR == 1 { for (i = 1; i <= NF; i++) col[$i] = i; next }
     runs[total] = sprintf("| #%s | %s | %s | %s | %s | %s | %s |", t, a, $col["rep"], outcome, $col["note"], $col["ledger"], $col["transcript"])
     entry = sprintf("- #%s %s rep %s: %s", t, a, $col["rep"], $col["note"])
     if (outcome == "missing") { missing[++nmissing] = entry; next }
+    if (outcome == "setup-error") { machine[++nmachine] = entry; next }
     covered++
     if (outcome == "rail") { rails[++nrails] = entry; railcount[t, a]++ }
     for (i = 1; i <= ncost; i++) add(t, a, cost[i], $col[cost[i]])
@@ -130,6 +132,10 @@ END {
     print "Stopped by a rail:"
     if (!nrails) print "- none"
     for (i = 1; i <= nrails; i++) print rails[i]
+    print ""
+    print "Stopped by the machine:"
+    if (!nmachine) print "- none"
+    for (i = 1; i <= nmachine; i++) print machine[i]
     print ""
     print "Missing:"
     if (!nmissing) print "- none"
