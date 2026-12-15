@@ -1,0 +1,13 @@
+{
+    "servers": [
+        { "name": "jsonls", "installer": "volta", "package": "vscode-langservers-extracted", "binary": "vscode-json-language-server", "host": "registry.npmjs.org" },
+        { "name": "yamlls", "installer": "volta", "package": "yaml-language-server", "binary": "yaml-language-server", "host": "registry.npmjs.org" },
+        { "name": "azure_pipelines_ls", "installer": "volta", "package": "azure-pipelines-language-server", "binary": "azure-pipelines-language-server", "host": "registry.npmjs.org" },
+        { "name": "bashls", "installer": "volta", "package": "bash-language-server", "binary": "bash-language-server", "host": "registry.npmjs.org" },
+        { "name": "bicep", "installer": "dotnet-tool", "package": "Azure.Bicep.LangServer", "binary": "bicep-ls", "host": "api.nuget.org" },
+        { "name": "roslyn", "installer": "dotnet-tool", "package": "roslyn-language-server", "prerelease": true, "binary": "roslyn-language-server", "host": "api.nuget.org" },
+        { "name": "lua_ls", "installer": "manual", "binary": "lua-language-server", "host": "github.com", "how": "extract a release from https://github.com/LuaLS/lua-language-server/releases and put its bin folder on PATH" },
+        { "name": "marksman", "installer": "manual", "binary": "marksman", "host": "github.com", "how": "put marksman from https://github.com/artempyanykh/marksman/releases on PATH" },
+        { "name": "powershell_es", "installer": "manual", "host": "github.com", "how": "install the VS Code PowerShell extension, which user.lua finds, or extract a release from https://github.com/PowerShell/PowerShellEditorServices/releases and set pwsh_bundle_path" }
+    ]
+}
