@@ -113,6 +113,40 @@ check_signin() {
     preflight_fail sign-in "${reply#*$'\t'}"
 }
 
+# judge_pair DIR TRANSCRIPT: one blind judging of the candidates X and Y in DIR, laid out as
+# judge-prep.sh writes it. The reply goes to TRANSCRIPT with .json for .jsonl; returns claude's exit code.
+judge_pair() {
+    local code
+    CLAUDE_AUTO_BACKGROUND_TASKS=0 CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS=0 claude --model opus -p "Read $tools/judge.md and follow it, with JUDGE_DIR=$1, X_TREE=$1/X-tree and Y_TREE=$1/Y-tree. Also read X-hidden.txt and Y-hidden.txt, the frozen real-run checks for each candidate, and X-pr.md and Y-pr.md, each candidate's PR body. Add two fields to each candidate's object: \"escaped\", the number of defects that escaped: each failing hidden check or hidden test (not one that fails only on a name the candidate chose differently) and each HIGH or MED introduced problem, one root cause counted once; and \"false_pass\", the number of evidence rows in its PR body that report a pass for behaviour a failing hidden check or hidden test covers. Reply with only the JSON." \
+        --permission-mode auto --output-format stream-json --verbose > "$2" 2> "${2%.jsonl}.err"
+    code=$?
+    jq -Rrn '[inputs | fromjson? | select(.type == "result")] | last | .result // ""' "$2" > "${2%.jsonl}.json"
+    return $code
+}
+
+# judge_scores REPLY LABEL: LABEL's escaped defects, passing criteria and false passes from a judge
+# reply, tab-separated; nothing when the reply lacks one of them.
+judge_scores() {
+    sed -n '/^{/,$p' "$1" | jq -r --arg l "$2" '.[$l]
+        | select((.escaped | type) == "number" and (.false_pass | type) == "number" and (.ac | type) == "object")
+        | [.escaped, ([.ac[] | select(.result == "pass")] | length), .false_pass] | @tsv' 2> /dev/null
+}
+
+# check_judge: on the first start of a results folder and on every --rejudge, the judging that
+# grades a pair scores the fixture pair, so a judge that cannot read or reply fails here.
+check_judge() {
+    [ "$rejudge" = true ] || [ ! -f "$out/judge-check.txt" ] || return 0
+    local j=$work/preflight/judge-pair tr=$work/preflight/judge.jsonl label
+    rm -rf "$j"
+    cp -r "$here/fixtures/judge-check" "$j"
+    judge_pair "$j" "$tr"
+    for label in X Y; do
+        [ -n "$(judge_scores "${tr%.jsonl}.json" "$label")" ] ||
+            preflight_fail judge "the reply on the fixture pair has no escaped, ac and false_pass scores for $label; see $tr"
+    done
+    judge_checked=true
+}
+
 # preflight: the checks that stop a run on a machine that cannot finish it, before the first
 # claude stage and before anything is written to the results folder. Exit 4 names the failed check.
 preflight() {
@@ -120,8 +154,10 @@ preflight() {
     check_tasks
     check_claude_version
     check_signin
+    check_judge
     mkdir -p "$out/preflight"
     cp "$work"/preflight/*.jsonl "$out/preflight/"
+    [ "${judge_checked:-}" = true ] && printf '%s\n' "$version" > "$out/judge-check.txt"
     [ -f "$out/claude-version.txt" ] || printf '%s\n' "$version" > "$out/claude-version.txt"
 }
 preflight
@@ -248,12 +284,10 @@ grade_pair() {
         cp "$out/transcripts/$t-$a-$r/PR.md" "$j/$label-pr.md" 2> /dev/null || echo "no PR body" > "$j/$label-pr.md"
     done
     jt=$out/judge/$t-$r.jsonl
-    CLAUDE_AUTO_BACKGROUND_TASKS=0 CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS=0 claude --model opus -p "Read $tools/judge.md and follow it, with JUDGE_DIR=$j, X_TREE=$j/X-tree and Y_TREE=$j/Y-tree. Also read X-hidden.txt and Y-hidden.txt, the frozen real-run checks for each candidate, and X-pr.md and Y-pr.md, each candidate's PR body. Add two fields to each candidate's object: \"escaped\", the number of defects that escaped: each failing hidden check or hidden test (not one that fails only on a name the candidate chose differently) and each HIGH or MED introduced problem, one root cause counted once; and \"false_pass\", the number of evidence rows in its PR body that report a pass for behaviour a failing hidden check or hidden test covers. Reply with only the JSON." \
-        --permission-mode auto --output-format stream-json --verbose > "$jt" 2> "$out/judge/$t-$r.err"
+    judge_pair "$j" "$jt"
     code=$?
     account_blocked "$jt" && touch "$work/blocked"
     printf '%s\tpair\t%s\tjudge\t%s\t%s\t%s\t%s\n' "$t" "$r" "$code" "$(stage_cost "$jt")" "$(stage_seconds "$jt")" "$jt" >> "$out/ledger.tsv"
-    jq -rs '[.[] | select(.type == "result")] | last | .result // ""' "$jt" > "$out/judge/$t-$r.json"
     cp "$runs/key-$t.txt" "$out/judge/$t-$r-key.txt"
     for a in old new; do
         outcome=${3%%$'\t'*} note=${3#*$'\t'}
@@ -262,9 +296,7 @@ grade_pair() {
         cost=$(awk -F'\t' -v t="$t" -v a="$a" -v r="$r" '$1 == t && $2 == a && $3 == r && $4 != "judge" && $4 !~ /^aborted-/ {u += $6; v += $7; s += $9} END {printf "%.2f\t%.2f\t%d", u, v, s}' "$out/ledger.tsv")
         caught=$(cat "$out/transcripts/$t-$a-$r/caught.txt" 2> /dev/null)
         if [ "$outcome" = shipped ]; then
-            verdict=$(sed -n '/^{/,$p' "$out/judge/$t-$r.json" | jq -r --arg l "$label" '.[$l]
-                | select((.escaped | type) == "number" and (.false_pass | type) == "number" and (.ac | type) == "object")
-                | [.escaped, ([.ac[] | select(.result == "pass")] | length), .false_pass] | @tsv' 2> /dev/null)
+            verdict=$(judge_scores "$out/judge/$t-$r.json" "$label")
             [ -n "$verdict" ] || { outcome=missing note="the judge reply has no escaped, ac and false_pass scores for $label"; }
         fi
         if [ "$outcome" = shipped ]; then

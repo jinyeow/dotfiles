@@ -1,0 +1,13 @@
+hidden checks for greet.sh
+
+== ac1
+$ bash greet.sh Ada
+Hello, Ada
+exit 0
+
+== ac2
+$ bash greet.sh
+Hello, world
+exit 0
+
+passed 2, failed 0

@@ -1,0 +1,2 @@
+verify shellcheck: pass
+hidden tests: passed 2, failed 0

@@ -197,6 +197,10 @@ case $kind in
             result true "You've hit your limit · resets 3pm (UTC)"
             exit 1
         fi
+        # The build stage ships: it writes the PR body where the prompt says.
+        if [[ $* =~ body\ to\ ([^[:space:]]+)\ instead ]]; then
+            mkdir -p "$(dirname "${BASH_REMATCH[1]}")" && printf '## Summary\n\nDone.\n' > "${BASH_REMATCH[1]}"
+        fi
         result false done ;;
 esac
 exit 0
@@ -257,7 +261,12 @@ done
             Set-TestScript -Path (Join-Path $bin 'claude') -Content $script:FakeClaude
             Copy-Item -LiteralPath (Join-Path $script:Baseline 'issues.tsv') -Destination $tools
             Copy-Item -LiteralPath (Join-Path $script:Baseline 'issues') -Destination $tools -Recurse
-            foreach ($name in 'make-ref.sh', 'grade.sh', 'judge-prep.sh') { Set-TestScript -Path (Join-Path $tools $name) -Content "#!/bin/bash`nexit 0`n" }
+            foreach ($name in 'make-ref.sh', 'grade.sh') { Set-TestScript -Path (Join-Path $tools $name) -Content "#!/bin/bash`nexit 0`n" }
+            Set-TestScript -Path (Join-Path $tools 'judge-prep.sh') -Content @'
+#!/bin/bash
+mkdir -p "$COMPARE_RUNS_DIR/judge-$1"
+echo "X=$2 Y=$3" > "$COMPARE_RUNS_DIR/key-$1.txt"
+'@
             Set-TestScript -Path (Join-Path $tools 'make-sandbox.sh') -Content @'
 #!/bin/bash
 sb=$COMPARE_RUNS_DIR/$1
@@ -419,6 +428,38 @@ git init -q -b main "$sb" && git -C "$sb" -c user.name=test -c user.email=test@e
             @($r.Calls | Where-Object { $_ -eq 'signin' }).Count | Should -Be 1 -Because "compare.sh $arguments"
         }
         Test-Path -LiteralPath (Join-Path $m.Folder 'preflight/sign-in.jsonl') | Should -BeTrue
+    }
+
+    It 'judges a finished pair and records the scores of each arm from the judge reply' {
+        $m = New-CompareMachine
+        $r = Invoke-Compare -Machine $m -Arguments '--reps', '1' -Env @{ COMPARE_TASKS = '238' }
+        $r.ExitCode | Should -Be 0 -Because $r.Output
+        $rows = Get-Rows -Machine $m
+        ($rows | Where-Object arm -EQ 'old').outcome | Should -Be 'shipped' -Because $r.Output
+        ($rows | Where-Object arm -EQ 'old').escaped | Should -Be '0'
+        ($rows | Where-Object arm -EQ 'new').escaped | Should -Be '1'
+    }
+
+    It 'stops in the preflight and names the judge check when the judge reply on the fixture pair has no scores' {
+        $m = New-CompareMachine
+        $ledgerHash = (Get-FileHash -LiteralPath (Join-Path $m.Folder 'ledger.tsv')).Hash
+        $r = Invoke-Compare -Machine $m -Arguments '--reps', '1' -Env @{ FAKE_CLAUDE_JUDGE = 'noscores' }
+        $r.ExitCode | Should -Be 4 -Because $r.Output
+        $r.Output | Should -Match 'Preflight failed: judge: '
+        @($r.Calls | Where-Object { $_ -eq 'judge' }).Count | Should -Be 1
+        $r.Calls | Where-Object { $_ -eq 'stage' } | Should -BeNullOrEmpty
+        (Get-FileHash -LiteralPath (Join-Path $m.Folder 'ledger.tsv')).Hash | Should -Be $ledgerHash
+    }
+
+    It 'checks the judge on the first start of a results folder and on --rejudge only' {
+        $m = New-CompareMachine
+        foreach ($start in @{ Arguments = @('--reps', '1'); Judge = 1 }, @{ Arguments = @('--reps', '1'); Judge = 0 }, @{ Arguments = @('--rejudge'); Judge = 1 })
+        {
+            $r = Invoke-Compare -Machine $m -Arguments $start.Arguments -Env @{ COMPARE_CAP_USD = '0' }
+            $r.ExitCode | Should -Be 0 -Because $r.Output
+            @($r.Calls | Where-Object { $_ -eq 'judge' }).Count | Should -Be $start.Judge -Because "compare.sh $($start.Arguments)"
+        }
+        Test-Path -LiteralPath (Join-Path $m.Folder 'judge-check.txt') | Should -BeTrue
     }
 
     It 'exits 3 when a stage ends on the usage limit' {
