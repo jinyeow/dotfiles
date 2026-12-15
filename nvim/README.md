@@ -307,13 +307,24 @@ reject the stub. When `pwsh` fails `executable()`, `pwsh_exe()` asks pwsh for it
 (`[Environment]::ProcessPath`) and caches it. The lookup runs when a PowerShell server starts,
 not at Neovim startup.
 
+## Completion
+
+Neovim 0.12's built-in completion, no plugin. `completeopt` is
+`menu,menuone,noselect,fuzzy,popup`: fuzzy matching, plus a popup with the selected item's
+details. In a buffer with an LSP server that supports completion, `vim.lsp.completion`
+opens the menu when you type one of the server's trigger characters (such as `.`), and
+`<C-x><C-o>` asks the server at any point. Every other buffer uses `autocomplete`, which
+completes from the `complete` sources (buffers, tags) as you type. `lsp.lua` turns
+`autocomplete` off in a buffer where LSP completion starts, so the two never open competing
+menus, and turns it back on when the last completion server detaches.
+
 ## Filetype detection
 
-Neovim core detects `*.bicep` as `bicep` and `*.bicepparam` as `bicep-params`. `autocmds.lua` adds:
+Neovim core detects `*.bicep` as `bicep` and `*.bicepparam` as `bicep-params`. `autocmds.lua` adds, through `vim.filetype.add` (so `vim.filetype.match` and `:checkhealth` know the filetype):
 
 | Pattern | Filetype |
 |---|---|
-| `*.azure-pipelines.yml` / `*.yaml` | `azure-pipelines` |
+| `azure-pipelines.yml` / `.yaml`, `*.azure-pipelines.yml` / `.yaml` | `azure-pipelines` |
 
 The `azure-pipelines` filetype has no Treesitter grammar of its own, so `autocmds.lua` registers it against the `yaml` parser (`vim.treesitter.language.register('yaml', 'azure-pipelines')`) — highlighting and indent fall back to YAML while `azure_pipelines_ls` still attaches exclusively via the dedicated filetype. Neovim's yaml ftplugin does not run for it either, so `after/ftplugin/azure-pipelines.lua` sets the same comment and two-space indent options. The `bicep-params` filetype similarly has no grammar of its own and is registered against the `bicep` parser — a partial fallback rather than a lossless one: `using` parses clean, but `param x = value` assignments hit grammar errors and mis-highlight (indent still works).
 
@@ -343,7 +354,9 @@ The `azure-pipelines` filetype has no Treesitter grammar of its own, so `autocmd
 | `jj` | Exit insert mode |
 | `J` / `K` (visual) | Move lines down / up |
 | `<` / `>` (visual) | Indent and stay in visual mode |
-| `p` (visual) | Paste without clobbering register |
+| `van` | Built-in: select the Treesitter node at the cursor (`:h v_an`) |
+| `grn` / `grm` (visual) | Expand to the parent / shrink to the child Treesitter node |
+| `P` (visual) | Built-in: paste without clobbering the unnamed register (`:h v_P`) |
 | `<C-d>` / `<C-u>` | Scroll half-page, cursor centred |
 | `n` / `N` | Next/prev search result, centred |
 | `/` | Search in very magic mode |
@@ -450,11 +463,10 @@ rather than creating a missing refile target.
 | Key | Action |
 |---|---|
 | `]h` / `[h` | Next / prev hunk |
-| `<leader>hs` | Stage hunk |
+| `<leader>hs` | Stage hunk; on a staged hunk, unstage it |
 | `<leader>hr` | Reset hunk |
 | `<leader>hS` | Stage buffer |
 | `<leader>hR` | Reset buffer |
-| `<leader>hu` | Undo stage hunk |
 | `<leader>hp` | Preview hunk |
 | `<leader>hb` | Blame line |
 | `<leader>tb` | Toggle inline blame |

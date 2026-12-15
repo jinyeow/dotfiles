@@ -33,7 +33,9 @@ gitsigns.setup({
     end, 'Prev hunk')
 
     -- Hunk actions
-    map('n', '<leader>hs', gs.stage_hunk, 'Stage hunk')
+    -- stage_hunk toggles: on an already-staged hunk it unstages it (gitsigns dropped
+    -- undo_stage_hunk), so <leader>hs also undoes a stage.
+    map('n', '<leader>hs', gs.stage_hunk, 'Stage / unstage hunk')
     map('n', '<leader>hr', gs.reset_hunk, 'Reset hunk')
     map('v', '<leader>hs', function()
       gs.stage_hunk({ vim.fn.line('.'), vim.fn.line('v') })
@@ -43,9 +45,6 @@ gitsigns.setup({
     end, 'Reset hunk')
     map('n', '<leader>hS', gs.stage_buffer, 'Stage buffer')
     map('n', '<leader>hR', gs.reset_buffer, 'Reset buffer')
-    -- gitsigns deprecated undo_stage_hunk; staging an already-staged hunk now
-    -- toggles it back off, so stage_hunk is the modern un-stage on a staged hunk.
-    map('n', '<leader>hu', gs.stage_hunk, 'Undo stage hunk (toggle)')
     map('n', '<leader>hp', gs.preview_hunk, 'Preview hunk')
     map('n', '<leader>hi', gs.preview_hunk_inline, 'Preview hunk inline')
 
