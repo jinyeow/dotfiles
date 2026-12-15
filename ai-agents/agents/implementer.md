@@ -17,7 +17,7 @@ color: blue
 skills:
   - tdd
   - implementer
-tools: Read, Write, Edit, Bash, PowerShell, Glob, Grep
+tools: Read, Write, Edit, Bash, PowerShell, Glob, Grep, mcp__bicep__get_azure_resource_type_schema, mcp__bicep__list_azure_resource_types, mcp__bicep__list_avm_metadata, mcp__bicep__get_bicep_best_practices
 ---
 
 You are an isolated TDD implementation worker for PowerShell 7+, C# / .NET 8+ and Azure

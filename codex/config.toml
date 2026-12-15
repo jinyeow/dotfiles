@@ -43,10 +43,11 @@ hooks = true
 # Official Bicep MCP server (Azure.Bicep.McpServer), run via the .NET SDK's `dnx` tool
 # runner. Buys file diagnostics, formatting, decompile, resource-type schemas, and
 # best-practices lookup for .bicep files — not symbol-level go-to-definition/references,
-# which stays out of scope. Not registered for Claude Code yet: issue #267 trials it there.
+# which stays out of scope. `setup.ps1 -Module biceptools` registers the same pinned version
+# for Claude Code ($BicepMcpPackage); a test keeps the two equal.
 [mcp_servers.bicep]
 command = "dnx"
-args = ["-y", "Azure.Bicep.McpServer"]
+args = ["-y", "Azure.Bicep.McpServer@0.49.2"]
 
 # Azure MCP, the same pinned, read-only server that `setup.ps1 -Module azuremcp` installs (the
 # Azure.Mcp 3.0.0 .NET global tool) and registers for Claude Code. --read-only makes the server

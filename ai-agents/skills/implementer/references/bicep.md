@@ -16,6 +16,18 @@
 - **API versions**: when touching a resource, keep its existing apiVersion unless the
   change needs a newer one; don't drive-by-upgrade versions across a file.
 
+## Resource shapes
+
+When the Bicep MCP tools are available, look a resource up before you write it:
+
+- `get_azure_resource_type_schema` before adding or changing a resource's properties. Pass the
+  resource's existing apiVersion; for a new resource, set `includePreview` to `false` unless
+  the task needs a preview API.
+- `list_avm_metadata` before writing a module that an Azure Verified Module may already cover.
+- `get_bicep_best_practices` once per task that adds new resources or modules.
+
+Without the tools, read the existing templates for the shape and keep the gates below.
+
 ## Surgical changes in templates
 
 Snapshot diffs make drive-by changes loud: an unexplained

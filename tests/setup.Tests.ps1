@@ -1110,7 +1110,16 @@ Describe 'codex/config.toml mcp_servers.bicep table' {
 
         $argsMatch = [regex]::Match($blockMatch.Groups[1].Value, '(?m)^args\s*=\s*\[(.*?)\]')
         $argsMatch.Success | Should -BeTrue -Because 'mcp_servers.bicep should set args'
-        $argsMatch.Groups[1].Value.Trim() | Should -BeExactly '"-y", "Azure.Bicep.McpServer"' -Because 'the -y flag must be present so dnx never prompts interactively and hangs MCP startup'
+        $argsMatch.Groups[1].Value.Trim() | Should -BeExactly '"-y", "Azure.Bicep.McpServer@0.49.2"' -Because 'the -y flag must be present so dnx never prompts interactively and hangs MCP startup'
+    }
+
+    It 'pins the same Bicep MCP version as setup.ps1 registers for Claude Code' {
+        $repoRoot = Split-Path $script:SetupScript -Parent
+        $config = Get-Content -LiteralPath (Join-Path $repoRoot 'codex' 'config.toml') -Raw
+        $setup = Get-Content -LiteralPath $script:SetupScript -Raw
+        $fromSetup = [regex]::Match($setup, '(?m)^\$BicepMcpPackage = ''([^'']+)''')
+        $fromSetup.Success | Should -BeTrue
+        $config | Should -Match ('"' + [regex]::Escape($fromSetup.Groups[1].Value) + '"')
     }
 }
 
@@ -1543,7 +1552,82 @@ Describe 'setup.ps1 biceptools module' {
         $output = & pwsh -NoProfile -File $script:SetupScript -Module biceptools -DryRun 2>&1 | Out-String
         $LASTEXITCODE | Should -Be 0
         $output | Should -Match 'dotnet tool install --global Azure\.Bicep\.LangServer'
+        $output | Should -Match 'claude mcp add --scope user --transport stdio bicep -- dnx -y Azure\.Bicep\.McpServer@0\.49\.2'
         $output | Should -Not -Match "Unknown module 'biceptools'"
+    }
+
+    # Cross-platform shims on a stripped PATH: dotnet reports the language server as installed, and
+    # claude appends its arguments to calls.log beside itself.
+    Context 'Bicep MCP registration, driven against shimmed dotnet, dnx and claude' {
+        BeforeAll {
+            $pwshName = if ($IsWindows) { 'pwsh.exe' } else { 'pwsh' }
+            $script:McpPwshExe = Join-Path $PSHOME $pwshName
+
+            function script:New-McpShimDir ([string[]]$Names)
+            {
+                $dir = Join-Path ([IO.Path]::GetTempPath()) ('setup-bicepmcp-shim-' + [guid]::NewGuid())
+                New-Item -ItemType Directory -Path $dir -Force | Out-Null
+                foreach ($name in $Names)
+                {
+                    if ($IsWindows)
+                    {
+                        Set-Content -Path (Join-Path $dir "$name.cmd") -Encoding ASCII -Value "@echo off`r`nif `"%1`"==`"tool`" if `"%2`"==`"list`" ( echo azure.bicep.langserver 1.0.0 bicep-ls& exit /b 0 )`r`necho $name %*>>`"%~dp0calls.log`"`r`nexit /b 0"
+                    }
+                    else
+                    {
+                        $path = Join-Path $dir $name
+                        Set-Content -Path $path -Value "#!/bin/sh`nif [ `"`$1 `$2`" = 'tool list' ]; then echo 'azure.bicep.langserver 1.0.0 bicep-ls'; exit 0; fi`necho `"$name `$*`" >> `"`${0%/*}/calls.log`"`nexit 0"
+                        chmod +x $path
+                    }
+                }
+                return $dir
+            }
+
+            function script:Invoke-BicepTools ([string]$ShimDir)
+            {
+                $origPath = $env:PATH
+                try
+                {
+                    $env:PATH = $ShimDir
+                    return & $script:McpPwshExe -NoProfile -File $script:SetupScript -Module biceptools 2>&1 | Out-String
+                }
+                finally
+                {
+                    $env:PATH = $origPath
+                }
+            }
+        }
+
+        It 'registers the pinned server through dnx' {
+            $dir = New-McpShimDir -Names 'dotnet', 'dnx', 'claude'
+            try
+            {
+                $output = Invoke-BicepTools -ShimDir $dir
+                $output | Should -Match 'Registered Bicep MCP'
+                $calls = Get-Content (Join-Path $dir 'calls.log') -Raw
+                $calls | Should -Match 'claude mcp remove --scope user bicep'
+                $calls | Should -Match 'claude mcp add --scope user --transport stdio bicep -- dnx -y Azure\.Bicep\.McpServer@0\.49\.2'
+            }
+            finally
+            {
+                Remove-Item -Path $dir -Recurse -Force -ErrorAction SilentlyContinue
+            }
+        }
+
+        It 'warns and skips the registration when dnx is missing' {
+            $dir = New-McpShimDir -Names 'dotnet', 'claude'
+            try
+            {
+                $output = Invoke-BicepTools -ShimDir $dir
+                $LASTEXITCODE | Should -Be 0
+                $output | Should -Match 'dnx not found'
+                Test-Path (Join-Path $dir 'calls.log') | Should -BeFalse
+            }
+            finally
+            {
+                Remove-Item -Path $dir -Recurse -Force -ErrorAction SilentlyContinue
+            }
+        }
     }
 
     It 'warns and skips rather than failing when the .NET toolchain is absent' {
