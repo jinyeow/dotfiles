@@ -19,7 +19,7 @@ Describe 'repository instruction hierarchy' {
         $agents | Should -Match '## Scope and safety'
         $agents | Should -Match '## Authority index'
         $agents | Should -Match '## Shared agent configuration boundaries'
-        $agents.Length | Should -BeLessThan 7000
+        ($agents -replace "`r`n", "`n").Length | Should -BeLessThan 7000 -Because 'the budget counts LF line endings on every checkout'
     }
 
     It 'keeps detailed rationale outside the loaded project guide' {

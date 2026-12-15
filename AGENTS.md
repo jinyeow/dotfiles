@@ -89,3 +89,7 @@ The five default triage labels: `needs-triage`, `needs-info`, `ready-for-agent`,
 ### Domain docs
 
 Single-context: root `GLOSSARY.md` and `docs/adr/`. See `docs/agents/domain.md`.
+
+### Verification
+
+Runner: [`verify.ps1 scenarios`](.agents/skills/verify-dotfiles/SKILL.md).
