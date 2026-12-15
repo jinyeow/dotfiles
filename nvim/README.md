@@ -82,11 +82,11 @@ touches `github.com`, and every `nvim` call runs without the user config.
 
 | Step | Script | Source of truth | Fetched from |
 |---|---|---|---|
-| `plugins` | `Install-Plugins.ps1` | `nvim-pack-lock.json` | codeload ZIP → `<data>/site/pack/core/opt/<name>` |
-| `parsers` | `Install-Parsers.ps1` | `treesitter.lua`'s parser list; url and revision from nvim-treesitter's `parsers.lua` | codeload → built by nvim-treesitter with `tree-sitter build` |
-| `org` | `Install-OrgGrammar.ps1` | the version pinned in orgmode's `install.lua` | codeload → built by orgmode |
-| `servers` | `Install-Servers.ps1` | `language-servers.json` | each server's own host, when it answers |
-| `tools` | `Test-Tools.ps1` | the script's list | nothing: it reports what is on PATH and how to get the rest |
+| `plugins` | `Install-NvimPlugins.ps1` | `nvim-pack-lock.json` | codeload ZIP → `<data>/site/pack/core/opt/<name>` |
+| `parsers` | `Install-NvimParsers.ps1` | `treesitter.lua`'s parser list; url and revision from nvim-treesitter's `parsers.lua` | codeload → built by nvim-treesitter with `tree-sitter build` |
+| `org` | `Install-NvimOrgGrammar.ps1` | the version pinned in orgmode's `install.lua` | codeload → built by orgmode |
+| `servers` | `Install-NvimServers.ps1` | `language-servers.json` | each server's own host, when it answers |
+| `tools` | `Test-NvimTools.ps1` | the script's list | nothing: it reports what is on PATH and how to get the rest |
 
 The org grammar is a separate step because orgmode bypasses nvim-treesitter and
 clones its own grammar. The parser step needs the tree-sitter CLI and a C

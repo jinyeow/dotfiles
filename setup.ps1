@@ -1140,7 +1140,7 @@ function Install-Langservers
     # module) rather than `npm install -g`: under Volta a bare global npm install does not produce
     # working shims. Verified — all three shim cleanly into Volta's bin dir.
     # The list is the Volta entries of nvim/language-servers.json, which the offline installer
-    # (nvim/offline/Install-Servers.ps1) also reads.
+    # (nvim/offline/Install-NvimServers.ps1) also reads.
     $allServers = (Get-Content (Join-Path $Dotfiles 'nvim/language-servers.json') -Raw | ConvertFrom-Json).servers
     $servers = @($allServers | Where-Object installer -EQ 'volta')
 

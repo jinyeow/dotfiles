@@ -80,7 +80,7 @@ Describe 'Install-NvimPluginsOffline.ps1' {
     }
 }
 
-Describe 'Install-Plugins.ps1' {
+Describe 'Install-NvimPlugins.ps1' {
     BeforeAll {
         $script:Archives = Join-Path $script:Temp 'archives'
         New-CodeloadZip -Root $script:Archives -Owner 'owner' -Repo 'alpha' -Rev 'aaa1111'
@@ -104,7 +104,7 @@ Describe 'Install-Plugins.ps1' {
 
     It 'places each plugin at its pinned revision and reports a non-github source' {
         Set-Lock -AlphaRev 'aaa1111'
-        $result = Invoke-Step 'Install-Plugins.ps1' $script:StepArgs
+        $result = Invoke-Step 'Install-NvimPlugins.ps1' $script:StepArgs
         Get-Content (Join-Path $script:OptDir 'alpha/plugin/alpha.lua') | Should -Be '-- aaa1111'
         Get-Content (Join-Path $script:OptDir 'beta/.codeload-rev') -Raw | Should -Be 'bbb1111'
         $result.Failures.Count | Should -Be 1
@@ -113,20 +113,20 @@ Describe 'Install-Plugins.ps1' {
 
     It 'leaves current plugins alone on a second run' {
         $marker = Get-Item -Force (Join-Path $script:OptDir 'alpha/.codeload-rev')
-        $result = Invoke-Step 'Install-Plugins.ps1' $script:StepArgs
+        $result = Invoke-Step 'Install-NvimPlugins.ps1' $script:StepArgs
         $result.Output | Should -Match '0 installed, 2 current'
         (Get-Item -Force $marker.FullName).LastWriteTimeUtc | Should -Be $marker.LastWriteTimeUtc
     }
 
     It 'replaces a plugin whose pinned revision changed' {
         Set-Lock -AlphaRev 'aaa2222'
-        $result = Invoke-Step 'Install-Plugins.ps1' $script:StepArgs
+        $result = Invoke-Step 'Install-NvimPlugins.ps1' $script:StepArgs
         $result.Output | Should -Match '1 installed, 1 current'
         Get-Content (Join-Path $script:OptDir 'alpha/plugin/alpha.lua') | Should -Be '-- aaa2222'
     }
 }
 
-Describe 'Install-Parsers.ps1' {
+Describe 'Install-NvimParsers.ps1' {
     It 'reads the 16 parsers from treesitter.lua, without org' {
         . (Join-Path $script:Offline 'Common.ps1')
         $parsers = Get-ParserList -Path (Join-Path $script:Repo 'nvim/lua/config/treesitter.lua')
@@ -137,7 +137,7 @@ Describe 'Install-Parsers.ps1' {
     }
 
     It 'asks for the plugins step when nvim-treesitter is missing' {
-        $result = Invoke-Step 'Install-Parsers.ps1' @{ OptDir = (Join-Path $script:Temp 'empty-opt') }
+        $result = Invoke-Step 'Install-NvimParsers.ps1' @{ OptDir = (Join-Path $script:Temp 'empty-opt') }
         $result.Failures | Should -HaveCount 1
         $result.Failures[0] | Should -Match 'run the plugins step first'
     }
@@ -151,7 +151,7 @@ Describe 'Install-Parsers.ps1' {
         try
         {
             $env:PATH = Join-Path $script:Temp 'no-such-dir'
-            $result = Invoke-Step 'Install-Parsers.ps1' @{ OptDir = $opt }
+            $result = Invoke-Step 'Install-NvimParsers.ps1' @{ OptDir = $opt }
         }
         finally
         {
@@ -162,7 +162,7 @@ Describe 'Install-Parsers.ps1' {
     }
 }
 
-Describe 'Install-Servers.ps1' {
+Describe 'Install-NvimServers.ps1' {
     BeforeAll {
         $script:Fixture = Join-Path $script:Temp 'servers.json'
         $servers = @(
@@ -179,7 +179,7 @@ Describe 'Install-Servers.ps1' {
             try
             {
                 $env:PATH = $Path
-                return Invoke-Step 'Install-Servers.ps1' @{ DataFile = $script:Fixture; AssumeReachable = $AssumeReachable }
+                return Invoke-Step 'Install-NvimServers.ps1' @{ DataFile = $script:Fixture; AssumeReachable = $AssumeReachable }
             }
             finally
             {
@@ -245,13 +245,13 @@ Describe 'Install-Servers.ps1' {
     }
 }
 
-Describe 'Test-Tools.ps1' {
+Describe 'Test-NvimTools.ps1' {
     It 'reports every tool as missing with how to get it, and returns no failures' {
         $origPath = $env:PATH
         try
         {
             $env:PATH = Join-Path $script:Temp 'no-such-dir'
-            $result = Invoke-Step 'Test-Tools.ps1'
+            $result = Invoke-Step 'Test-NvimTools.ps1'
         }
         finally
         {
