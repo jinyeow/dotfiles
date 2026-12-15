@@ -330,6 +330,34 @@ git init -q -b main "$sb" && git -C "$sb" -c user.name=test -c user.email=test@e
         Get-Rows -Machine $m | Should -BeNullOrEmpty
     }
 
+    It 'stops in the preflight with exit 4 and names the C compiler when the machine has none' {
+        $m = New-CompareMachine -Without 'C compiler'
+        $runsHash = (Get-FileHash -LiteralPath (Join-Path $m.Folder 'runs.tsv')).Hash
+        $ledgerHash = (Get-FileHash -LiteralPath (Join-Path $m.Folder 'ledger.tsv')).Hash
+        $r = Invoke-Compare -Machine $m -Arguments '--reps', '1'
+        $r.ExitCode | Should -Be 4 -Because $r.Output
+        $r.Output | Should -Match 'Preflight failed: tools: .*C compiler'
+        $r.Calls | Where-Object { $_ -ne 'version' } | Should -BeNullOrEmpty
+        (Get-FileHash -LiteralPath (Join-Path $m.Folder 'runs.tsv')).Hash | Should -Be $runsHash
+        (Get-FileHash -LiteralPath (Join-Path $m.Folder 'ledger.tsv')).Hash | Should -Be $ledgerHash
+        Test-Path -LiteralPath (Join-Path $m.Folder 'plan.tsv') | Should -BeFalse
+    }
+
+    It 'names every missing tool at once' {
+        $m = New-CompareMachine -Without 'stylua', 'socat'
+        $r = Invoke-Compare -Machine $m -Arguments '--reps', '1'
+        $r.ExitCode | Should -Be 4 -Because $r.Output
+        $r.Output | Should -Match 'Preflight failed: tools: .*stylua.*socat'
+    }
+
+    It 'stops in the preflight when the tools folder has no harness from setup.sh' {
+        $m = New-CompareMachine
+        Remove-Item -LiteralPath (Join-Path $m.Tools 'verify-dotfiles') -Recurse
+        $r = Invoke-Compare -Machine $m -Arguments '--reps', '1'
+        $r.ExitCode | Should -Be 4 -Because $r.Output
+        $r.Output | Should -Match 'Preflight failed: tools: .*setup\.sh'
+    }
+
     It 'exits 3 when a stage ends on the usage limit' {
         $m = New-CompareMachine
         $r = Invoke-Compare -Machine $m -Arguments '--reps', '1' -Env @{ FAKE_CLAUDE_STAGE = 'limit' }

@@ -11,6 +11,8 @@
 # a rerun after the fix goes on. --rejudge grades and judges again each finished pair whose judge reply had no
 # scores, from the trees in /home/user/eval-runs, and runs no chain. COMPARE_TOOLS_DIR and COMPARE_RUNS_DIR
 # move the harness and runs folders from /home/user/eval-tools and /home/user/eval-runs.
+# A preflight runs before the first claude stage and exits 4, naming the failed check, when the
+# machine cannot finish the run; it writes nothing to the results folder.
 set -uo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
 repo=$(cd "$here/../.." && pwd)
@@ -25,10 +27,6 @@ runs=${COMPARE_RUNS_DIR:-/home/user/eval-runs} tools=${COMPARE_TOOLS_DIR:-/home/
 # shellcheck source=evals/factory-baseline/evidence-counts.sh
 source "$here/evidence-counts.sh"
 
-for tool in claude jq git pwsh node nvim; do
-    command -v "$tool" >/dev/null || { echo "compare.sh needs $tool on PATH" >&2; exit 2; }
-done
-[ -d "$tools/verify-dotfiles" ] || { echo "run $here/setup.sh first" >&2; exit 2; }
 old=$(git -C "$repo" merge-base HEAD origin/main) new=$(git -C "$repo" rev-parse HEAD)
 arms=$(printf 'old\t%s\nnew\t%s' "$old" "$new")
 out=
@@ -45,6 +43,31 @@ if [ -f "$out/arms.tsv" ] && [ "$(cat "$out/arms.tsv")" != "$arms" ]; then
     exit 2
 fi
 work=$(mktemp -d)
+
+# preflight_fail CHECK DETAIL: stops the run before it writes anything to the results folder.
+preflight_fail() {
+    echo "Preflight failed: $1: $2" >&2
+    exit 4
+}
+
+check_tools() {
+    local tool missing=()
+    for tool in git jq pwsh node nvim stylua shellcheck bwrap socat claude; do
+        command -v "$tool" > /dev/null || missing+=("$tool")
+    done
+    command -v cc > /dev/null || command -v gcc > /dev/null || command -v clang > /dev/null || command -v zig > /dev/null ||
+        missing+=("C compiler (cc, gcc, clang or zig)")
+    [ ${#missing[@]} -eq 0 ] || preflight_fail tools "not on PATH: $(printf '%s, ' "${missing[@]}" | sed 's/, $//')"
+    [ -d "$tools/verify-dotfiles" ] || preflight_fail tools "no harness in $tools; run $here/setup.sh first"
+}
+
+# preflight: the checks that stop a run on a machine that cannot finish it, before the first
+# claude stage and before anything is written to the results folder. Exit 4 names the failed check.
+preflight() {
+    check_tools
+}
+preflight
+
 mkdir -p "$out/transcripts" "$out/judge"
 [ -f "$out/runs.tsv" ] || printf 'task\tarm\trep\toutcome\tnote\tescaped\tjudge_ac_pass\tcaught\tev_real\tev_test\tev_missing\tfalse_pass\tusd\tusd_verify\tseconds\tledger\ttranscript\n' > "$out/runs.tsv"
 [ -f "$out/ledger.tsv" ] || printf 'task\tarm\trep\tstage\texit\tusd\tusd_verify\tunpriced_tokens\tseconds\ttranscript\n' > "$out/ledger.tsv"
