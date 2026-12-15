@@ -50,4 +50,5 @@ nvim/lua/user.lua
 # Raw agent transcripts of a factory comparison run; runs.tsv, ledger.tsv and report.md stay tracked
 evals/factory-baseline/results/compare/*/transcripts/
 evals/factory-baseline/results/compare/*/judge/*.jsonl
+evals/factory-baseline/results/compare/*/preflight/
 evals/factory-baseline/results/compare/*/judge/*.err

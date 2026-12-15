@@ -398,6 +398,29 @@ git init -q -b main "$sb" && git -C "$sb" -c user.name=test -c user.email=test@e
         $r.Calls | Where-Object { $_ -ne 'version' } | Should -BeNullOrEmpty
     }
 
+    It 'stops in the preflight and names the sign-in check when the sign-in probe fails' {
+        $m = New-CompareMachine
+        $ledgerHash = (Get-FileHash -LiteralPath (Join-Path $m.Folder 'ledger.tsv')).Hash
+        $r = Invoke-Compare -Machine $m -Arguments '--reps', '1' -Env @{ FAKE_CLAUDE_SIGNIN = 'auth' }
+        $r.ExitCode | Should -Be 4 -Because $r.Output
+        $r.Output | Should -Match 'Preflight failed: sign-in: Failed to authenticate'
+        @($r.Calls | Where-Object { $_ -eq 'signin' }).Count | Should -Be 1
+        $r.Calls | Where-Object { $_ -in 'judge', 'stage' } | Should -BeNullOrEmpty
+        (Get-FileHash -LiteralPath (Join-Path $m.Folder 'ledger.tsv')).Hash | Should -Be $ledgerHash
+        Test-Path -LiteralPath (Join-Path $m.Folder 'preflight') | Should -BeFalse
+    }
+
+    It 'checks the sign-in on every start and on --rejudge, and keeps the probe transcript' {
+        $m = New-CompareMachine
+        foreach ($arguments in @('--reps', '1'), @('--reps', '1'), @('--rejudge'))
+        {
+            $r = Invoke-Compare -Machine $m -Arguments $arguments -Env @{ COMPARE_CAP_USD = '0' }
+            $r.ExitCode | Should -Be 0 -Because $r.Output
+            @($r.Calls | Where-Object { $_ -eq 'signin' }).Count | Should -Be 1 -Because "compare.sh $arguments"
+        }
+        Test-Path -LiteralPath (Join-Path $m.Folder 'preflight/sign-in.jsonl') | Should -BeTrue
+    }
+
     It 'exits 3 when a stage ends on the usage limit' {
         $m = New-CompareMachine
         $r = Invoke-Compare -Machine $m -Arguments '--reps', '1' -Env @{ FAKE_CLAUDE_STAGE = 'limit' }

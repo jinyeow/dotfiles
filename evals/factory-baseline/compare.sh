@@ -48,6 +48,13 @@ if [ -f "$out/arms.tsv" ] && [ "$(cat "$out/arms.tsv")" != "$arms" ]; then
 fi
 work=$(mktemp -d)
 
+# base_config DIR: the settings and sign-in that every session's config folder gets.
+base_config() {
+    printf '{"sandbox": {"enabled": true, "autoAllowBashIfSandboxed": true}}\n' > "$1/settings.json"
+    [ -z "${CLAUDE_CODE_OAUTH_TOKEN:-}" ] && [ -f "$HOME/.claude/.credentials.json" ] && cp "$HOME/.claude/.credentials.json" "$1/"
+    return 0
+}
+
 # preflight_fail CHECK DETAIL: stops the run before it writes anything to the results folder.
 preflight_fail() {
     echo "Preflight failed: $1: $2" >&2
@@ -90,13 +97,31 @@ check_claude_version() {
         preflight_fail "claude version" "claude is $version, but the runs in $out used $recorded; install that version or start a new results folder"
 }
 
+# check_signin: one minimal session, with a stage's environment and a fresh config folder, ends on
+# a result that is not an error. A usage limit or a failed sign-in fails it.
+check_signin() {
+    local cfg=$work/preflight/config tr=$work/preflight/sign-in.jsonl code reply
+    mkdir -p "$cfg"
+    base_config "$cfg"
+    (cd "$work" && CLAUDE_CONFIG_DIR=$cfg CLAUDE_AUTO_BACKGROUND_TASKS=0 CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS=0 \
+        claude --model haiku -p "Reply with the word OK." --output-format stream-json --verbose > "$tr" 2> "${tr%.jsonl}.err")
+    code=$?
+    reply=$(jq -Rrn '[inputs | fromjson? | select(.type == "result")] | last
+        | if . == null then "" elif .is_error then "error\t" + ((.result // "") | split("\n")[0]) else "ok" end' "$tr")
+    [ $code -eq 0 ] && [ "$reply" = ok ] && return 0
+    [ -n "$reply" ] || reply="error"$'\t'"claude gave no result (exit $code); see $tr"
+    preflight_fail sign-in "${reply#*$'\t'}"
+}
+
 # preflight: the checks that stop a run on a machine that cannot finish it, before the first
 # claude stage and before anything is written to the results folder. Exit 4 names the failed check.
 preflight() {
     check_tools
     check_tasks
     check_claude_version
-    mkdir -p "$out"
+    check_signin
+    mkdir -p "$out/preflight"
+    cp "$work"/preflight/*.jsonl "$out/preflight/"
     [ -f "$out/claude-version.txt" ] || printf '%s\n' "$version" > "$out/claude-version.txt"
 }
 preflight
@@ -129,9 +154,7 @@ new_config() {
     for skill in "$src"/ai-agents/skills/*/; do ln -s "$skill" "$cfg/skills/$(basename "$skill")"; done
     sed "s|~/.claude/block-bundled-lenses.ps1|$src/claude/block-bundled-lenses.ps1|" \
         "$src/ai-agents/agents/factory-orchestrator.md" > "$cfg/agents/factory-orchestrator.md"
-    printf '{"sandbox": {"enabled": true, "autoAllowBashIfSandboxed": true}}\n' > "$cfg/settings.json"
-    [ -z "${CLAUDE_CODE_OAUTH_TOKEN:-}" ] && [ -f "$HOME/.claude/.credentials.json" ] && cp "$HOME/.claude/.credentials.json" "$cfg/"
-    return 0
+    base_config "$cfg"
 }
 
 # stage_cost TRANSCRIPT: total USD, the verification subagents' USD and unpriced tokens, priced
