@@ -18,7 +18,12 @@ autocmd('TextYankPost', {
 -- preserve the cursor/view and the last-search pattern the plain :s would clobber.
 autocmd('BufWritePre', {
   group = augroup,
-  callback = function()
+  callback = function(ev)
+    -- Skip non-modifiable buffers (the substitute raises E21) and diff/patch buffers,
+    -- where trailing whitespace is content.
+    if not vim.bo[ev.buf].modifiable or vim.bo[ev.buf].filetype == 'diff' then
+      return
+    end
     if vim.bo.filetype == 'markdown' then
       return
     end
@@ -43,12 +48,15 @@ autocmd('BufReadPost', {
 -- Azure Pipelines filetype detection. Covers both the `*.azure-pipelines.yml`
 -- convention and the Azure DevOps default filename `azure-pipelines.yml` at repo
 -- root, so azure_pipelines_ls (not yamlls) attaches to both. See lsp.lua.
-autocmd({ 'BufNewFile', 'BufRead' }, {
-  group = augroup,
-  pattern = { '*.azure-pipelines.yml', '*.azure-pipelines.yaml', 'azure-pipelines.yml', 'azure-pipelines.yaml' },
-  callback = function()
-    vim.bo.filetype = 'azure-pipelines'
-  end,
+-- Registered with vim.filetype so :checkhealth and vim.filetype.match know it.
+vim.filetype.add({
+  filename = {
+    ['azure-pipelines.yml'] = 'azure-pipelines',
+    ['azure-pipelines.yaml'] = 'azure-pipelines',
+  },
+  pattern = {
+    ['.*%.azure%-pipelines%.ya?ml'] = 'azure-pipelines',
+  },
 })
 
 -- The azure-pipelines filetype has no Treesitter grammar of its own; map it to

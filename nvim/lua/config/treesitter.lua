@@ -113,10 +113,10 @@ vim.api.nvim_create_autocmd('FileType', {
 })
 
 -- Incremental selection was dropped from main. Neovim 0.12 ships native equivalents
--- (:h v_an - an/in/]n/[n/]N/[N + vim.treesitter.select()). Keep the old muscle memory
--- as remaps of the builtins; grc (scope-incremental) has no native equivalent and is
--- dropped.
-vim.keymap.set('n', 'gnn', 'van', { remap = true, desc = 'Treesitter: select node' })
+-- (:h v_an - an/in/]n/[n/]N/[N + vim.treesitter.select()). Start a node selection with
+-- the native `van`: the old normal-mode `gnn` made the built-in `gn` wait 'timeoutlen'.
+-- Keep the visual-mode muscle memory as remaps of the builtins; grc (scope-incremental)
+-- has no native equivalent and is dropped.
 vim.keymap.set('x', 'grn', 'an', { remap = true, desc = 'Treesitter: expand to parent node' })
 vim.keymap.set('x', 'grm', 'in', { remap = true, desc = 'Treesitter: shrink to child node' })
 

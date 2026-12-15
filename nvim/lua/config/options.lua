@@ -34,7 +34,11 @@ opt.ttimeoutlen = 10
 opt.splitright = true
 opt.splitbelow = true
 
-opt.completeopt = 'menu,menuone,noselect'
+-- 0.12 native completion: fuzzy matching, an info popup for the selected item, and
+-- 'autocomplete' (menu as you type from the 'complete' sources). lsp.lua turns
+-- 'autocomplete' off per buffer where LSP completion autotriggers instead.
+opt.completeopt = 'menu,menuone,noselect,fuzzy,popup'
+opt.autocomplete = true
 
 opt.synmaxcol = 240
 opt.nrformats = 'hex' -- <C-a>/<C-x> increments decimal and hex only, not octal

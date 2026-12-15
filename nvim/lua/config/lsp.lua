@@ -26,8 +26,11 @@ vim.api.nvim_create_autocmd('LspAttach', {
 
     -- Enable native LSP completion (autotrigger: complete as you type), but only
     -- for servers that advertise it (mirrors the documentHighlight guard below).
+    -- The buffer-local 'autocomplete' goes off there, so the global one (options.lua)
+    -- covers only non-LSP buffers and the two never open competing menus.
     if client and client:supports_method('textDocument/completion') then
       vim.lsp.completion.enable(true, ev.data.client_id, ev.buf, { autotrigger = true })
+      vim.bo[ev.buf].autocomplete = false
     end
 
     -- Highlight other references to the symbol under the cursor on CursorHold
@@ -58,6 +61,19 @@ vim.api.nvim_create_autocmd('LspAttach', {
         client:request('workspace/symbol', { query = '' }, function() end)
       end, 3000)
     end
+  end,
+})
+
+-- Give 'autocomplete' back to the buffer once no attached client offers completion.
+vim.api.nvim_create_autocmd('LspDetach', {
+  group = augroup,
+  callback = function(ev)
+    for _, c in ipairs(vim.lsp.get_clients({ bufnr = ev.buf })) do
+      if c.id ~= ev.data.client_id and c:supports_method('textDocument/completion') then
+        return
+      end
+    end
+    vim.bo[ev.buf].autocomplete = vim.go.autocomplete
   end,
 })
 
