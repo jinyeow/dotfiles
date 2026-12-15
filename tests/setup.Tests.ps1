@@ -1091,6 +1091,19 @@ Describe 'codex/config.toml subagent defaults' {
     }
 }
 
+Describe 'codex/config.toml windows table' {
+    It 'selects the elevated Windows sandbox' {
+        $repoRoot = Split-Path $script:SetupScript -Parent
+        $content = Get-Content -LiteralPath (Join-Path $repoRoot 'codex' 'config.toml') -Raw
+
+        $tables = [regex]::Matches($content, '(?m)^\[windows\]\r?$')
+        $tables.Count | Should -Be 1 -Because 'exactly one [windows] table should exist'
+
+        $block = [regex]::Match($content, '(?ms)^\[windows\]\r?\n(.*?)(?=^\[|\z)').Groups[1].Value
+        $block | Should -Match '(?m)^sandbox\s*=\s*"elevated"\s*(#.*)?\r?$'
+    }
+}
+
 Describe 'codex/config.toml mcp_servers.bicep table' {
     It 'registers the bicep MCP server via dnx with the expected args' {
         $repoRoot = Split-Path $script:SetupScript -Parent

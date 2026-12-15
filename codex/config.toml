@@ -28,6 +28,11 @@ project_doc_max_bytes = 65536
 [sandbox_workspace_write]
 writable_roots = ["~/.codex/findings-store"]
 
+# Without a Windows sandbox, Codex on Windows runs workspace-write as read-only. Codex applies
+# this setting only on Windows.
+[windows]
+sandbox = "elevated"
+
 # Enable Codex's hook system. Two independent consumers share it:
 # - herdr's agent-state integration reports session activity to a running herdr server.
 #   `setup.ps1 -Module herdr` runs `herdr integration install codex`, which writes the hook
