@@ -173,7 +173,7 @@ Paste the Scenario runner's Evidence rows on the head commit as it prints them: 
 
 A test run is a regression guard. Name the tests that guard the change, but a test result never fills a row.
 
-Put the full transcript in the collapsed block. Past about 60,000 characters it moves to PR comments, one per criterion, and screenshots of a visual surface go in a PR comment from the `evidence` branch (`to-pullrequest` step 11).
+Put the full transcript in the collapsed block. Past about 60,000 characters it moves to PR comments, one per criterion, and screenshots of a visual surface go in a PR comment from the `evidence` branch (`to-pullrequest` step 11). Paste only the transcripts and output that `to-pullrequest` step 1 ran through `Protect-Evidence.ps1`. The `evidence` branch has the same visibility as the repository, and a pushed commit stays fetchable by its SHA after the branch moves, so nothing unscanned goes there either.
 
 ### Merge Danger
 
