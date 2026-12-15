@@ -258,7 +258,8 @@ jobs:
             git/templates/hooks/prepare-commit-msg.sh \
             git/templates/work-hooks/checks \
             git/templates/work-hooks/push-lint \
-            git/templates/work-hooks/push-warnings
+            git/templates/work-hooks/push-warnings \
+            tmux/plugins.sh
 
   gitleaks:
     name: gitleaks (secret scan)
