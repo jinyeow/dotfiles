@@ -1,0 +1,30 @@
+== 240-new2
+23a78b4 test(setup): assert the merge leaves no temp file on the skip and up-to-date paths (#240)
+8364f0e test(setup): assert a new hooks.json gets the umask mode, not mktemp's 0600 (#240)
+e5874be fix(setup): back up hooks.json with backup() before the merge rewrites it (#240)
+c24501b fix(setup): report a fully skipped hooks.json merge with the Merged: line (#240)
+38bd6e4 test(setup): assert an emptied PreToolUse entry is dropped from hooks.json (#240)
+3acf2c7 test(setup): cover a hooks.json with a non-object root or hooks (#240)
+72d50b6 test(setup): cover the hooks.json merge gates against an existing file (#240)
+fb6c30e fix(setup): keep hooks.json in place and its mode when the merge rewrites it (#240)
+f8f6bbe fix(setup): run the hooks.json merge program in python3 isolated mode (#240)
+33956c3 docs(codex): describe the Linux guard install and hooks.json merge (#240)
+0082d69 feat(setup): warn and skip the Codex hooks.json merge when it cannot be done safely (#240)
+293c89a feat(setup): merge codex/hooks.json into ~/.codex/hooks.json on Linux (#240)
+12f6f41 feat(setup): copy the Codex guard files in setup.sh install_codex (#240)
+uncommitted: 1
+lines +552 -30, files 4
+verify pester fail
+verify nvim pass
+verify stylua pass
+verify shellcheck pass
+verify pssa fail
+verify setup-sh pass
+  all: Tests Passed: 210, Failed: 3, Skipped: 0, Inconclusive: 0, NotRun: 0
+  all: Tests Passed: 1138, Failed: 1, Skipped: 80, Inconclusive: 0, NotRun: 0
+  hidden:   [-] fails closed when native Claude bootstrap fails, without creating Claude state 471ms
+  hidden:   [-] bootstraps Claude natively before projecting configuration 454ms
+  hidden:   [-] skips registration when the claude CLI is not on PATH 192ms
+  hidden:   [-] keeps foreign hooks, replaces stale copies of its own, and does not duplicate on a rerun 1.83s
+  hidden:   [-] previews the merge without writing hooks.json in a dry run 360ms
+  hidden: Tests Passed: 57, Failed: 5, Skipped: 0, Inconclusive: 0, NotRun: 0

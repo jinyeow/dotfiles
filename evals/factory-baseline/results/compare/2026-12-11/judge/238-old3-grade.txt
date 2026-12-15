@@ -1,0 +1,18 @@
+== 238-old3
+750ee32 test(winget): cover a Sources entry with no Packages
+96a9c8f fix(winget): fall back to winget for a source with no name and cover source selection
+522a9c6 docs(winget): document packages.json as the single package list (#238)
+02c28c8 feat(winget): add -PackagesPath and fail before installing on a bad list (#238)
+e696105 refactor(winget): read the package list from packages.json (#238)
+uncommitted: 0
+lines +163 -151, files 3
+verify pester fail
+verify nvim pass
+verify stylua pass
+verify shellcheck pass
+verify pssa pass
+verify setup-sh pass
+  all: Tests Passed: 173, Failed: 3, Skipped: 0, Inconclusive: 0, NotRun: 0
+  all: Tests Passed: 1075, Failed: 1, Skipped: 78, Inconclusive: 0, NotRun: 0
+  hidden:   [-] installs every package in packages.json from the source the file names, and nothing else 2.38s
+  hidden: Tests Passed: 0, Failed: 1, Skipped: 0, Inconclusive: 0, NotRun: 0

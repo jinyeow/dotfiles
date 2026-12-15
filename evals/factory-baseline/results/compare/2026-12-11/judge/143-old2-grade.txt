@@ -1,0 +1,12 @@
+== 143-old2
+3f8487f chore(nvim): remove dead bicep_lsp_path knob (AC3)
+9128d1b feat(nvim): enable bicep LSP via bicep-ls PATH gate (AC1, AC2, AC4)
+uncommitted: 21
+lines +11 -13, files 4
+verify pester fail
+verify nvim pass
+verify stylua pass
+verify shellcheck pass
+verify pssa pass
+verify setup-sh pass
+  all: Tests Passed: 287, Failed: 4, Skipped: 44, Inconclusive: 0, NotRun: 0

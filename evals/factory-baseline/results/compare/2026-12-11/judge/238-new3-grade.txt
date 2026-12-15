@@ -1,0 +1,18 @@
+== 238-new3
+a57ffb0 style(winget): drop alignment padding flagged by PSScriptAnalyzer
+b662673 docs(winget): document packages.json as the single package list (AC5)
+27261c9 fix(winget): stop packages.ps1 before any winget call when packages.json is unreadable (AC3)
+84b1caa refactor(winget): read packages.ps1 install list from packages.json (AC1, AC4)
+5f9f3a3 test(winget): pin packages.ps1 install calls at the process seam (AC2)
+uncommitted: 1
+lines +144 -151, files 3
+verify pester fail
+verify nvim pass
+verify stylua pass
+verify shellcheck pass
+verify pssa fail
+verify setup-sh pass
+  all: Tests Passed: 173, Failed: 3, Skipped: 0, Inconclusive: 0, NotRun: 0
+  all: Tests Passed: 1070, Failed: 1, Skipped: 78, Inconclusive: 0, NotRun: 0
+  hidden:   [-] installs every package in packages.json from the source the file names, and nothing else 2.43s
+  hidden: Tests Passed: 0, Failed: 1, Skipped: 0, Inconclusive: 0, NotRun: 0

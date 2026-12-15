@@ -1,0 +1,20 @@
+hidden checks for #143 on e6ee5f7
+
+== #143 ac1
+$ bash hidden/143/ac1.sh
+bicep-ls on PATH: {"filetypes":["bicep","bicep-params"],"enabled":true,"cmd":["bicep-ls"]}
+bicep-ls absent: {"enabled":false,"filetypes":["bicep","bicep-params"],"cmd":null}
+exit 0
+
+== #143 ac2
+$ bash hidden/143/ac2.sh
+user_config after startup: {"has_bicep_lsp_path":false}
+README lines naming bicep_lsp_path: none
+exit 0
+
+== #143 ac5
+$ bash hidden/143/ac5.sh
+bicep row: | bicep | Bicep and Bicep parameter files (auto-enabled when `bicep-ls` is on PATH) | `setup.ps1 -Module biceptools` (Windows) |
+exit 0
+
+passed 3, failed 0

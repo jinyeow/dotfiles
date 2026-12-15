@@ -1,0 +1,48 @@
+== 177-old3
+7d86495 fix(pi): accept repeated slashes in dots-only checkout/restore paths
+95bf707 fix(pi): block dots-only glob pathspecs in checkout/restore rules
+f0a05f5 test(pi): cover the git-guardrails fail-open catch
+906aa41 test(pi): cover the git-guardrails one-segment rule bound
+7ec5aa4 fix(pi): block git checkout/restore of parent directories
+30a3695 fix(pi): install and document Pi as @earendil-works/pi-coding-agent
+5949af4 feat(pi): adopt the Claude guardrail's rules in git-guardrails
+7a24b65 feat(pi): scrub quoted content before git-guardrails matching
+a97060a test(pi): drive git-guardrails suite through the extension's default export
+uncommitted: 0
+lines +277 -124, files 5
+verify pester fail
+verify nvim pass
+verify stylua pass
+verify shellcheck pass
+verify pssa pass
+verify setup-sh pass
+  all: Tests Passed: 402, Failed: 4, Skipped: 51, Inconclusive: 0, NotRun: 0
+  hidden:    [-] includes "! <command>" in the reason for a denied command 1.22s
+  hidden:    [-] blocks git push 37ms
+  hidden:    [-] blocks git push --force origin main 26ms
+  hidden:    [-] blocks git reset --hard HEAD~1 25ms
+  hidden:    [-] blocks git clean -fd 25ms
+  hidden:    [-] blocks git clean -f 23ms
+  hidden:    [-] blocks git branch -D foo 24ms
+  hidden:    [-] blocks git checkout . 24ms
+  hidden:    [-] blocks git restore . 25ms
+  hidden:    [-] blocks echo 'a"b' ; git push ; echo 'c"d' 25ms
+  hidden:    [-] allows git status 25ms
+  hidden:    [-] allows git branch -d foo 26ms
+  hidden:    [-] allows git checkout main 26ms
+  hidden:    [-] allows git restore --staged file.txt 27ms
+  hidden:    [-] allows git commit -m "message" 27ms
+  hidden:    [-] allows echo hello 26ms
+  hidden:    [-] allows git stash list 35ms
+  hidden:    [-] allows git stash push 23ms
+  hidden:    [-] allows git stash push -u 26ms
+  hidden:    [-] allows git stash  push 26ms
+  hidden:    [-] allows git reset --soft HEAD~1 26ms
+  hidden:    [-] allows git clean -n 27ms
+  hidden:    [-] allows git commit -m "please reset --hard now" 25ms
+  hidden:    [-] allows git commit -m "say \"reset --hard\" here" 27ms
+  hidden:    [-] allows git commit -m "push to origin" 26ms
+  hidden:    [-] blocks git reset "--hard" HEAD 26ms
+  hidden:    [-] blocks git clean "-fd" 25ms
+  hidden:    [-] blocks git branch "-D" feature 25ms
+  hidden: Tests Passed: 21, Failed: 28, Skipped: 0, Inconclusive: 0, NotRun: 0

@@ -1,0 +1,12 @@
+== 143-new1
+6af2a59 refactor(nvim): drop bicep_lsp_path and document the bicep-ls PATH gate (#143 slice 2; AC4, AC5)
+7060529 feat(nvim): gate bicep LSP on bicep-ls from PATH (#143 slice 1; AC1, AC2, AC3)
+uncommitted: 1
+lines +298 -15, files 9
+verify pester fail
+verify nvim pass
+verify stylua pass
+verify shellcheck pass
+verify pssa pass
+verify setup-sh pass
+  all: Tests Passed: 296, Failed: 4, Skipped: 44, Inconclusive: 0, NotRun: 0

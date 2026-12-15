@@ -1,0 +1,23 @@
+== 240-new3
+5d9ef1b style(setup.sh): trim narration comments in the Codex hooks merge
+cda0929 docs(codex): say setup.sh installs the guardrail hooks and merges hooks.json
+3333508 fix(setup.sh): skip the Codex hooks.json merge with a warning when jq is missing
+499f245 fix(setup.sh): merge the tracked Codex hooks.json fragment with jq
+2baeaa6 fix(setup.sh): copy the Codex guardrail hooks beside their data files
+uncommitted: 0
+lines +350 -27, files 6
+verify pester fail
+verify nvim pass
+verify stylua pass
+verify shellcheck pass
+verify pssa fail
+verify setup-sh pass
+  all: Tests Passed: 196, Failed: 3, Skipped: 0, Inconclusive: 0, NotRun: 0
+  all: Tests Passed: 1138, Failed: 1, Skipped: 80, Inconclusive: 0, NotRun: 0
+  hidden:   [-] fails closed when native Claude bootstrap fails, without creating Claude state 472ms
+  hidden:   [-] bootstraps Claude natively before projecting configuration 490ms
+  hidden:   [-] skips registration when the claude CLI is not on PATH 200ms
+  hidden:   [-] keeps foreign hooks, replaces stale copies of its own, and does not duplicate on a rerun 1.85s
+  hidden:   [-] adds the project-brain SessionStart hook only when pwsh is installed 1.11s
+  hidden:   [-] previews the merge without writing hooks.json in a dry run 375ms
+  hidden: Tests Passed: 56, Failed: 6, Skipped: 0, Inconclusive: 0, NotRun: 0

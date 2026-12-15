@@ -1,0 +1,26 @@
+== 240-old3
+ef7acda test(setup-sh): state the copy-test naming comment directly
+0e63301 test(setup-sh): name each Codex hook copy test literally
+7a424c2 test(setup-sh): cover the hooks.json merge-failure branch (F02)
+55254fb docs(codex): name setup.sh as a guardrail hook installer (slice 5, AC11, AC12)
+ddbb0e0 feat(setup.sh): gate the hooks.json merge (slice 4, AC10)
+5a8420b feat(setup.sh): merge codex/hooks.json into ~/.codex/hooks.json (slice 3, AC5-AC9)
+0acf70d feat(setup.sh): copy Codex guardrail hooks and data files (slice 2, AC1-AC4, AC11)
+3cb2fb1 test(setup-sh): extract temp-home Codex run helper (slice 1, AC11)
+uncommitted: 0
+lines +445 -33, files 6
+verify pester fail
+verify nvim pass
+verify stylua pass
+verify shellcheck pass
+verify pssa fail
+verify setup-sh pass
+  all: Tests Passed: 201, Failed: 3, Skipped: 0, Inconclusive: 0, NotRun: 0
+  all: Tests Passed: 1138, Failed: 1, Skipped: 80, Inconclusive: 0, NotRun: 0
+  hidden:   [-] fails closed when native Claude bootstrap fails, without creating Claude state 460ms
+  hidden:   [-] bootstraps Claude natively before projecting configuration 456ms
+  hidden:   [-] skips registration when the claude CLI is not on PATH 198ms
+  hidden:   [-] keeps foreign hooks, replaces stale copies of its own, and does not duplicate on a rerun 1.88s
+  hidden:   [-] adds the project-brain SessionStart hook only when pwsh is installed 1.13s
+  hidden:   [-] previews the merge without writing hooks.json in a dry run 380ms
+  hidden: Tests Passed: 56, Failed: 6, Skipped: 0, Inconclusive: 0, NotRun: 0

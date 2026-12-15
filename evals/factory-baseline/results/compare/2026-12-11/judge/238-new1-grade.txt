@@ -1,0 +1,21 @@
+== 238-new1
+11c902f test(winget): drop the unused -SourceName fixture parameter
+18dfa83 test(winget): pin each package to its own source's SourceDetails.Name (AC2)
+e9d92b9 fix(winget): name packages.json for odd JSON; pin source and no-winget-call in tests (AC1, AC2, AC4)
+17d6b4a style(winget): satisfy PSScriptAnalyzer whitespace rule in the winget test
+c483fe0 docs(winget): describe packages.json as the single package list (AC6)
+8ac2f81 feat(winget): fail before installing when packages.json is unusable (AC4)
+c8e364f refactor(winget): install the packages.json list in file order (AC1, AC2, AC5)
+847a583 test(winget): pin the repo dry run to the packages.json IDs (AC3)
+uncommitted: 0
+lines +153 -150, files 3
+verify pester fail
+verify nvim pass
+verify stylua pass
+verify shellcheck pass
+verify pssa fail
+verify setup-sh pass
+  all: Tests Passed: 173, Failed: 3, Skipped: 0, Inconclusive: 0, NotRun: 0
+  all: Tests Passed: 1075, Failed: 1, Skipped: 78, Inconclusive: 0, NotRun: 0
+  hidden:   [-] installs every package in packages.json from the source the file names, and nothing else 2.34s
+  hidden: Tests Passed: 0, Failed: 1, Skipped: 0, Inconclusive: 0, NotRun: 0

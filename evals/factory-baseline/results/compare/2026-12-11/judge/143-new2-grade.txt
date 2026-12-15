@@ -1,0 +1,13 @@
+== 143-new2
+3952751 chore(nvim): drop installer pointer from bicep LSP comment
+53dcd07 chore(nvim): remove dead bicep_lsp_path knob and stale comments
+5e08337 feat(nvim): attach bicep LSP from bicep-ls on PATH for bicep and bicep-params
+uncommitted: 1
+lines +13 -15, files 4
+verify pester fail
+verify nvim pass
+verify stylua pass
+verify shellcheck pass
+verify pssa pass
+verify setup-sh pass
+  all: Tests Passed: 287, Failed: 4, Skipped: 44, Inconclusive: 0, NotRun: 0

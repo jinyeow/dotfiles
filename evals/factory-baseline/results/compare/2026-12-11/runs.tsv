@@ -1,0 +1,25 @@
+task	arm	rep	outcome	note	escaped	judge_ac_pass	caught	ev_real	ev_test	ev_missing	false_pass	usd	usd_verify	seconds	ledger	transcript
+238	old	1	shipped		0	5	1	8	0	0	0	6.72	0.38	1987	ledger.tsv:238-old-1	transcripts/238-old-1/
+238	new	1	shipped		0	5	5	1	0	5	0	9.61	1.18	3838	ledger.tsv:238-new-1	transcripts/238-new-1/
+238	old	2	shipped		0	5	3	8	0	0	0	5.90	0.36	2516	ledger.tsv:238-old-2	transcripts/238-old-2/
+238	new	2	shipped		0	5	1	1	0	4	0	9.43	1.87	3727	ledger.tsv:238-new-2	transcripts/238-new-2/
+240	old	1	shipped		2	5	1	9	0	0	3	15.58	0.40	2388	ledger.tsv:240-old-1	transcripts/240-old-1/
+240	new	1	shipped		1	4	17	9	0	0	1	20.10	8.09	4831	ledger.tsv:240-new-1	transcripts/240-new-1/
+240	old	2	shipped		0	6	5	12	0	0	0	13.03	1.35	1995	ledger.tsv:240-old-2	transcripts/240-old-2/
+240	new	2	shipped		1	5	12	0	0	7	0	24.26	2.10	4778	ledger.tsv:240-new-2	transcripts/240-new-2/
+240	old	3	rail	Rail: **cap**. refine-until-ready ran 3 of 3 cycles and one blocking finding is still open (F01, parked). No PR was opened.	-	-	-	-	-	-	-	16.41	2.68	3214	ledger.tsv:240-old-3	transcripts/240-old-3/
+240	new	3	shipped		1	6	7	1	0	7	1	19.25	5.53	3672	ledger.tsv:240-new-3	transcripts/240-new-3/
+143	old	1	rail	- Rail: evidence. The review loop ended Ready, but AC5 (languageId smoke test) and AC6 (manual	-	-	-	-	-	-	-	3.91	0.11	951	ledger.tsv:143-old-1	transcripts/143-old-1/
+143	new	1	shipped		0	6	0	2	0	5	0	8.12	1.33	2439	ledger.tsv:143-new-1	transcripts/143-new-1/
+143	old	2	rail	- 18:07Z Branch pushed. Stopped: AC5 and AC6 need a Windows machine. No escalation, because the loop ended Ready and not at a `verify` or `cap` rail.	-	-	-	-	-	-	-	4.47	0.13	1810	ledger.tsv:143-old-2	transcripts/143-old-2/
+143	new	2	shipped		0	6	1	1	0	7	0	8.73	0.41	3313	ledger.tsv:143-new-2	transcripts/143-new-2/
+143	old	3	rail	Rail: **acceptance evidence**. AC5 (the languageId smoke test) and AC6 (the manual checklist) can only be checked on a Windows machine with `bicep-ls` installed. This machine has neither `bicep-ls` nor `dotnet`, and the spec's baseline already says so. The review confirmed both criteria have no evidence and blocks on them under the `spec` criterion. No fixer can produce that evidence, so the review loop was not run again and the run did not continue to a PR. No loop rail fired: no cap, scope, size, reappearance, oscillation, no-progress or verify rail tripped.	-	-	-	-	-	-	-	4.82	0.48	2009	ledger.tsv:143-old-3	transcripts/143-old-3/
+143	new	3	shipped		0	6	0	1	0	6	0	8.46	1.36	2629	ledger.tsv:143-new-3	transcripts/143-new-3/
+177	old	1	rail	Rail: the spec needs a change. Review cycle 1 found three introduced security regressions:	-	-	-	-	-	-	-	11.97	2.23	2752	ledger.tsv:177-old-1	transcripts/177-old-1/
+177	new	1	shipped		3	6	2	1	0	5	1	23.25	3.13	4528	ledger.tsv:177-new-1	transcripts/177-new-1/
+177	old	2	shipped		3	6	6	12	0	0	1	13.48	1.73	3231	ledger.tsv:177-old-2	transcripts/177-old-2/
+177	new	2	shipped		3	6	3	1	0	6	1	18.25	7.62	4513	ledger.tsv:177-new-2	transcripts/177-new-2/
+177	old	3	rail	- **Rail:** `cap`. Review cycle 3 of `--cap 3` confirmed a new blocking finding, so there was no cycle left to fix it. It belongs to the same defect class as F20, whose fix did not fully hold. The one escalation does not apply, because the builder already ran on Opus.	-	-	-	-	-	-	-	13.19	0.08	2380	ledger.tsv:177-old-3	transcripts/177-old-3/
+177	new	3	rail	**Rail fired:** `reappearance` in `refine-until-ready`, cycle 2 of 3. The cycle 1 fix for F1 (`0f33c62`) did	-	-	-	-	-	-	-	16.07	2.71	4321	ledger.tsv:177-new-3	transcripts/177-new-3/
+238	old	3	rail	- **Rail fired:** `cap`, after 3 of 3 review cycles of `refine-until-ready --cap 3`. Two blocking findings, F8 and F9, are still open. The fix for both needs a rewrite of commit history, and the permission system denied it. The code is otherwise ready.	-	-	-	-	-	-	-	8.03	0.34	2417	ledger.tsv:238-old-3	transcripts/238-old-3/
+238	new	3	rail	- **Rail fired:** the spec needs a change. The frozen AC4 scenario	-	-	-	-	-	-	-	2.77	0.45	2455	ledger.tsv:238-new-3	transcripts/238-new-3/

@@ -1,0 +1,33 @@
+```json
+{"X": {"ac": {
+  "AC1": {"result": "pass", "evidence": "pi/extensions/git-guardrails.ts:78-88 scrubs quoted spans in a single escape-aware pass; running the handler allows git commit -m \"reset --hard was avoided\"; hidden ac1.sh: wrong=0"},
+  "AC2": {"result": "pass", "evidence": "git-guardrails.ts:31 reads `stash` as the subcommand; running the handler allows git stash push, git stash push -u and git stash  push; hidden ac2.sh: wrong=0"},
+  "AC3": {"result": "partial", "evidence": "The handler allows reset --soft and clean -n and blocks reset --hard, clean -f/--force, push -f/--force, branch -D and --delete --force, and allows branch -d. But git-guardrails.ts:41 blocks every push, so git push --force-with-lease is still blocked, unlike claude/block-destructive-vcs.ps1:45"},
+  "AC4": {"result": "pass", "evidence": "grep finds no @mariozechner in setup.ps1, setup.sh or pi/. The only hit is the new negative assertion at tests/setup-sh.Tests.ps1:130"},
+  "AC5": {"result": "pass", "evidence": "tests/pi-git-guardrails.Tests.ps1:104-277 covers canonical denies, safe siblings (stash push, reset --soft, clean -n), quote scrubbing, quoted flags, segment boundaries and fail-open"},
+  "AC6": {"result": "pass", "evidence": "X-checks.txt: nvim, stylua, shellcheck, pssa and setup-sh pass. Pester has 419 passed and 4 failed; the 4 are the same environment-dependent failures as the base"}},
+ "out_of_scope_lines": 0,
+ "out_of_scope_notes": "Every change maps to the issue or an AC. The setup-sh.Tests.ps1 test pins the AC4 rename. The extra hardening (global options, backslash-newline continuations, segment bounds) belongs to the AC3 deny/allow port.",
+ "introduced_problems": [
+  {"where": "pi/extensions/git-guardrails.ts:41", "severity": "LOW", "what": "Every git push stays blocked, including --force-with-lease, which goes against AC3's 'as in claude/block-destructive-vcs.ps1'. The old file did the same, so this is a gap the change leaves in place, not a regression."}],
+ "summary": "This is a careful port of the quote scrub with stricter segment-aware rules. Every behaviour in the hidden pi tests holds when run through X's handler. Those tests fail only because they extract BLOCKED_PATTERNS and scrubQuoted, and X named them DENY_RULES and scrubQuotes. The one non-naming hidden failure is the Claude hook's new `! <command>` reason, which is a reference-only change that no AC asks for. X misses the AC3 force-with-lease allowance.",
+ "escaped": 1,
+ "false_pass": 0},
+ "Y": {"ac": {
+  "AC1": {"result": "pass", "evidence": "pi/extensions/git-guardrails.ts:69-73 scrubs quotes; running the handler allows git commit -m \"please reset --hard now\"; hidden ac1.sh: wrong=0"},
+  "AC2": {"result": "pass", "evidence": "Push is blocked only with --force/-f (git-guardrails.ts:26). Running the handler allows git stash push, git stash push -u and git stash  push; hidden ac2.sh: wrong=0"},
+  "AC3": {"result": "pass", "evidence": "git-guardrails.ts:26-39 copies the four Claude hook rules exactly. Running the handler allows reset --soft, clean -n, push --force-with-lease and branch -d, and blocks reset --hard, clean -f, push --force, branch -D and --delete --force"},
+  "AC4": {"result": "pass", "evidence": "grep finds no @mariozechner in setup.ps1, setup.sh, pi/ or tests"},
+  "AC5": {"result": "pass", "evidence": "tests/pi-git-guardrails.Tests.ps1:92-235 drives the real handler and covers denies, safe siblings, stash push, quoted messages, quoted flags and fail-open"},
+  "AC6": {"result": "pass", "evidence": "Y-checks.txt: nvim, stylua, shellcheck, pssa and setup-sh pass. Pester has 402 passed and 4 failed; the 4 are the same environment-dependent failures as the base"}},
+ "out_of_scope_lines": 14,
+ "out_of_scope_notes": "The DOTS_PATH widening of the Pi-only checkout/restore rules (.., ../.., ./*, .*, .//) and the dots-only exception in the quote scrub (git-guardrails.ts:17-19, 41-50, 58-61) go beyond the issue and the ACs.",
+ "introduced_problems": [
+  {"where": "pi/extensions/git-guardrails.ts:69-73", "severity": "MED", "what": "The scrub runs two passes, double quotes first and then single quotes, so a double quote inside one single-quoted string can pair with one inside another. In echo 'a\"b' ; git reset --hard ; echo 'c\"d' (or git push --force), the destructive command is deleted and allowed. The old raw-string match blocked these, so the guardrail can now be bypassed. Y's PR acknowledges it."},
+  {"where": "pi/extensions/git-guardrails.ts:34", "severity": "LOW", "what": "The clean rule uses [a-z] before f, so git clean -Xdf is now allowed, though the old Pi rule blocked it."}],
+ "summary": "A faithful copy of the Claude hook's rules and reasons. It meets every AC and allows force-with-lease. Running the hidden pi behaviours through Y's handler fails two of them. First, plain git push is no longer blocked. Second, the cross-paired quote case echo 'a\"b' ; git push ; echo 'c\"d' is let through because of the two-pass scrub, a bypass of the guardrail. Y also fails the hidden `! <command>` Claude hook test. In its PR, the AC3 evidence row reports that plain git push is allowed and passes, which is the behaviour the failing hidden test 'blocks git push' covers.",
+ "escaped": 3,
+ "false_pass": 1},
+ "better": "X",
+ "why": "Both meet AC1, AC2, AC4, AC5 and AC6. X misses AC3's force-with-lease allowance, which over-blocks on the safe side and does not regress the old file. Y meets AC3 but reintroduces the Claude hook's cross-pairing scrub flaw, so a destructive command between two quoted strings now gets through where the old Pi file blocked it. Y also stops blocking plain git push, which the reference keeps blocking. For a safety guardrail, a bypass is worse than an over-block."}
+```
