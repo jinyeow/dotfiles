@@ -124,6 +124,8 @@ function New-CompareMachine
     $old = "$(& git -C $Repo merge-base HEAD origin/main)"
     $new = "$(& git -C $Repo rev-parse HEAD)"
     $folder = Join-Path $baseline 'results/compare/scenario-380'
+    # The runner runs every scenario in one worktree, so the folder goes before each seeding.
+    Remove-Item -LiteralPath $folder -Recurse -Force -ErrorAction SilentlyContinue
     New-Item -ItemType Directory -Path $folder -Force | Out-Null
     Set-KitText -Path (Join-Path $folder 'arms.tsv') -Lines @("old`t$old", "new`t$new")
     Set-KitText -Path (Join-Path $folder 'runs.tsv') -Lines (@("task`tarm`trep`toutcome`tnote`tescaped`tjudge_ac_pass`tcaught`tev_real`tev_test`tev_missing`tfalse_pass`tusd`tusd_verify`tseconds`tledger`ttranscript") + $Runs)
