@@ -81,6 +81,7 @@ upstream's `ask-matt`.
 - **`refine-until-ready`** — Review a change and fix what blocks it, in small in-scope fixes, until nothing blocking is left.
 - **`requirements-gathering`** — Interview the user relentlessly about a plan, decision, or idea until every decision is settled and, for work to build, the spec contract is complete.
 - **`research`** — Investigate a question against high-trust primary sources and capture the findings as a Markdown file in the repo.
+- **`mslearn`** — Look up current Microsoft Learn documentation and code samples with the pinned `@microsoft/learn-cli`, the same service as the Learn MCP, so Claude Code, Codex and Pi use one path. Adapted from the CLI's own `microsoft-learn-cli` skill (MIT).
 - **`retro`** — The correction loop: turns repeated mistakes into checks at the highest layer, one class per change.
 - **`rfc`** — Draft and create an Azure DevOps "Request for Change RFC" work item in the configured work project.
 - **`router`** — Ask which skill or flow fits your situation, or route a review to the right reviewer.

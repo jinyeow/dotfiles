@@ -68,7 +68,10 @@ Available modules: `neovim`, `vim`, `powershell`, `git`, `bash`, `tig`, `tmux`, 
 Azure.Bicep.LangServer`) so `bicep-ls` is on PATH. Like `langservers`, it depends on a toolchain
 from the curated winget set (here, the .NET SDK) that the `winget` module only prints the
 bootstrap command for — on a bare machine it warns and skips until `winget/packages.ps1` has
-actually been run, then a re-run of `setup.ps1` picks it up.
+actually been run, then a re-run of `setup.ps1` picks it up. It then registers the Bicep MCP
+server for Claude Code as the user-scope `bicep` server, run through `dnx` at the version pinned in
+`$BicepMcpPackage` (Codex gets the same version from `codex/config.toml`). That needs the .NET 10
+SDK for `dnx`; without it the module warns and skips the registration.
 
 `bicep` checks that the standalone Bicep CLI (the compiler, `Microsoft.Bicep` in the winget
 list) is on `PATH` and reports its version. It installs nothing: `winget/packages.json` stays
@@ -193,6 +196,7 @@ The table is written by hand. `tests/agent-skills.Tests.ps1` fails when a skill 
 | `to-questionnaire` | mattpocock/skills | Turn a decision you can't answer into a questionnaire for someone else |
 | `wizard` | mattpocock/skills | Generate a bash wizard that walks a human through steps only they can do |
 | `research` | mattpocock/skills | Background-agent primary-source research → a cited Markdown file |
+| `mslearn` | microsoft/learn-cli (`microsoft-learn-cli`) | Current Microsoft Learn docs and code samples through the pinned `mslearn` CLI, in every runtime |
 | `llmwiki-insights` | local | Turn an LLM-maintained wiki into prioritized findings about its subject |
 | `jj` | local | Jujutsu (jj) VCS workflow — Windows/pwsh-native (adapts HotThoughts/jj-skills) |
 | `handoff` | mattpocock/skills | Compact the conversation into a handoff doc in the OS temp directory |

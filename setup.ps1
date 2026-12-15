@@ -54,6 +54,10 @@ $ErrorActionPreference = 'Stop'
 
 $Dotfiles = $PSScriptRoot
 
+# The Bicep MCP server version that Claude Code (biceptools) and Codex (codex/config.toml) run. Keep
+# it in step with the Bicep CLI and bicep-ls; a test compares it with codex/config.toml.
+$BicepMcpPackage = 'Azure.Bicep.McpServer@0.49.2'
+
 # This script targets Windows (see root AGENTS.md); $env:USERPROFILE is normally set by the
 # OS. But its -DryRun path is also exercised by cross-platform Pester tests in CI, and pwsh on
 # non-Windows never populates $env:USERPROFILE, so every Join-Path against it below would throw
@@ -1186,18 +1190,19 @@ function Install-Langservers
 function Install-BicepTools
 {
     Write-Host ''
-    Write-Info '=== Bicep tools (language server) ==='
+    Write-Info '=== Bicep tools (language server and MCP) ==='
 
     # Microsoft publishes the Bicep language server as a .NET global tool (learn.microsoft.com/
     # azure/azure-resource-manager/bicep/install), documented for AI coding tools and other LSP
-    # clients — this is binary-only: it installs bicep-ls and nothing else. Agent registration
-    # is separate: Codex registers the Bicep MCP server in codex/config.toml.
+    # clients. The Bicep MCP server is registered for Claude Code below; Codex registers the same
+    # pinned version in codex/config.toml.
     $allServers = (Get-Content (Join-Path $Dotfiles 'nvim/language-servers.json') -Raw | ConvertFrom-Json).servers
     $package = ($allServers | Where-Object name -EQ 'bicep').package
 
     if ($DryRun)
     {
         Write-Info "[DRY RUN] would run: dotnet tool install --global $package"
+        Write-Info "[DRY RUN] would register user-scope MCP: claude mcp add --scope user --transport stdio bicep -- dnx -y $BicepMcpPackage"
         return
     }
 
@@ -1218,18 +1223,46 @@ function Install-BicepTools
     if ($installedTools -match [regex]::Escape($package.ToLowerInvariant()))
     {
         Write-Ok "Bicep language server: $package (already installed)"
-        return
-    }
-
-    & dotnet tool install --global $package
-    if ($LASTEXITCODE -eq 0)
-    {
-        Write-Ok "Bicep language server: installed $package"
     }
     else
     {
-        Write-Fail "dotnet tool install --global $package failed (exit $LASTEXITCODE)."
+        & dotnet tool install --global $package
+        if ($LASTEXITCODE -eq 0)
+        {
+            Write-Ok "Bicep language server: installed $package"
+        }
+        else
+        {
+            Write-Fail "dotnet tool install --global $package failed (exit $LASTEXITCODE)."
+        }
     }
+
+    Register-BicepMcp
+}
+
+function Register-BicepMcp
+{
+    # dnx ships with the .NET 10 SDK and fetches the pinned server from NuGet on first start. The
+    # server runs locally and cannot deploy. Idempotent: remove any prior entry first.
+    if (-not (Get-Command -Name claude -ErrorAction Ignore))
+    {
+        Write-Warn 'claude CLI not found — skipping the Bicep MCP registration. Install the claude module first.'
+        return
+    }
+    if (-not (Get-Command -Name dnx -ErrorAction Ignore))
+    {
+        Write-Warn 'dnx not found — the Bicep MCP needs the .NET 10 SDK. Install it, then re-run this module.'
+        return
+    }
+
+    & claude mcp remove --scope user bicep 2>$null | Out-Null
+    & claude mcp add --scope user --transport stdio bicep -- dnx -y $BicepMcpPackage
+    if ($LASTEXITCODE -ne 0)
+    {
+        Write-Fail "claude mcp add failed (exit $LASTEXITCODE)."
+        return
+    }
+    Write-Ok "Registered Bicep MCP (user scope, $BicepMcpPackage)."
 }
 
 function Install-Bicep
