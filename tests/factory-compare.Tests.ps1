@@ -447,6 +447,32 @@ git init -q -b main "$sb" && git -C "$sb" -c user.name=test -c user.email=test@e
         Test-Path -LiteralPath (Join-Path $m.Folder 'preflight/sign-in.jsonl') | Should -BeTrue
     }
 
+    It 'keeps the runs an earlier start planned when a rerun names fewer tasks' {
+        $m = New-CompareMachine
+        $r = Invoke-Compare -Machine $m -Arguments '--reps', '1' -Env @{ COMPARE_CAP_USD = '0' }
+        $r.ExitCode | Should -Be 0 -Because $r.Output
+        $r = Invoke-Compare -Machine $m -Arguments '--reps', '1' -Env @{ COMPARE_CAP_USD = '0'; COMPARE_TASKS = '177' }
+        $r.ExitCode | Should -Be 0 -Because $r.Output
+        $plan = Get-Rows -Machine $m -File 'plan.tsv'
+        $plan.Count | Should -Be 8
+        @($plan | Where-Object task -EQ '238').Count | Should -Be 2
+    }
+
+    It 'judges again only the tasks of the unscored pairs, and keeps plan.tsv as it is' {
+        $note = "missing`tthe judge reply has no escaped, ac and false_pass scores for X" + ("`t-" * 10)
+        $m = New-CompareMachine -Without 'bicep-ls', 'dotnet' -Runs @(
+            "238`told`t1`t$note`tledger.tsv:238-old-1`ttranscripts/238-old-1/"
+            "238`tnew`t1`t$note`tledger.tsv:238-new-1`ttranscripts/238-new-1/"
+        )
+        $planPath = Join-Path $m.Folder 'plan.tsv'
+        Set-TestLines -Path $planPath -Lines @("task`tarm`trep", "238`told`t1", "238`tnew`t1")
+        $before = (Get-FileHash -LiteralPath $planPath).Hash
+        $r = Invoke-Compare -Machine $m -Arguments '--rejudge'
+        $r.ExitCode | Should -Be 0 -Because $r.Output
+        $r.Output | Should -Match 'Judged again: 1 pairs'
+        (Get-FileHash -LiteralPath $planPath).Hash | Should -Be $before
+    }
+
     It 'judges a finished pair and records the scores of each arm from the judge reply' {
         $m = New-CompareMachine
         $r = Invoke-Compare -Machine $m -Arguments '--reps', '1' -Env @{ COMPARE_TASKS = '238' }

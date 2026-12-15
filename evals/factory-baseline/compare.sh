@@ -12,7 +12,8 @@
 # fix removes, so the pair runs again. --rejudge grades and judges again each finished pair whose judge reply had no
 # scores, from the trees in /home/user/eval-runs, and runs no chain. COMPARE_TOOLS_DIR and COMPARE_RUNS_DIR
 # move the harness and runs folders from /home/user/eval-tools and /home/user/eval-runs, and
-# COMPARE_TASKS names the tasks to plan (default 240 177 143 238).
+# COMPARE_TASKS names the tasks to plan (default 240 177 143 238); a rerun adds them to the
+# folder's plan.tsv, and --rejudge checks only the tasks of the pairs it judges again.
 # A preflight runs before the first claude stage and exits 4, naming the failed check, when the
 # machine cannot finish the run; it writes nothing to the results folder.
 set -uo pipefail
@@ -47,6 +48,7 @@ if [ -f "$out/arms.tsv" ] && [ "$(cat "$out/arms.tsv")" != "$arms" ]; then
     echo "$out holds runs of other commits (see its arms.tsv); move it aside first" >&2
     exit 2
 fi
+[ "$rejudge" = true ] && tasks=$(awk -F'\t' 'NR > 1 && $5 ~ /^the judge reply has no / {print $1}' "$out/runs.tsv" | sort -u)
 work=$(mktemp -d)
 
 # base_config DIR: the settings and sign-in that every session's config folder gets.
@@ -167,10 +169,13 @@ mkdir -p "$out/transcripts" "$out/judge"
 [ -f "$out/runs.tsv" ] || printf 'task\tarm\trep\toutcome\tnote\tescaped\tjudge_ac_pass\tcaught\tev_real\tev_test\tev_missing\tfalse_pass\tusd\tusd_verify\tseconds\tledger\ttranscript\n' > "$out/runs.tsv"
 [ -f "$out/ledger.tsv" ] || printf 'task\tarm\trep\tstage\texit\tusd\tusd_verify\tunpriced_tokens\tseconds\ttranscript\n' > "$out/ledger.tsv"
 printf '%s\n' "$arms" > "$out/arms.tsv"
-{
-    printf 'task\tarm\trep\n'
-    for t in $tasks; do for r in $(seq 1 "$reps"); do printf '%s\told\t%s\n%s\tnew\t%s\n' "$t" "$r" "$t" "$r"; done; done
-} > "$out/plan.tsv"
+if [ "$rejudge" = false ]; then
+    {
+        printf 'task\tarm\trep\n'
+        tail -n +2 "$out/plan.tsv" 2> /dev/null
+        for t in $tasks; do for r in $(seq 1 "$reps"); do printf '%s\told\t%s\n%s\tnew\t%s\n' "$t" "$r" "$t" "$r"; done; done
+    } | awk '!seen[$0]++' > "$work/plan.tsv" && mv "$work/plan.tsv" "$out/plan.tsv"
+fi
 
 # export_arm ARM COMMIT: that commit's agent definitions, and the orchestrator's lens hook
 # pointed at its own copy, since the agent names the hook by a ~/.claude path.

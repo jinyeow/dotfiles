@@ -117,7 +117,8 @@ or `ledger.tsv`. The checks, cheapest first:
   the first start of a results folder and on every `--rejudge`, and costs about 1 USD.
 
 `COMPARE_TASKS` names the tasks to plan (default `240 177 143 238`); leave out a task whose tools
-the machine lacks. A task `compare.sh` does not know is a usage error, exit 2. `COMPARE_TOOLS_DIR`
+the machine lacks. A rerun adds its tasks to the folder's `plan.tsv` and drops none, and
+`--rejudge` checks only the tools of the tasks it judges again. A task `compare.sh` does not know is a usage error, exit 2. `COMPARE_TOOLS_DIR`
 and `COMPARE_RUNS_DIR` move the harness and runs folders from `/home/user/eval-tools` and
 `/home/user/eval-runs`. The preflight transcripts go to the results folder's `preflight/`.
 
