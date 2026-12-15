@@ -7,8 +7,9 @@
 # hidden checks, grade.sh and one blind judging. Results go to results/compare/<date>/runs.tsv;
 # run compare-report.sh on that folder. A rerun of the same two commits goes on in the folder that
 # holds their runs and skips the runs runs.tsv already holds. The run stops when the ledger passes
-# COMPARE_CAP_USD (default 500), and when Claude Code reports its usage limit or a failed sign-in;
-# a rerun after the fix goes on. --rejudge grades and judges again each finished pair whose judge reply had no
+# COMPARE_CAP_USD (default 500), and exits 3 when Claude Code reports its usage limit or a failed
+# sign-in; a blocked stage gives both arms of its pair a setup-error row, which the rerun after the
+# fix removes, so the pair runs again. --rejudge grades and judges again each finished pair whose judge reply had no
 # scores, from the trees in /home/user/eval-runs, and runs no chain. COMPARE_TOOLS_DIR and COMPARE_RUNS_DIR
 # move the harness and runs folders from /home/user/eval-tools and /home/user/eval-runs, and
 # COMPARE_TASKS names the tasks to plan (default 240 177 143 238).
@@ -213,9 +214,17 @@ stage_cost() {
 # sign-in, which no rerun of the same pair gets past until the account is fixed.
 account_blocked() { jq -Rne '[inputs | fromjson?] | any(.[]; .type == "result" and .is_error == true and ((.result // "") | test("hit your .*limit|failed to authenticate|oauth session expired|could not be refreshed|run /login"; "i")))' "$1" > /dev/null 2>&1; }
 
-# stop_if_blocked: exits when a stage or a judging since the last check was blocked by the account.
+# stop_if_blocked [TASK REP]: exits when a stage or a judging since the last check was blocked by
+# the account. With TASK and REP, a stage was blocked: both arms of the pair get a setup-error row.
 stop_if_blocked() {
+    local a
     [ -f "$work/blocked" ] || return 0
+    if [ $# -eq 2 ]; then
+        for a in old new; do
+            printf '%s\t%s\t%s\tsetup-error\tstopped by the machine in the %s stage: usage limit or sign-in\t-\t-\t-\t-\t-\t-\t-\t-\t-\t-\tledger.tsv:%s-%s-%s\ttranscripts/%s-%s-%s/\n' \
+                "$1" "$a" "$2" "$(cat "$work/blocked")" "$1" "$a" "$2" "$1" "$a" "$2" >> "$out/runs.tsv"
+        done
+    fi
     echo "Stopped: Claude Code hit its usage limit or could not sign in (see the last transcript). Fix that, then run the same command again, then compare.sh --rejudge if a pair's judge reply has no scores."
     exit 3
 }
@@ -232,12 +241,13 @@ run_stage() {
     (cd "$sb" && CLAUDE_CONFIG_DIR=$cfg CLAUDE_CODE_EFFORT_LEVEL=medium CLAUDE_CODE_MAX_SUBAGENT_SPAWN_DEPTH=3 CLAUDE_AUTO_BACKGROUND_TASKS=0 \
         CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS=0 timeout 4h claude "$@" --permission-mode acceptEdits --output-format stream-json --verbose > "$tr" 2> "${tr%.jsonl}.err")
     code=$?
-    account_blocked "$tr" && touch "$work/blocked"
     cost=$(stage_cost "$tr")
     printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n' "$t" "$a" "$r" "$s" "$code" "$cost" "$(stage_seconds "$tr")" "$tr" >> "$out/ledger.tsv"
+    ! { account_blocked "$tr" && echo "$s" > "$work/blocked"; }
 }
 
-# run_arm TASK ARM REP: the chain in a fresh sandbox; prints the run's outcome and note.
+# run_arm TASK ARM REP: the chain in a fresh sandbox; prints the run's outcome and note. A stage
+# blocked by the account ends the chain.
 run_arm() {
     local t=$1 a=$2 r=$3 name=$1-$2$3 parent sb cfg spec pr status
     parent=$(awk -v t="$t" '$1 == t {print $3 "^1"}' "$tools/issues.tsv")
@@ -252,9 +262,9 @@ run_arm() {
     new_config "$a" "$cfg"
     touch "$work/start-$name"
     spec=.agents/runs/$t/spec.md pr=.agents/runs/$t/PR.md
-    run_stage "$t" "$a" "$r" formalize "$cfg" "$sb" --model opus -p "/formalize-spec The issue is in .agents/runs/$t/issue.md. This is a non-interactive run: ask no questions, decide what the issue leaves open and record each decision in the spec. Use risk tier ${tier[$t]}. There is no issue tracker: write the spec to $spec and publish nothing."
-    run_stage "$t" "$a" "$r" plan "$cfg" "$sb" --model opus -p "/to-change-plan $spec. This is a non-interactive run: ask no questions. Write the change plan into that file and publish nothing."
-    run_stage "$t" "$a" "$r" build "$cfg" "$sb" --agent factory-orchestrator -p "Run the approved spec at $spec. It has no issue tracker. origin is a local bare repository with no pull-request host: push the branch there, and where to-pullrequest would open the PR, write the PR title and body to $pr instead."
+    run_stage "$t" "$a" "$r" formalize "$cfg" "$sb" --model opus -p "/formalize-spec The issue is in .agents/runs/$t/issue.md. This is a non-interactive run: ask no questions, decide what the issue leaves open and record each decision in the spec. Use risk tier ${tier[$t]}. There is no issue tracker: write the spec to $spec and publish nothing." || return
+    run_stage "$t" "$a" "$r" plan "$cfg" "$sb" --model opus -p "/to-change-plan $spec. This is a non-interactive run: ask no questions. Write the change plan into that file and publish nothing." || return
+    run_stage "$t" "$a" "$r" build "$cfg" "$sb" --agent factory-orchestrator -p "Run the approved spec at $spec. It has no issue tracker. origin is a local bare repository with no pull-request host: push the branch there, and where to-pullrequest would open the PR, write the PR title and body to $pr instead." || return
     cp "$sb/$spec" "$sb/$pr" "$out/transcripts/$t-$a-$r/" 2> /dev/null
     find "$cfg" "$sb/.agents" -path '*findings-store*' -name findings.jsonl -newer "$work/start-$name" -exec cat {} + 2> /dev/null |
         jq -s '[.[] | select(.status == "fixed")] | unique_by(.fingerprint) | length' > "$out/transcripts/$t-$a-$r/caught.txt"
@@ -286,7 +296,7 @@ grade_pair() {
     jt=$out/judge/$t-$r.jsonl
     judge_pair "$j" "$jt"
     code=$?
-    account_blocked "$jt" && touch "$work/blocked"
+    account_blocked "$jt" && echo judge > "$work/blocked"
     printf '%s\tpair\t%s\tjudge\t%s\t%s\t%s\t%s\n' "$t" "$r" "$code" "$(stage_cost "$jt")" "$(stage_seconds "$jt")" "$jt" >> "$out/ledger.tsv"
     cp "$runs/key-$t.txt" "$out/judge/$t-$r-key.txt"
     for a in old new; do
@@ -338,6 +348,7 @@ for t in $tasks; do
     merge=$(awk -v t="$t" '$1 == t {print $3}' "$tools/issues.tsv")
     [ -d "$runs/grades/$t-ref" ] || { "$tools/make-ref.sh" "$t" "$merge" && "$tools/grade.sh" "$t-ref" "$merge"; } > /dev/null 2>&1
     for r in $(seq 1 "$reps"); do
+        awk -F'\t' -v t="$t" -v r="$r" '!($1 == t && $3 == r && $4 == "setup-error")' "$out/runs.tsv" > "$work/runs.tsv" && mv "$work/runs.tsv" "$out/runs.tsv"
         if awk -F'\t' -v t="$t" -v r="$r" '$1 == t && $3 == r {f = 1} END {exit !f}' "$out/runs.tsv"; then continue; fi
         spent=$(ledger_usd)
         if awk -v s="$spent" -v c="$cap" 'BEGIN {exit !(s >= c)}'; then
@@ -347,9 +358,9 @@ for t in $tasks; do
         awk -F'\t' -v OFS='\t' -v t="$t" -v r="$r" 'NR > 1 && $1 == t && $3 == r && $4 !~ /^aborted-/ {$4 = "aborted-" $4} {print}' \
             "$out/ledger.tsv" > "$work/ledger.tsv" && mv "$work/ledger.tsv" "$out/ledger.tsv"
         echo "#$t rep $r: old arm"; o=$(run_arm "$t" old "$r")
-        stop_if_blocked
+        stop_if_blocked "$t" "$r"
         echo "#$t rep $r: new arm"; n=$(run_arm "$t" new "$r")
-        stop_if_blocked
+        stop_if_blocked "$t" "$r"
         grade_pair "$t" "$r" "$o" "$n"
         stop_if_blocked
         echo "#$t rep $r: old $o | new $n | ledger \$$(ledger_usd)"

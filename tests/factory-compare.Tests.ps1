@@ -462,11 +462,33 @@ git init -q -b main "$sb" && git -C "$sb" -c user.name=test -c user.email=test@e
         Test-Path -LiteralPath (Join-Path $m.Folder 'judge-check.txt') | Should -BeTrue
     }
 
-    It 'exits 3 when a stage ends on the usage limit' {
+    It 'exits 3 after the first stage that ends on the usage limit, with a setup-error row for each arm' {
         $m = New-CompareMachine
         $r = Invoke-Compare -Machine $m -Arguments '--reps', '1' -Env @{ FAKE_CLAUDE_STAGE = 'limit' }
         $r.ExitCode | Should -Be 3 -Because $r.Output
         $r.Output | Should -Match 'Stopped: Claude Code hit its usage limit or could not sign in'
         Test-Path -LiteralPath (Join-Path $m.Runs '240-old1/.git') | Should -BeTrue
+        @($r.Calls | Where-Object { $_ -eq 'stage' }).Count | Should -Be 1
+        $rows = Get-Rows $m
+        $rows.arm | Should -Be 'old', 'new'
+        foreach ($row in $rows)
+        {
+            $row.task | Should -Be '240'
+            $row.outcome | Should -Be 'setup-error'
+            $row.note | Should -Be 'stopped by the machine in the formalize stage: usage limit or sign-in'
+            $row.usd | Should -Be '-'
+        }
+    }
+
+    It 'plans a pair with setup-error rows again on the next start' {
+        $note = "setup-error`tstopped by the machine in the plan stage: usage limit or sign-in" + ("`t-" * 10)
+        $m = New-CompareMachine -Runs @(
+            "240`told`t1`t$note`tledger.tsv:240-old-1`ttranscripts/240-old-1/"
+            "240`tnew`t1`t$note`tledger.tsv:240-new-1`ttranscripts/240-new-1/"
+        )
+        $r = Invoke-Compare -Machine $m -Arguments '--reps', '1' -Env @{ COMPARE_TASKS = '240'; COMPARE_CAP_USD = '0' }
+        $r.ExitCode | Should -Be 0 -Because $r.Output
+        $r.Output | Should -Match 'Stopped: the ledger is at'
+        Get-Rows $m | Should -BeNullOrEmpty
     }
 }
