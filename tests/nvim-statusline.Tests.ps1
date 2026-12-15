@@ -62,6 +62,12 @@ BeforeAll {
     git -C $script:repo2 commit -q -m 'init'
     if ($LASTEXITCODE -ne 0) { throw "git commit in fixture repo '$script:repo2' failed (exit $LASTEXITCODE)." }
 
+    # Non-colocated jj workspace fixture: a .jj directory and no .git (the jj binary is
+    # stubbed in the cases that use it).
+    $script:jjRepo = Join-Path $script:fakeHome 'jjrepo'
+    New-Item -ItemType Directory -Path (Join-Path $script:jjRepo '.jj') | Out-Null
+    [IO.File]::WriteAllText((Join-Path $script:jjRepo 'change.txt'), "change`n")
+
     # Non-git fixture with explicit line endings.
     $script:plain = Join-Path $script:fakeHome 'plain'
     New-Item -ItemType Directory -Path $script:plain | Out-Null
@@ -318,6 +324,67 @@ return { bar = stl(nil, 60), lookups = #callbacks }
 '@
         $r.lookups | Should -Be 2
         $r.bar | Should -Match '^ N  new │ README\.md '
+    }
+
+    It 'falls back to the closest jj bookmark when git finds no repository in a jj workspace' {
+        $r = Invoke-NvimBars -Cwd $script:jjRepo -Body @'
+local calls = {}
+vim.system = function(cmd, opts, on_exit)
+  calls[#calls + 1] = { cmd = cmd, cwd = opts and opts.cwd or '' }
+  if cmd[1] == 'git' then
+    on_exit({ code = 128, stdout = '' })
+  else
+    on_exit({ code = 0, stdout = 'feat,wip\n' })
+  end
+end
+vim.cmd.edit('change.txt')
+stl(nil, 60)
+vim.wait(1000, function() return stl(nil, 60):find('feat', 1, true) ~= nil end, 20)
+return { bar = stl(nil, 60), count = #calls, tool = calls[2] and calls[2].cmd[1] or '',
+  cwd = calls[2] and calls[2].cwd or '' }
+'@
+        $r.count | Should -Be 2
+        $r.tool | Should -BeExactly 'jj'
+        $r.cwd | Should -Match 'jjrepo$'
+        $r.bar | Should -Match '^ N  feat,wip │ change\.txt '
+    }
+
+    It 'stops trying jj after the jj binary is missing once' {
+        $r = Invoke-NvimBars -Cwd $script:jjRepo -Body @'
+local calls = {}
+vim.system = function(cmd, _, on_exit)
+  calls[#calls + 1] = cmd[1]
+  if cmd[1] == 'jj' then
+    error('ENOENT: no such file or directory')
+  end
+  on_exit({ code = 128, stdout = '' })
+end
+vim.cmd.edit('change.txt')
+stl(nil, 60)
+vim.wait(100)
+vim.api.nvim_exec_autocmds('FocusGained', {})
+stl(nil, 60)
+vim.wait(100)
+return { bar = stl(nil, 60), calls = calls }
+'@
+        @($r.calls) | Should -Be @('git', 'jj', 'git')
+        $r.bar | Should -Match '^ N  change\.txt '
+    }
+
+    It 'does not run jj when git finds no repository outside a jj workspace' {
+        $r = Invoke-NvimBars -Cwd $script:plain -Body @'
+local calls = {}
+vim.system = function(cmd, _, on_exit)
+  calls[#calls + 1] = cmd[1]
+  on_exit({ code = 128, stdout = '' })
+end
+vim.cmd.edit('unix.txt')
+stl(nil, 60)
+vim.wait(100)
+return { bar = stl(nil, 60), calls = calls }
+'@
+        @($r.calls) | Should -Be @('git')
+        $r.bar | Should -Match '^ N  unix\.txt '
     }
 
     It 'warns once and shows no branch when git is not on PATH' {
