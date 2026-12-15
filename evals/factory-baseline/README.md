@@ -79,8 +79,8 @@ Without it, `claude -p` stops a subagent that the orchestrator started in the ba
 minutes after the orchestrator's last turn, and the run ends with no PR and no stopped STATUS.md.
 
 Run it after the branch passes the ready gate and before merge, in the `dotfiles` cloud
-environment with Claude Code signed in and `jq`, `pwsh`, `node`, Neovim 0.12, `bwrap`, `socat` and
-a C compiler on PATH (orgmode builds its parser when Neovim starts, and the #143 hidden checks
+environment with Claude Code signed in and `jq`, `pwsh`, `node`, Neovim 0.12, `shellcheck`, `bwrap`,
+`socat` and a C compiler on PATH (orgmode builds its parser when Neovim starts, and the #143 hidden checks
 start Neovim), and git 2.54 or later and stylua 2.5.2 in `/opt/factory-tools`, which that environment's
 setup script installs. Without them `verify.ps1` reports Pester and stylua as missing, the hidden
 tests do not run and the judge gets no checks. The stages rely on the Claude Code sandbox to
@@ -118,12 +118,18 @@ or `ledger.tsv`. The checks, cheapest first:
 
 `COMPARE_TASKS` names the tasks to plan (default `240 177 143 238`); leave out a task whose tools
 the machine lacks. A rerun adds its tasks to the folder's `plan.tsv` and drops none, and
-`--rejudge` checks only the tools of the tasks it judges again. A task `compare.sh` does not know is a usage error, exit 2. `COMPARE_TOOLS_DIR`
-and `COMPARE_RUNS_DIR` move the harness and runs folders from `/home/user/eval-tools` and
-`/home/user/eval-runs`. The preflight transcripts go to the results folder's `preflight/`.
+`--rejudge` checks only the tools of the tasks it judges again. A task `compare.sh` does not know
+is a usage error, exit 2. The preflight transcripts go to the results folder's `preflight/`.
+
+`COMPARE_TOOLS_DIR` and `COMPARE_RUNS_DIR` move the harness and runs folders that `compare.sh`
+reads from `/home/user/eval-tools` and `/home/user/eval-runs`, for the tests. `setup.sh`,
+`make-sandbox.sh`, `grade.sh` and `judge-prep.sh` keep the fixed paths, so leave both unset for a
+real run.
 
 On Windows, `pwsh evals/factory-baseline/compare-wsl.ps1 -Branch <branch>` installs these tools in a
-WSL 2 Ubuntu distro and runs steps 1, 2 and 4 there. A rerun skips the steps that are done.
+WSL 2 Ubuntu distro and runs steps 1, 2 and 4 there. A rerun skips the steps that are done. It does
+not install `bicep-ls` or `dotnet`, which #143 needs, so the preflight stops a default run there:
+set `COMPARE_TASKS="240 177 238"` and `WSLENV=COMPARE_TASKS/u` first, or install both in the distro.
 
 Sign the runs in with a long-lived token: run `claude setup-token` and set `CLAUDE_CODE_OAUTH_TOKEN`
 to the token it prints (from Windows, also set `WSLENV=CLAUDE_CODE_OAUTH_TOKEN/u` so WSL gets it).

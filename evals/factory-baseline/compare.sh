@@ -10,8 +10,9 @@
 # COMPARE_CAP_USD (default 500), and exits 3 when Claude Code reports its usage limit or a failed
 # sign-in; a blocked stage gives both arms of its pair a setup-error row, which the rerun after the
 # fix removes, so the pair runs again. --rejudge grades and judges again each finished pair whose judge reply had no
-# scores, from the trees in /home/user/eval-runs, and runs no chain. COMPARE_TOOLS_DIR and COMPARE_RUNS_DIR
-# move the harness and runs folders from /home/user/eval-tools and /home/user/eval-runs, and
+# scores, from the trees in /home/user/eval-runs, and runs no chain. For the tests, COMPARE_TOOLS_DIR and
+# COMPARE_RUNS_DIR move the folders this script reads from /home/user/eval-tools and
+# /home/user/eval-runs; the harness scripts keep those paths, so a real run leaves both unset.
 # COMPARE_TASKS names the tasks to plan (default 240 177 143 238); a rerun adds them to the
 # folder's plan.tsv, and --rejudge checks only the tasks of the pairs it judges again.
 # A preflight runs before the first claude stage and exits 4, naming the failed check, when the
