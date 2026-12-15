@@ -33,6 +33,8 @@ arm's are in [`results/phase4/`](results/phase4/).
 | `compare.sh`, `compare-report.sh` | The before-and-after comparison of the factory skills and its report (see "Comparing skills before and after"). |
 | `compare-wsl.ps1` | Runs `setup.sh`, `compare.sh` and `compare-report.sh` in WSL 2 from Windows, after it installs their tools there. |
 | `fixtures/compare/` | One `plan.tsv` and `runs.tsv` per verdict of the report's decision rule, for `tests/factory-compare.Tests.ps1`. |
+| `fixtures/judge-check/` | The judge folder the `compare.sh` preflight judges, with one arm that ships a defect (see "Comparing skills before and after"). |
+| `task-tools.tsv` | The tools a task's hidden checks need beyond the ones every run needs, for the `compare.sh` preflight. |
 | `hidden/` | Real-run checks for the comparison tasks, frozen before any run and never shown to an arm (see "Hidden checks"). |
 | `judge-prep.sh` | Assigns the arms to X and Y by coin flip and stages the judge's inputs. |
 | `cost.sh`, `summary.sh`, `usage.sh` | API-equivalent cost and agent time from the subagent transcripts. |
@@ -77,8 +79,8 @@ Without it, `claude -p` stops a subagent that the orchestrator started in the ba
 minutes after the orchestrator's last turn, and the run ends with no PR and no stopped STATUS.md.
 
 Run it after the branch passes the ready gate and before merge, in the `dotfiles` cloud
-environment with Claude Code signed in and `jq`, `pwsh`, `node`, Neovim 0.12, `bwrap`, `socat` and
-a C compiler on PATH (orgmode builds its parser when Neovim starts, and the #143 hidden checks
+environment with Claude Code signed in and `jq`, `pwsh`, `node`, Neovim 0.12, `shellcheck`, `bwrap`,
+`socat` and a C compiler on PATH (orgmode builds its parser when Neovim starts, and the #143 hidden checks
 start Neovim), and git 2.54 or later and stylua 2.5.2 in `/opt/factory-tools`, which that environment's
 setup script installs. Without them `verify.ps1` reports Pester and stylua as missing, the hidden
 tests do not run and the judge gets no checks. The stages rely on the Claude Code sandbox to
@@ -91,22 +93,50 @@ copy without the signing keys.
    `COMPARE_CAP_USD` (default 500). A rerun of the same two commits goes on in the folder whose
    `arms.tsv` names them and skips the runs `runs.tsv` already holds. Ledger rows of a pair that
    stopped before its `runs.tsv` rows get an `aborted-` stage prefix: the cap counts them, the
-   run's cost does not. It also stops, with exit 3, when Claude Code reports its usage limit or a
-   failed sign-in: run it again after the reset or the new sign-in.
+   run's cost does not. It also stops, with exit 3, right after a stage that ends on Claude Code's
+   usage limit or a failed sign-in. Both arms of that pair get a `setup-error` row; run it again
+   after the reset or the new sign-in, and that start removes the rows and runs the pair again.
 3. `bash evals/factory-baseline/compare.sh --rejudge`, when a run has a pair whose judge reply has
    no scores. It grades and judges each such pair again from its trees in `/home/user/eval-runs`
    and runs no chain.
 4. `bash evals/factory-baseline/compare-report.sh evals/factory-baseline/results/compare/<date>`
 
+Before its first stage, `compare.sh` runs a preflight. It stops at the first check that fails,
+prints `Preflight failed: <check>: <detail>` and exits 4, before it writes anything to `runs.tsv`
+or `ledger.tsv`. The checks, cheapest first:
+
+- `tools`: the tools every run needs, including a C compiler, all missing ones named at once, and
+  the harness `setup.sh` builds.
+- `task`: the tools in `task-tools.tsv` for each planned task, such as `bicep-ls` and `dotnet` for
+  #143.
+- `claude version`: the version the results folder's earlier runs used, from its
+  `claude-version.txt`.
+- `sign-in`: a short haiku session that must end in a result that is not an error. It runs on
+  every start and every `--rejudge`.
+- `judge`: the opus judge on `fixtures/judge-check/`, whose reply must score both arms. It runs on
+  the first start of a results folder and on every `--rejudge`, and costs about 1 USD.
+
+`COMPARE_TASKS` names the tasks to plan (default `240 177 143 238`); leave out a task whose tools
+the machine lacks. A rerun adds its tasks to the folder's `plan.tsv` and drops none, and
+`--rejudge` checks only the tools of the tasks it judges again. A task `compare.sh` does not know
+is a usage error, exit 2. The preflight transcripts go to the results folder's `preflight/`.
+
+`COMPARE_TOOLS_DIR` and `COMPARE_RUNS_DIR` move the harness and runs folders that `compare.sh`
+reads from `/home/user/eval-tools` and `/home/user/eval-runs`, for the tests. `setup.sh`,
+`make-sandbox.sh`, `grade.sh` and `judge-prep.sh` keep the fixed paths, so leave both unset for a
+real run.
+
 On Windows, `pwsh evals/factory-baseline/compare-wsl.ps1 -Branch <branch>` installs these tools in a
-WSL 2 Ubuntu distro and runs steps 1, 2 and 4 there. A rerun skips the steps that are done.
+WSL 2 Ubuntu distro and runs steps 1, 2 and 4 there. A rerun skips the steps that are done. It does
+not install `bicep-ls` or `dotnet`, which #143 needs, so the preflight stops a default run there:
+set `COMPARE_TASKS="240 177 238"` and `WSLENV=COMPARE_TASKS/u` first, or install both in the distro.
 
 Sign the runs in with a long-lived token: run `claude setup-token` and set `CLAUDE_CODE_OAUTH_TOKEN`
 to the token it prints (from Windows, also set `WSLENV=CLAUDE_CODE_OAUTH_TOKEN/u` so WSL gets it).
 Without it, each run copies the `/login` credentials, and once one run refreshes them, the later
 runs fail with "OAuth session expired and could not be refreshed".
 
-Git ignores `transcripts/` and the judge transcripts; the TSV files and `report.md` are tracked.
+Git ignores `transcripts/`, `preflight/` and the judge transcripts; the TSV files and `report.md` are tracked.
 `plan.tsv` lists the planned runs; the report names each planned run with no `runs.tsv` row as
 not run. Each old and new pair of one task and rep gets the hidden checks, `grade.sh` and one blind
 judging. The judge also reads both hidden check transcripts and both PR bodies. The PR bodies show
@@ -117,7 +147,7 @@ each arm's evidence format, so the judge is blind to the arm's name only.
 | Column | What it holds |
 |---|---|
 | `task`, `arm`, `rep` | The issue, `old` or `new`, and the repetition. |
-| `outcome`, `note` | `shipped` (a PR body), `rail` (a stopped `STATUS.md`; the note names the rail) or `missing` (the note says why, for example a judge reply with no scores). |
+| `outcome`, `note` | `shipped` (a PR body), `rail` (a stopped `STATUS.md`; the note names the rail), `setup-error` (a stage blocked by the usage limit or a failed sign-in; the note names the stage) or `missing` (the note says why, for example a judge reply with no scores). |
 | `escaped` | Escaped HIGH or MED defects, from the judge: each failing hidden check or hidden test and each HIGH or MED introduced problem, one root cause counted once. A hidden test that fails only on a name the arm chose differently does not count. |
 | `judge_ac_pass` | Criteria of `ac/<n>.md` the judge rates pass. |
 | `caught` | Defects caught before the PR: findings the run's review loop set to `fixed`, verification failures included, counted once per fingerprint from the run's findings stores: those in its config folder and those it writes under its sandbox's `.agents` folder. |
@@ -128,7 +158,8 @@ each arm's evidence format, so the judge is blind to the arm's name only.
 | `ledger`, `transcript` | The run's rows in `ledger.tsv` and its folder under `transcripts/`. |
 
 The report counts shipped runs for the quality metrics, and shipped and stopped runs for cost
-and time; it lists stopped and missing runs on their own. Its decision rule was fixed before any
+and time; it lists the runs stopped by a rail, those stopped by the machine (`setup-error`, counted
+like missing runs) and the missing runs on their own. Its decision rule was fixed before any
 run. The extra verification is worth it when (1) the new arm's total escaped HIGH and MED defects
 is lower than the old arm's, (2) no task has a higher mean escaped-defect count in the new arm,
 and (3) the new arm has no false-pass evidence row. When the arms' min-to-max ranges of escaped

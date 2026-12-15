@@ -1,0 +1,7 @@
+diff --git a/greet.sh b/greet.sh
+new file mode 100755
+--- /dev/null
++++ b/greet.sh
+@@ -0,0 +1,2 @@
++#!/bin/bash
++echo "Hello, $1"
