@@ -506,3 +506,62 @@ Describe 'spec lint wiring' {
             Should -Match 'Test-SpecContract\.ps1'
     }
 }
+
+# evidence-counts.sh (the factory comparison) and the lint read the same contract-terms.txt. Each
+# runner and marker goes through both, and they must agree (#366).
+Describe 'contract terms parity with evidence-counts.sh' {
+    BeforeDiscovery {
+        . (Join-Path $PSScriptRoot 'Resolve-TestBash.ps1')
+        $noBash = -not (Resolve-TestBash)
+        $terms = @(Get-Content (Join-Path (Split-Path $PSScriptRoot -Parent) 'ai-agents/skills/formalize-spec/scripts/contract-terms.txt') |
+                Where-Object { $_ -match '^\s*[^#\s]' } | ForEach-Object {
+                    $kind, $words = $_.Trim() -split '\s+', 2
+                    @{ Kind = $kind; Words = $words }
+                })
+        $runCases = @($terms | Where-Object Kind -EQ 'runner' | ForEach-Object { @{ Cell = "``$($_.Words) tests``"; Runner = $true } }) + @(
+            @{ Cell = '`Get-Greeting -Name Ada`'; Runner = $false }
+            @{ Cell = '`Get-Greeting -Name Ada`, then `Invoke-Pester tests`'; Runner = $false }
+            @{ Cell = 'Invoke-Pester tests'; Runner = $true }
+            @{ Cell = '`pytestish run`'; Runner = $false }
+        )
+        $markerCases = @($terms | Where-Object Kind -EQ 'not-run' | ForEach-Object { @{ Words = $_.Words } })
+    }
+
+    BeforeAll {
+        . (Join-Path $PSScriptRoot 'Resolve-TestBash.ps1')
+        $script:Bash = Resolve-TestBash
+        $script:CountsScript = (Join-Path $script:RepoRoot 'evals/factory-baseline/evidence-counts.sh') -replace '\\', '/'
+
+        # Counts for a one-criterion spec whose PR Evidence row has this Verification run cell.
+        function Get-EvidenceCount
+        {
+            param([string] $Cell)
+            $spec = Join-Path $script:Work ([guid]::NewGuid().ToString() + '-spec.md')
+            $pr = Join-Path $script:Work ([guid]::NewGuid().ToString() + '-pr.md')
+            Set-Content -LiteralPath $spec -Value '| AC1 | Given a name, when it is greeted |'
+            Set-Content -LiteralPath $pr -Value "| AC1 | $Cell | PASS |"
+            $out = & $script:Bash -c 'source "$1" && evidence_counts "$2" "$3"' bash $script:CountsScript ($spec -replace '\\', '/') ($pr -replace '\\', '/')
+            $real, $test, $missing = "$out" -split "`t"
+            [pscustomobject]@{ Real = [int]$real; Test = [int]$test; Missing = [int]$missing }
+        }
+    }
+
+    It 'agrees on whether <Cell> is only a test-runner call' -TestCases $runCases -Skip:$noBash {
+        $table = "| ID | Scenario | Verification run | Regression test | Pass condition |`n|---|---|---|---|---|`n| AC1 | Given a padded name, when it is greeted | $Cell | none | prints ``Hello, Ada`` |"
+        $lintSays = (Invoke-Lint (Set-Criteria $table)).Output -match 'AC1 has a verification run that is only a test-runner call'
+        $counts = Get-EvidenceCount $Cell
+        $lintSays | Should -Be $Runner
+        $counts.Test | Should -Be ([int]$Runner)
+        $counts.Real | Should -Be ([int](-not $Runner))
+    }
+
+    It 'agrees that <Words> is a criterion the build does not run' -TestCases $markerCases -Skip:$noBash {
+        $table = "| ID | Scenario | Verification run | Regression test | Pass condition |`n|---|---|---|---|---|`n| AC1 | Given a padded name, when it is greeted ($Words`: checked by hand) | ``Get-Greeting -Name Ada`` | none | prints ``Hello, Ada`` |"
+        (Invoke-Lint (Set-Criteria $table)).Output | Should -Not -Match 'AC1 has no scenario script'
+        (Get-EvidenceCount $Words).Missing | Should -Be 1
+    }
+
+    It 'counts a pending Evidence row as missing' -Skip:$noBash {
+        (Get-EvidenceCount 'pending').Missing | Should -Be 1
+    }
+}

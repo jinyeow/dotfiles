@@ -84,13 +84,26 @@ function Test-Blank
     return $trimmed -eq '' -or $trimmed -match '^<[^>]*>$'
 }
 
+$termsPath = Join-Path $PSScriptRoot 'contract-terms.txt'
+$terms = foreach ($line in Get-Content -LiteralPath $termsPath -ErrorAction Stop)
+{
+    if ($line -notmatch '^\s*[^#\s]') { continue }
+    $kind, $words = $line.Trim() -split '\s+', 2
+    [pscustomobject]@{ Kind = $kind; Words = $words }
+}
+$runners = foreach ($term in $terms | Where-Object Kind -EQ 'runner')
+{
+    @($term.Words -split '\s+' | ForEach-Object { [regex]::Escape($_) }) -join '\s+'
+}
+$runnerPattern = '(?i)\b(' + ($runners -join '|') + ')\b'
+$notRunPattern = @($terms | Where-Object Kind -EQ 'not-run' | ForEach-Object { [regex]::Escape($_.Words) }) -join '|'
+
 function Test-TestRunnerOnly
 {
     param([string] $Value)
-    $runner = '(?i)\b(dotnet\s+test|Invoke-Pester|npm\s+(run\s+)?test|pytest|go\s+test|cargo\s+test)\b'
     $commands = @([regex]::Matches($Value, '`([^`]+)`') | ForEach-Object { $_.Groups[1].Value })
     if ($commands.Count -eq 0) { $commands = @($Value) }
-    return @($commands | Where-Object { $_ -notmatch $runner }).Count -eq 0
+    return @($commands | Where-Object { $_ -notmatch $runnerPattern }).Count -eq 0
 }
 
 function Get-WordCount
@@ -257,7 +270,7 @@ if ($criteria)
         {
             $failures.Add("Acceptance criteria: $label has a scenario that does not read 'Given <state>, when <trigger>': '$($cells[1])'.")
         }
-        $kind = [regex]::Match($cells[1], '\((?<kind>after merge|attended|judged)\b[^()]*\)\s*$').Groups['kind'].Value
+        $kind = [regex]::Match($cells[1], "\((?<kind>$notRunPattern|judged)\b[^()]*\)\s*$").Groups['kind'].Value
         if (-not $kind -and -not (Test-Blank $cells[2]) -and $cells[2] -notmatch $scriptPattern)
         {
             $failures.Add("Acceptance criteria: $label has no scenario script as its verification run: name its ``AC<n>-<slug>.ps1`` in the Scenarios folder, or end its scenario with (after merge), (attended: <why>) or (judged: <what the reader checks>).")

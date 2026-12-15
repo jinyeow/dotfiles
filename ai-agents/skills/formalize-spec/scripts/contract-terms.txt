@@ -1,0 +1,19 @@
+# Spec-contract terms, read by Test-SpecContract.ps1 and by evals/factory-baseline/evidence-counts.sh.
+# Each line is a kind and its words. Case is ignored. In a runner, any run of whitespace in the
+# text matches the space between its words.
+#
+# runner: a test-runner command. A Verification run made only of these is not a real run.
+runner dotnet test
+runner Invoke-Pester
+runner npm test
+runner npm run test
+runner pytest
+runner go test
+runner cargo test
+#
+# not-run: a criterion kind that the build does not run, written at the end of its Scenario cell.
+not-run after merge
+not-run attended
+#
+# pending: the word an Evidence row shows for a criterion that has no run yet.
+pending pending
