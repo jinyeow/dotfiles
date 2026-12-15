@@ -10,7 +10,8 @@
 # COMPARE_CAP_USD (default 500), and when Claude Code reports its usage limit or a failed sign-in;
 # a rerun after the fix goes on. --rejudge grades and judges again each finished pair whose judge reply had no
 # scores, from the trees in /home/user/eval-runs, and runs no chain. COMPARE_TOOLS_DIR and COMPARE_RUNS_DIR
-# move the harness and runs folders from /home/user/eval-tools and /home/user/eval-runs.
+# move the harness and runs folders from /home/user/eval-tools and /home/user/eval-runs, and
+# COMPARE_TASKS names the tasks to plan (default 240 177 143 238).
 # A preflight runs before the first claude stage and exits 4, naming the failed check, when the
 # machine cannot finish the run; it writes nothing to the results folder.
 set -uo pipefail
@@ -21,8 +22,11 @@ rejudge=false
 [ "${1:-}" = --reps ] && reps=${2:?--reps needs a number}
 [ "${1:-}" = --rejudge ] && rejudge=true
 cap=${COMPARE_CAP_USD:-500}
-tasks="240 177 143 238"
+tasks=${COMPARE_TASKS:-240 177 143 238}
 declare -A tier=([240]=T1 [177]=T1 [143]=T0 [238]=T0)
+for t in $tasks; do
+    [ -n "${tier[$t]:-}" ] || { echo "COMPARE_TASKS names task $t; compare.sh runs only 240, 177, 143 and 238" >&2; exit 2; }
+done
 runs=${COMPARE_RUNS_DIR:-/home/user/eval-runs} tools=${COMPARE_TOOLS_DIR:-/home/user/eval-tools}
 # shellcheck source=evals/factory-baseline/evidence-counts.sh
 source "$here/evidence-counts.sh"
@@ -61,10 +65,25 @@ check_tools() {
     [ -d "$tools/verify-dotfiles" ] || preflight_fail tools "no harness in $tools; run $here/setup.sh first"
 }
 
+# check_tasks: each planned task's tools from task-tools.tsv are on PATH, so no task runs where it
+# can only stop at a rail.
+check_tasks() {
+    local t tool missing
+    for t in $tasks; do
+        missing=()
+        for tool in $(awk -F'\t' -v t="$t" '$1 == t {print $2}' "$here/task-tools.tsv"); do
+            command -v "$tool" > /dev/null || missing+=("$tool")
+        done
+        [ ${#missing[@]} -eq 0 ] ||
+            preflight_fail task "#$t needs $(printf '%s, ' "${missing[@]}" | sed 's/, $//') on PATH; install them, or leave the task out with COMPARE_TASKS"
+    done
+}
+
 # preflight: the checks that stop a run on a machine that cannot finish it, before the first
 # claude stage and before anything is written to the results folder. Exit 4 names the failed check.
 preflight() {
     check_tools
+    check_tasks
 }
 preflight
 

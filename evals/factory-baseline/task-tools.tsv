@@ -1,0 +1,2 @@
+# task	tools the task needs on PATH (its spec baseline and hidden checks run them); compare.sh checks them before a run
+143	bicep-ls dotnet

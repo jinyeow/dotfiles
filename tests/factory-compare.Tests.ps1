@@ -317,8 +317,11 @@ git init -q -b main "$sb" && git -C "$sb" -c user.name=test -c user.email=test@e
         }
     }
 
-    AfterAll {
+    # compare.sh picks the last results folder whose arms.tsv names its commits, so each test's
+    # folder goes before the next test seeds its own.
+    AfterEach {
         foreach ($folder in $script:Seeded) { Remove-Item -LiteralPath $folder -Recurse -Force -ErrorAction SilentlyContinue }
+        $script:Seeded.Clear()
     }
 
     It 'stops at the cost cap before any stage, in the folders that COMPARE_TOOLS_DIR and COMPARE_RUNS_DIR name' {
@@ -356,6 +359,30 @@ git init -q -b main "$sb" && git -C "$sb" -c user.name=test -c user.email=test@e
         $r = Invoke-Compare -Machine $m -Arguments '--reps', '1'
         $r.ExitCode | Should -Be 4 -Because $r.Output
         $r.Output | Should -Match 'Preflight failed: tools: .*setup\.sh'
+    }
+
+    It 'stops in the preflight and names the task and the tool when a planned task needs a missing tool' {
+        $m = New-CompareMachine -Without 'bicep-ls', 'dotnet'
+        $r = Invoke-Compare -Machine $m -Arguments '--reps', '1'
+        $r.ExitCode | Should -Be 4 -Because $r.Output
+        $r.Output | Should -Match 'Preflight failed: task: #143 needs bicep-ls, dotnet'
+        $r.Output | Should -Match 'COMPARE_TASKS'
+        $r.Calls | Where-Object { $_ -ne 'version' } | Should -BeNullOrEmpty
+    }
+
+    It 'plans only the tasks COMPARE_TASKS names, so a task left out needs none of its tools' {
+        $m = New-CompareMachine -Without 'bicep-ls', 'dotnet'
+        $r = Invoke-Compare -Machine $m -Arguments '--reps', '1' -Env @{ COMPARE_TASKS = '238 240'; COMPARE_CAP_USD = '0' }
+        $r.ExitCode | Should -Be 0 -Because $r.Output
+        @(Get-Rows -Machine $m -File 'plan.tsv' | Select-Object -ExpandProperty task -Unique) -join ' ' | Should -Be '238 240'
+    }
+
+    It 'exits 2 and names a task in COMPARE_TASKS that compare.sh does not know' {
+        $m = New-CompareMachine
+        $r = Invoke-Compare -Machine $m -Arguments '--reps', '1' -Env @{ COMPARE_TASKS = '238 999' }
+        $r.ExitCode | Should -Be 2 -Because $r.Output
+        $r.Output | Should -Match '999'
+        $r.Calls | Where-Object { $_ -ne 'version' } | Should -BeNullOrEmpty
     }
 
     It 'exits 3 when a stage ends on the usage limit' {
