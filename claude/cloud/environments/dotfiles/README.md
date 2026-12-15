@@ -6,7 +6,7 @@ title bar (Edit), then update this folder to match. It holds no secrets, and the
 none.
 
 Cloud sessions on this repository run in it. Its setup script installs the tools for the repo's CI
-checks and Codex.
+checks, gitleaks for `to-pullrequest`'s evidence scan, and Codex.
 
 ## Network
 
