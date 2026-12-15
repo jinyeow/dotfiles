@@ -154,3 +154,187 @@ Describe 'prices.jq' -Skip:$IsWindows {
         & jq -n -L (Join-Path $script:Repo 'evals/factory-baseline') 'include "prices"; price("gpt-x")' | Should -Be 'null'
     }
 }
+
+Describe 'compare.sh' -Skip:$IsWindows {
+    BeforeAll {
+        $script:Baseline = Join-Path $script:Repo 'evals/factory-baseline'
+        $script:Compare = Join-Path $script:Baseline 'compare.sh'
+        if (-not (Select-String -LiteralPath $script:Compare -Pattern 'COMPARE_TOOLS_DIR' -SimpleMatch -Quiet))
+        {
+            throw 'compare.sh takes no COMPARE_TOOLS_DIR, so these tests do not run it: it would write to /home/user/eval-tools and /home/user/eval-runs.'
+        }
+        $script:Seeded = [System.Collections.Generic.List[string]]::new()
+
+        # A fake claude: logs each call, answers --version, and replies to a sign-in probe, a
+        # judging (its prompt names judge.md) or a stage as the FAKE_CLAUDE_* variables say.
+        $script:FakeClaude = @'
+#!/bin/bash
+printf '%s\n' "$*" >> "$FAKE_CLAUDE_LOG"
+[ "${1:-}" = --version ] && { echo "${FAKE_CLAUDE_VERSION:-2.1.345} (Claude Code)"; exit 0; }
+kind=signin
+for arg in "$@"; do
+    case $arg in
+        *judge.md*) kind=judge ;;
+        /formalize-spec* | /to-change-plan* | factory-orchestrator) kind=stage ;;
+    esac
+done
+result() { jq -cn --argjson e "$1" --arg r "$2" '{type: "result", is_error: $e, result: $r}'; }
+case $kind in
+    signin)
+        if [ "${FAKE_CLAUDE_SIGNIN:-ok}" = auth ]; then
+            result true 'Failed to authenticate. API Error: 401 {"type":"error","error":{"type":"authentication_error","message":"Invalid bearer token"}}'
+            exit 1
+        fi
+        result false OK ;;
+    judge)
+        if [ "${FAKE_CLAUDE_JUDGE:-scores}" = noscores ]; then
+            result false 'I could not read the candidates, so I cannot score them.'
+        else
+            result false '{"X": {"ac": {"AC1": {"result": "pass", "evidence": "x"}}, "escaped": 0, "false_pass": 0}, "Y": {"ac": {"AC1": {"result": "fail", "evidence": "y"}}, "escaped": 1, "false_pass": 0}, "better": "X", "why": "x"}'
+        fi ;;
+    stage)
+        if [ "${FAKE_CLAUDE_STAGE:-ok}" = limit ]; then
+            result true "You've hit your limit · resets 3pm (UTC)"
+            exit 1
+        fi
+        result false done ;;
+esac
+exit 0
+'@
+
+        # Links the system commands into BIN, except claude, the names in SKIP and, with NOCC=1,
+        # every C compiler; then adds each tool compare.sh checks for, a stub where it is not installed.
+        $script:MakeBin = @'
+bin=$1 skip=" claude $2 " nocc=$3
+for d in /usr/local/sbin /usr/local/bin /usr/sbin /usr/bin /sbin /bin; do
+    [ -d "$d" ] || continue
+    for f in "$d"/*; do
+        n=${f##*/}
+        [ -x "$f" ] && [ ! -d "$f" ] && [ ! -e "$bin/$n" ] || continue
+        case $skip in *" $n "*) continue ;; esac
+        [ "$nocc" = 1 ] && [[ $n =~ (^|-)(cc|gcc|clang|zig|tcc|c89|c99)(-[0-9.]+)?$ ]] && continue
+        ln -s "$f" "$bin/$n"
+    done
+done
+tools="git jq pwsh node nvim stylua shellcheck bwrap socat bicep-ls dotnet"
+[ "$nocc" = 1 ] || tools="$tools cc"
+for n in $tools; do
+    case $skip in *" $n "*) continue ;; esac
+    [ -e "$bin/$n" ] && continue
+    real=$(command -v "$n" 2> /dev/null)
+    if [ -n "$real" ]; then ln -s "$real" "$bin/$n"; else printf '#!/bin/sh\nexit 0\n' > "$bin/$n" && chmod +x "$bin/$n"; fi
+done
+'@
+
+        function Set-TestScript
+        {
+            param([string] $Path, [string] $Content)
+            [IO.File]::WriteAllText($Path, $Content)
+            & chmod +x $Path
+        }
+
+        function Set-TestLines
+        {
+            param([string] $Path, [string[]] $Lines)
+            [IO.File]::WriteAllText($Path, (($Lines -join "`n") + "`n"))
+        }
+
+        # A scratch machine: a bin folder with the fake claude, tools and runs folders with fake
+        # harness scripts, and a results folder for this checkout's two commits.
+        function New-CompareMachine
+        {
+            param(
+                [string[]] $Without = @(),
+                [string[]] $Runs = @()
+            )
+            $root = Join-Path $TestDrive ([guid]::NewGuid().ToString('N'))
+            $bin = Join-Path $root 'bin'
+            $tools = Join-Path $root 'eval-tools'
+            $runsDir = Join-Path $root 'eval-runs'
+            New-Item -ItemType Directory -Path $bin, (Join-Path $tools 'verify-dotfiles') -Force | Out-Null
+            $skip = @($Without | Where-Object { $_ -ne 'C compiler' }) -join ' '
+            & bash -c $script:MakeBin make-bin $bin $skip ([int]($Without -contains 'C compiler'))
+            Set-TestScript -Path (Join-Path $bin 'claude') -Content $script:FakeClaude
+            Copy-Item -LiteralPath (Join-Path $script:Baseline 'issues.tsv') -Destination $tools
+            Copy-Item -LiteralPath (Join-Path $script:Baseline 'issues') -Destination $tools -Recurse
+            foreach ($name in 'make-ref.sh', 'grade.sh', 'judge-prep.sh') { Set-TestScript -Path (Join-Path $tools $name) -Content "#!/bin/bash`nexit 0`n" }
+            Set-TestScript -Path (Join-Path $tools 'make-sandbox.sh') -Content @'
+#!/bin/bash
+sb=$COMPARE_RUNS_DIR/$1
+rm -rf "$sb"
+git init -q -b main "$sb" && git -C "$sb" -c user.name=test -c user.email=test@example.invalid commit -q --allow-empty -m base
+'@
+            foreach ($task in '240', '177', '143', '238') { New-Item -ItemType Directory -Path (Join-Path $runsDir "grades/$task-ref") -Force | Out-Null }
+
+            $old = "$(& git -C $script:Repo merge-base HEAD origin/main 2> $null)"
+            $new = "$(& git -C $script:Repo rev-parse HEAD)"
+            $folder = Join-Path $script:Baseline "results/compare/pester-$(Split-Path $root -Leaf)"
+            New-Item -ItemType Directory -Path $folder -Force | Out-Null
+            $script:Seeded.Add($folder)
+            Set-TestLines -Path (Join-Path $folder 'arms.tsv') -Lines @("old`t$old", "new`t$new")
+            Set-TestLines -Path (Join-Path $folder 'runs.tsv') -Lines (@("task`tarm`trep`toutcome`tnote`tescaped`tjudge_ac_pass`tcaught`tev_real`tev_test`tev_missing`tfalse_pass`tusd`tusd_verify`tseconds`tledger`ttranscript") + $Runs)
+            Set-TestLines -Path (Join-Path $folder 'ledger.tsv') -Lines @("task`tarm`trep`tstage`texit`tusd`tusd_verify`tunpriced_tokens`tseconds`ttranscript")
+            [pscustomobject]@{ Bin = $bin; Tools = $tools; Runs = $runsDir; Folder = $folder; Log = Join-Path $root 'claude-calls.log' }
+        }
+
+        # Runs compare.sh on the machine in a clean environment. Returns the exit code, the output
+        # and this start's claude calls, each with its kind: version, signin, judge or stage.
+        function Invoke-Compare
+        {
+            param(
+                [Parameter(Mandatory)] $Machine,
+                [string[]] $Arguments = @(),
+                [hashtable] $Env = @{}
+            )
+            $before = if (Test-Path -LiteralPath $Machine.Log) { @(Get-Content -LiteralPath $Machine.Log).Count } else { 0 }
+            $vars = [ordered]@{
+                HOME = $env:HOME
+                PATH = $Machine.Bin
+                TMPDIR = [IO.Path]::GetTempPath().TrimEnd('/')
+                LANG = 'C.UTF-8'
+                COMPARE_TOOLS_DIR = $Machine.Tools
+                COMPARE_RUNS_DIR = $Machine.Runs
+                FAKE_CLAUDE_LOG = $Machine.Log
+            }
+            foreach ($key in $Env.Keys) { $vars[$key] = $Env[$key] }
+            $assignments = @($vars.Keys | ForEach-Object { "$_=$($vars[$_])" })
+            $output = & /usr/bin/env -i @assignments /bin/bash $script:Compare @Arguments 2>&1
+            $code = $LASTEXITCODE
+            $lines = if (Test-Path -LiteralPath $Machine.Log) { @(Get-Content -LiteralPath $Machine.Log) } else { @() }
+            $calls = @($lines | Select-Object -Skip $before | ForEach-Object {
+                    if ($_ -match '^--version') { 'version' }
+                    elseif ($_ -match 'judge\.md') { 'judge' }
+                    elseif ($_ -match '(^|\s)(/formalize-spec|/to-change-plan|factory-orchestrator)') { 'stage' }
+                    else { 'signin' }
+                })
+            [pscustomobject]@{ ExitCode = $code; Output = (@($output | ForEach-Object { "$_" }) -join "`n"); Calls = $calls }
+        }
+
+        function Get-Rows
+        {
+            param($Machine, [string] $File = 'runs.tsv')
+            @(Import-Csv -LiteralPath (Join-Path $Machine.Folder $File) -Delimiter "`t")
+        }
+    }
+
+    AfterAll {
+        foreach ($folder in $script:Seeded) { Remove-Item -LiteralPath $folder -Recurse -Force -ErrorAction SilentlyContinue }
+    }
+
+    It 'stops at the cost cap before any stage, in the folders that COMPARE_TOOLS_DIR and COMPARE_RUNS_DIR name' {
+        $m = New-CompareMachine
+        $r = Invoke-Compare -Machine $m -Arguments '--reps', '1' -Env @{ COMPARE_CAP_USD = '0' }
+        $r.ExitCode | Should -Be 0 -Because $r.Output
+        $r.Output | Should -Match 'Stopped: the ledger is at \$0\.00, past the \$0 cap'
+        $r.Calls | Where-Object { $_ -eq 'stage' } | Should -BeNullOrEmpty
+        Get-Rows -Machine $m | Should -BeNullOrEmpty
+    }
+
+    It 'exits 3 when a stage ends on the usage limit' {
+        $m = New-CompareMachine
+        $r = Invoke-Compare -Machine $m -Arguments '--reps', '1' -Env @{ FAKE_CLAUDE_STAGE = 'limit' }
+        $r.ExitCode | Should -Be 3 -Because $r.Output
+        $r.Output | Should -Match 'Stopped: Claude Code hit its usage limit or could not sign in'
+        Test-Path -LiteralPath (Join-Path $m.Runs '240-old1/.git') | Should -BeTrue
+    }
+}

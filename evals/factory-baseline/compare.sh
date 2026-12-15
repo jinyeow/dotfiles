@@ -9,7 +9,8 @@
 # holds their runs and skips the runs runs.tsv already holds. The run stops when the ledger passes
 # COMPARE_CAP_USD (default 500), and when Claude Code reports its usage limit or a failed sign-in;
 # a rerun after the fix goes on. --rejudge grades and judges again each finished pair whose judge reply had no
-# scores, from the trees in /home/user/eval-runs, and runs no chain.
+# scores, from the trees in /home/user/eval-runs, and runs no chain. COMPARE_TOOLS_DIR and COMPARE_RUNS_DIR
+# move the harness and runs folders from /home/user/eval-tools and /home/user/eval-runs.
 set -uo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
 repo=$(cd "$here/../.." && pwd)
@@ -20,7 +21,7 @@ rejudge=false
 cap=${COMPARE_CAP_USD:-500}
 tasks="240 177 143 238"
 declare -A tier=([240]=T1 [177]=T1 [143]=T0 [238]=T0)
-runs=/home/user/eval-runs tools=/home/user/eval-tools
+runs=${COMPARE_RUNS_DIR:-/home/user/eval-runs} tools=${COMPARE_TOOLS_DIR:-/home/user/eval-tools}
 # shellcheck source=evals/factory-baseline/evidence-counts.sh
 source "$here/evidence-counts.sh"
 
