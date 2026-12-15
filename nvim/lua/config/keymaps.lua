@@ -2,13 +2,13 @@ local map = vim.keymap.set
 
 -- Leader is Space; without this a bare Space still falls through to its builtin
 -- "move right" once 'timeoutlen' expires.
-map({ 'n', 'v' }, '<Space>', '<Nop>')
+map({ 'n', 'x' }, '<Space>', '<Nop>')
 
 map('n', '<Esc>', '<cmd>nohlsearch<CR>')
 
 -- Search: use very magic mode so +, (, | etc. work without escaping
 map('n', '/', '/\\v')
-map('v', '/', '/\\v')
+map('x', '/', '/\\v')
 
 -- Window / pane navigation — Ctrl+hjkl moves nvim windows first; at the edge
 -- calls back to the multiplexer (zellij action move-focus / tmux select-pane).
@@ -56,20 +56,17 @@ map('n', '<C-Right>', ':vertical resize +2<CR>')
 -- Editing
 map('n', '0', '^') -- 0 goes to first non-blank (^ is hard to reach)
 -- Move selected lines
-map('v', 'J', ":m '>+1<CR>gv=gv")
-map('v', 'K', ":m '<-2<CR>gv=gv")
+map('x', 'J', ":m '>+1<CR>gv=gv")
+map('x', 'K', ":m '<-2<CR>gv=gv")
 
 -- Stay in indent mode
-map('v', '<', '<gv')
-map('v', '>', '>gv')
-
--- Paste without overwriting register
-map('v', 'p', '"_dP')
+map('x', '<', '<gv')
+map('x', '>', '>gv')
 
 -- Explicit system clipboard access (clipboard is not set to unnamedplus)
-map({ 'n', 'v' }, '<leader>y', '"+y', { desc = 'Yank to clipboard' })
+map({ 'n', 'x' }, '<leader>y', '"+y', { desc = 'Yank to clipboard' })
 map('n', '<leader>Y', '"+Y', { desc = 'Yank line to clipboard' })
-map({ 'n', 'v' }, '<leader>p', '"+p', { desc = 'Paste from clipboard' })
+map({ 'n', 'x' }, '<leader>p', '"+p', { desc = 'Paste from clipboard' })
 
 -- Centred scrolling
 map('n', '<C-d>', '<C-d>zz')
