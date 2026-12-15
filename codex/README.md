@@ -18,7 +18,7 @@ Two permission postures, one config file:
 | Path | Posture | Where set |
 |---|---|---|
 | **Reviewer** (Claude calls Codex) | read-only, non-interactive, medium effort | flags on each call: `codex exec --sandbox read-only -c approval_policy=never -c model_reasoning_effort=medium` (`ai-agents/skills/_shared/reviewer-models.md`) |
-| **Standalone** (you run `codex`) | workspace-write, asks first | `config.toml` (`approval_policy = "on-request"`, `sandbox_mode = "workspace-write"`) |
+| **Standalone** (you run `codex`) | workspace-write, asks first | `config.toml` (`approval_policy = "on-request"`, `sandbox_mode = "workspace-write"`, and on Windows `[windows] sandbox = "elevated"`) |
 
 ## Shared conventions (single source)
 
