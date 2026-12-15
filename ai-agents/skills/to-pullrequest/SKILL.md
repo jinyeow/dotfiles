@@ -54,6 +54,14 @@ this skill — they belong to a separate skill if one is wanted later.
    `STOPPED: no Verification run evidence for <criterion IDs>`. With no spec or acceptance
    criteria, the Evidence section still needs one run of the changed tool through its public
    surface. A change with nothing to run (docs only) says so and names the closest substitute.
+   Then save each transcript and key-output excerpt you will post to its own file, with any
+   screenshot caption, and run [scripts/Protect-Evidence.ps1](scripts/Protect-Evidence.ps1) on
+   them all (`pwsh -NoProfile -File <skill>/scripts/Protect-Evidence.ps1 <files>`). It runs
+   gitleaks when it is on PATH and its own rules always, and rewrites each file with every
+   match as `[REDACTED:<rule>]`. From here on, post only those files. When it exits non-zero,
+   stop and open no PR, with the line `STOPPED: the evidence secret scan failed for <files>`.
+   A screenshot cannot be redacted: post none for a criterion whose transcript had a
+   redaction, and say so beside its row.
 
 2. **Branch guard.** Determine the current branch (`git branch --show-current` — a bare name,
    e.g. `main`) and the repo's default branch, then **normalize both to a bare branch name
@@ -151,7 +159,7 @@ this skill — they belong to a separate skill if one is wanted later.
      length) to confirm it isn't truncated, then `az repos pr work-item list --id <pr-id>`.
      Do not trust the `create`/`update` command's own JSON response as proof; re-fetch.
 
-11. **Post the evidence.** After the PR exists:
+11. **Post the evidence.** After the PR exists, post only the files that step 1 scanned:
     - Long transcript: when the body with the full transcript would pass about 60,000
       characters (GitHub caps a body or a comment at 65,536), keep the table in the body and
       post the full transcript as PR comments, one per criterion.
@@ -182,6 +190,7 @@ this skill — they belong to a separate skill if one is wanted later.
 | GitHub issue linked with a flag that doesn't exist | GitHub linking is body-text keywords only (`Fixes #N`/`Closes #N`), same-repo |
 | ADO work item only mentioned as `AB#123` in the text | That's supplementary only; the real link is `az repos pr work-item add` after creation (step 8) |
 | PR opened straight to ready-for-review without asking | Draft-vs-ready is an explicit step; default to `--draft` when unspecified |
+| A Verification run printed a token, and the transcript went into the PR | Step 1 runs `scripts/Protect-Evidence.ps1` on every transcript, excerpt and caption before anything is posted; a body or comment keeps its edit history and a pushed `evidence` commit stays fetchable by its SHA, so redact before, never after |
 | PR opened with only "tests pass" as evidence | The evidence guard is step 1: a test-runner call is a regression guard, never a Verification run; stop before any `gh` or `az` call |
 | Body drafted and sent to `gh`/`az` without going through `write` | Step 7 is the point of this skill; never skip it |
 | `az repos pr create --description ... --draft true --work-items <id>` in one call came back `isDraft: false`, `workItemRefs: null`, description truncated to one line | Confirmed broken on `create` (azure-cli 2.89.1 / azure-devops ext 1.0.2). Create with title/branches only, then `az repos pr update --id <id> --description (Get-Content <tmpfile>) --draft true` (line array, no `-Raw`), then `az repos pr work-item add --id <id> --work-items <id>` — see step 10's ADO subsection. Always re-fetch and verify, don't trust the command's own response. |
