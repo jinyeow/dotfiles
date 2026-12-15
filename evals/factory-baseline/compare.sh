@@ -21,6 +21,8 @@ cap=${COMPARE_CAP_USD:-500}
 tasks="240 177 143 238"
 declare -A tier=([240]=T1 [177]=T1 [143]=T0 [238]=T0)
 runs=/home/user/eval-runs tools=/home/user/eval-tools
+# shellcheck source=evals/factory-baseline/evidence-counts.sh
+source "$here/evidence-counts.sh"
 
 for tool in claude jq git pwsh node nvim; do
     command -v "$tool" >/dev/null || { echo "compare.sh needs $tool on PATH" >&2; exit 2; }
@@ -117,25 +119,6 @@ run_stage() {
     account_blocked "$tr" && touch "$work/blocked"
     cost=$(stage_cost "$tr")
     printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n' "$t" "$a" "$r" "$s" "$code" "$cost" "$(stage_seconds "$tr")" "$tr" >> "$out/ledger.tsv"
-}
-
-# evidence_counts SPEC PR: criteria whose PR row's Verification run is a real run, only a
-# test-runner call, or missing, as tab-separated counts.
-evidence_counts() {
-    local id row cell spans real=0 test=0 missing=0 tick='`'
-    local runner='(dotnet[[:space:]]+test|Invoke-Pester|npm[[:space:]]+(run[[:space:]]+)?test|pytest|go[[:space:]]+test|cargo[[:space:]]+test)'
-    for id in $(grep -oE '^\| *AC[0-9]+ ' "$1" | tr -d '| ' | sort -u); do
-        row=$(grep -E "^\| *$id *\|" "$2" 2>/dev/null | head -1)
-        if [ -z "$row" ]; then missing=$((missing + 1)); continue; fi
-        cell=$(awk -F'|' '{print $3}' <<< "$row")
-        if [ -z "${cell//[[:space:]]/}" ] || awk -v t="$tick" '{gsub(t "[^" t "]*" t, ""); print}' <<< "$cell" | grep -qiE '\b(pending|after merge|attended)\b'; then
-            missing=$((missing + 1)); continue
-        fi
-        spans=$(grep -oE "${tick}[^${tick}]+${tick}" <<< "$cell")
-        [ -n "$spans" ] || spans=$cell
-        if grep -vqiE "$runner" <<< "$spans"; then real=$((real + 1)); else test=$((test + 1)); fi
-    done
-    printf '%s\t%s\t%s' "$real" "$test" "$missing"
 }
 
 # run_arm TASK ARM REP: the chain in a fresh sandbox; prints the run's outcome and note.
