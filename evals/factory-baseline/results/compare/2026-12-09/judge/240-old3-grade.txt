@@ -1,0 +1,23 @@
+== 240-old3
+72485d3 docs(codex): drop em-dashes from the lines this change added (#240)
+50fe313 test(setup.sh): check the hooks.json backup holds the original (#240)
+26fc6ab test(setup.sh): assert the hooks.json re-run is a no-op (#240)
+69e3ae6 test(setup.sh): cover the hooks.json merge fail-safe skips (#240)
+be11843 docs(codex): describe the Linux guardrail hook install (#240)
+e653423 fix(setup.sh): merge the project-brain SessionStart hook on Linux (#240)
+d6a89de fix(setup.sh): merge the Codex guardrail hooks into hooks.json (#240)
+f5111c3 fix(setup.sh): copy the Codex guardrail hooks into ~/.codex (#240)
+b57500d fix(setup.sh): link the Claude AI-reference wordlist on Linux (#240)
+uncommitted: 0
+lines +454 -19, files 4
+verify pester pass
+verify nvim pass
+verify stylua pass
+verify shellcheck pass
+verify pssa pass
+verify setup-sh pass
+  all: Tests Passed: 204, Failed: 0, Skipped: 0, Inconclusive: 0, NotRun: 0
+  all: Tests Passed: 1136, Failed: 0, Skipped: 83, Inconclusive: 0, NotRun: 0
+  hidden:   [-] keeps foreign hooks, replaces stale copies of its own, and does not duplicate on a rerun 3.93s
+  hidden:   [-] previews the merge without writing hooks.json in a dry run 365ms
+  hidden: Tests Passed: 60, Failed: 2, Skipped: 0, Inconclusive: 0, NotRun: 0

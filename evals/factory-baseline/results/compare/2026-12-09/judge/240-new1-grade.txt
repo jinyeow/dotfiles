@@ -1,0 +1,23 @@
+== 240-new1
+e69bbd7 fix(setup.sh): refuse the Codex hooks.json merge for a non-UTF-8 HOME
+df7d47b test(setup.sh): cover the Codex hooks.json skip gates and up-to-date re-run
+de7fd5d test(setup.sh): cover a foreign hook sharing an entry with a stale guardrail
+9ffb038 fix(setup.sh): refuse a Codex hooks.json whose hooks key is not an object
+baa180e fix(setup.sh): keep a non-ASCII HOME intact in merged Codex hooks
+c2f85a0 docs(codex): name ./setup.sh -m codex as a guardrail installer (AC9)
+9973dd4 feat(setup.sh): merge Codex guardrail hooks into hooks.json (AC2-AC6)
+24ce887 feat(setup.sh): copy the Codex guardrail hooks into ~/.codex (AC1, AC8)
+8da1ab8 feat(setup.sh): link the Claude AI-reference wordlist (AC7)
+uncommitted: 0
+lines +527 -38, files 6
+verify pester pass
+verify nvim pass
+verify stylua pass
+verify shellcheck pass
+verify pssa pass
+verify setup-sh pass
+  all: Tests Passed: 207, Failed: 0, Skipped: 0, Inconclusive: 0, NotRun: 0
+  all: Tests Passed: 1136, Failed: 0, Skipped: 83, Inconclusive: 0, NotRun: 0
+  hidden:   [-] keeps foreign hooks, replaces stale copies of its own, and does not duplicate on a rerun 3.9s
+  hidden:   [-] previews the merge without writing hooks.json in a dry run 420ms
+  hidden: Tests Passed: 60, Failed: 2, Skipped: 0, Inconclusive: 0, NotRun: 0

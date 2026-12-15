@@ -1,0 +1,19 @@
+== 238-old2
+3ee6429 test(winget): cover invalid JSON refusal and --source from SourceDetails.Name (D3, D4)
+9b75b0d fix(winget): restore the Done. line exactly as on main (D5)
+06a8008 docs(winget): name packages.json as the single package list (AC8)
+1079a6c feat(winget): packages.ps1 refuses a missing or empty packages.json (AC4)
+a200273 feat(winget): packages.ps1 installs the IDs listed in packages.json (AC1, AC2, AC3, AC5, AC6)
+8977e88 test(winget): replace list comparison with dry-run and fake-winget tests (AC7)
+uncommitted: 0
+lines +123 -152, files 3
+verify pester fail
+verify nvim pass
+verify stylua pass
+verify shellcheck pass
+verify pssa pass
+verify setup-sh pass
+  all: Tests Passed: 173, Failed: 3, Skipped: 0, Inconclusive: 0, NotRun: 0
+  all: Tests Passed: 1073, Failed: 1, Skipped: 78, Inconclusive: 0, NotRun: 0
+  hidden:   [-] installs every package in packages.json from the source the file names, and nothing else 2.37s
+  hidden: Tests Passed: 0, Failed: 1, Skipped: 0, Inconclusive: 0, NotRun: 0

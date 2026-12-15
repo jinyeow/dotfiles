@@ -1,0 +1,3 @@
+4e4da047067983603f2db470b8279c286294347b531fe91cdf5b4f3b7b3a1060  AC1-quoted-message-allowed.ps1
+63698411c7846157ff17978492542d4f542d912f470268917fd119be085227fc  AC2-bare-command-blocked.ps1
+1664f2d66a5af3d794bc7bf2b32d4969e5d3ab3eb7dca85a0256a924ecbee7ce  AC3-command-between-quotes-blocked.ps1

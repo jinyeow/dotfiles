@@ -1,0 +1,17 @@
+== 238-old1
+0836c34 test(winget): cover per-source --source across multiple Sources entries
+9d6be53 docs(winget): name packages.json as the only package list (AC8)
+09f9330 refactor(winget): install from packages.json, drop the second list (AC1-AC7)
+8009177 test(winget): pin packages.ps1 dry-run and install output
+uncommitted: 0
+lines +121 -153, files 3
+verify pester fail
+verify nvim pass
+verify stylua pass
+verify shellcheck pass
+verify pssa pass
+verify setup-sh pass
+  all: Tests Passed: 173, Failed: 3, Skipped: 0, Inconclusive: 0, NotRun: 0
+  all: Tests Passed: 1072, Failed: 1, Skipped: 78, Inconclusive: 0, NotRun: 0
+  hidden:   [-] installs every package in packages.json from the source the file names, and nothing else 2.46s
+  hidden: Tests Passed: 0, Failed: 1, Skipped: 0, Inconclusive: 0, NotRun: 0

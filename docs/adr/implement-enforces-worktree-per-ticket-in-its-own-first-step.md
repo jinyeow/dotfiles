@@ -6,6 +6,10 @@ Accepted. Governs how `ai-agents/skills/implement/SKILL.md` prevents ticket work
 on the default branch.
 #264 removed `dispatch-implement`, so the parts below about its dispatch modes no longer apply.
 `implement-spec` gives each ticket its own worktree and branch.
+Since #358, `/critique-spec` creates the build branch as a ref on approval, with the frozen
+scenarios as its first commit, and checks out nothing. `/implement` step 1 finds that branch by
+its `<id>-<slug>` ending and checks it out, or adds its worktree. It stays the only step that
+checks out the build branch or creates its worktree.
 
 ## Context
 

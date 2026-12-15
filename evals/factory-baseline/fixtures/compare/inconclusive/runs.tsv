@@ -1,0 +1,25 @@
+task	arm	rep	outcome	note	escaped	judge_ac_pass	caught	ev_real	ev_test	ev_missing	false_pass	usd	usd_verify	seconds	ledger	transcript
+240	old	1	shipped		1	4	0	1	4	0	0	10	1	1200	ledger.tsv:240-old-1	transcripts/240-old-1/
+240	old	2	shipped		2	3	0	1	4	0	0	10	1	1200	ledger.tsv:240-old-2	transcripts/240-old-2/
+240	old	3	shipped		1	4	0	1	4	0	0	10	1	1200	ledger.tsv:240-old-3	transcripts/240-old-3/
+240	new	1	shipped		0	5	1	5	0	0	0	15	4	1500	ledger.tsv:240-new-1	transcripts/240-new-1/
+240	new	2	shipped		1	4	1	5	0	0	0	15	4	1500	ledger.tsv:240-new-2	transcripts/240-new-2/
+240	new	3	shipped		1	4	1	5	0	0	0	15	4	1500	ledger.tsv:240-new-3	transcripts/240-new-3/
+177	old	1	shipped		1	4	0	1	4	0	0	10	1	1200	ledger.tsv:177-old-1	transcripts/177-old-1/
+177	old	2	shipped		1	4	0	1	4	0	0	10	1	1200	ledger.tsv:177-old-2	transcripts/177-old-2/
+177	old	3	missing	sandbox setup failed	-	-	-	-	-	-	-	-	-	-	ledger.tsv:177-old-3	transcripts/177-old-3/
+177	new	1	shipped		1	4	1	5	0	0	0	15	4	1500	ledger.tsv:177-new-1	transcripts/177-new-1/
+177	new	2	shipped		0	5	1	5	0	0	0	15	4	1500	ledger.tsv:177-new-2	transcripts/177-new-2/
+177	new	3	shipped		1	4	1	5	0	0	0	15	4	1500	ledger.tsv:177-new-3	transcripts/177-new-3/
+143	old	1	shipped		0	5	0	1	4	0	0	10	1	1200	ledger.tsv:143-old-1	transcripts/143-old-1/
+143	old	2	shipped		0	5	0	1	4	0	0	10	1	1200	ledger.tsv:143-old-2	transcripts/143-old-2/
+143	old	3	shipped		1	4	0	1	4	0	0	10	1	1200	ledger.tsv:143-old-3	transcripts/143-old-3/
+143	new	1	shipped		0	5	1	5	0	0	0	15	4	1500	ledger.tsv:143-new-1	transcripts/143-new-1/
+143	new	2	shipped		0	5	1	5	0	0	0	15	4	1500	ledger.tsv:143-new-2	transcripts/143-new-2/
+143	new	3	shipped		0	5	1	5	0	0	0	15	4	1500	ledger.tsv:143-new-3	transcripts/143-new-3/
+238	old	1	shipped		0	4	0	1	3	0	0	10	1	1200	ledger.tsv:238-old-1	transcripts/238-old-1/
+238	old	2	shipped		0	4	0	1	3	0	0	10	1	1200	ledger.tsv:238-old-2	transcripts/238-old-2/
+238	old	3	shipped		0	4	0	1	3	0	0	10	1	1200	ledger.tsv:238-old-3	transcripts/238-old-3/
+238	new	1	shipped		0	4	1	4	0	0	0	15	4	1500	ledger.tsv:238-new-1	transcripts/238-new-1/
+238	new	2	shipped		0	4	1	4	0	0	0	15	4	1500	ledger.tsv:238-new-2	transcripts/238-new-2/
+238	new	3	shipped		0	4	1	4	0	0	0	15	4	1500	ledger.tsv:238-new-3	transcripts/238-new-3/

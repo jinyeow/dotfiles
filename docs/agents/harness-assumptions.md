@@ -26,11 +26,13 @@ was not kept.
 | Same builder fixes findings | A fresh fixer loses context and widens scope | Phase 4: 21 of 21 criteria and $21.98, against 20 of 21 and $36.22 for fresh fixers | Saves | A fresh fixer matches it on scope and cost |
 | Fix blocking findings only | Fixing every finding causes regressions | Phase 0b: fixing every finding caused two of three losses | Saves | A full-fix arm loses nothing on the Phase 0b issues |
 | Recheck only changed fixes | Rechecking everything costs much and still misses reverts | Run 12's third cycle missed a reverted fix. Run 13 reran 5 checks. The store write it needs has not run live (run 14 had no blocking finding) | Small | Not a candidate until it has run live once |
-| prove-it verifiers by tier | The builder's own checks miss criteria that fail | Phase 5 fixtures: 10 of 10, all 3 seeded failures caught. No live run has yet had a criterion fail at verify on the branch | $0.16 to $0.66 | Not a candidate: cheap, and the fixture catches stand |
+| Scenario runner at every tier | A scenario frozen before the build catches what the builder's own checks miss | The `evals/verify-tiers` fixtures: with no agent, the runner catches all 3 seeded failures. The first live runs are the comparison's new arm | None: no model | Not a candidate: it costs no model run |
+| Acceptance verifier (T1 and T2) | A row can pass for the wrong reason, and a scenario can miss a defect | Phase 5 fixtures: the per-criterion verifiers it replaces caught 10 of 10. Its planted-defect check has not run live | Pending the first comparison of the new arm | Its planted defects never survive and it flags no row across a model release's runs |
 | T2 human evidence review | A human catches what the evidence shows wrong | Run 10: the owner said merge and a bypass outside the criteria got through. An evidence table shows only what the criteria name | Owner time, 5 to 15 minutes | A human gate: changed only by the owner |
 | Advisor (Fable 5.2, at most two calls) | A stuck builder needs a stronger model | Never called in runs 1 to 14; no Fable turn in any transcript | None so far | Unused across the next model release's eval runs |
 | Sonnet builder escalation to Opus | A struggling Sonnet builder recovers on Opus | Never triggered: T2 runs use an Opus builder, and no T0 run stopped at the verify or cap rail | None so far | Unused across the next release's T0 runs |
 | Deadline rail and 70% note | Runs loop or stall | No run reached 70% of its budget; the longest took about 36 of 240 minutes. Rails that did stop runs: review (run 6) and setup failures (runs 1 to 3) | None | Not a candidate: a backstop costs nothing until it fires |
+| Verification run gate (a real run per criterion) | Tests alone let defects escape: they call the code in-process, run in a sandbox the shipped artifact never sees, or check less than the pass condition | jinyeow/hearth#32: every criterion named a `dotnet test --filter` call, the lint and the factory's verification step at the time passed them, and nobody ran the shipped binary until the user asked. The before-and-after comparison measures it: `evals/factory-baseline/compare.sh`, its report and the decision rule fixed before the runs | The report's extra USD per escaped defect avoided; pending the first comparison | The comparison's verdict is `not worth it`, and a rerun on the next model release agrees |
 | Codex second opinion | A different model family catches what Claude lenses miss | Phase 8: Codex caught the seeded bug as blocking. Ablation E: Codex found 4 of 5 seeds, all also found by the Claude lenses; its one finding of its own, AI trailers against `ai-agents/AGENTS.md`, no Claude lens reported | About one Codex review | Its own findings stay ones a Claude lens or a check could catch |
 
 ## Ablation results (2026-12-05)
@@ -50,5 +52,5 @@ the scope edit. No arm lost a seed that the baseline found.
 - `code-review` runs most lenses on Sonnet at T2, where the roles table says Opus. Either the
   skill gains the tier rule or the table changes.
 
-Rows outside the review (same-builder fixes, fix-blocking-only, recheck, verifiers, advisor,
+Rows outside the review (same-builder fixes, fix-blocking-only, recheck, acceptance verifier, advisor,
 escalation, rails) need full runs or have not fired yet; they wait for the next model release.

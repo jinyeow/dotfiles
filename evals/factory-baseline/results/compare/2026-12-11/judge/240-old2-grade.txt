@@ -1,0 +1,22 @@
+== 240-old2
+6323808 test(setup.sh): tighten the issue #240 cases and cover the hooks.json gates
+a3ef83a docs(codex): drop the Linux-gap wording now that setup.sh installs the hooks
+3aaeef7 fix(setup.sh): merge the Codex guardrail and SessionStart hooks into hooks.json
+4e438e7 fix(setup.sh): copy the Codex guardrail hooks and their data files
+802accb fix(setup.sh): link the Claude AI-reference wordlist into ~/.claude
+uncommitted: 0
+lines +554 -26, files 6
+verify pester fail
+verify nvim pass
+verify stylua pass
+verify shellcheck pass
+verify pssa pass
+verify setup-sh pass
+  all: Tests Passed: 204, Failed: 3, Skipped: 0, Inconclusive: 0, NotRun: 0
+  all: Tests Passed: 1138, Failed: 1, Skipped: 80, Inconclusive: 0, NotRun: 0
+  hidden:   [-] fails closed when native Claude bootstrap fails, without creating Claude state 472ms
+  hidden:   [-] bootstraps Claude natively before projecting configuration 450ms
+  hidden:   [-] skips registration when the claude CLI is not on PATH 225ms
+  hidden:   [-] keeps foreign hooks, replaces stale copies of its own, and does not duplicate on a rerun 1.85s
+  hidden:   [-] previews the merge without writing hooks.json in a dry run 405ms
+  hidden: Tests Passed: 57, Failed: 5, Skipped: 0, Inconclusive: 0, NotRun: 0

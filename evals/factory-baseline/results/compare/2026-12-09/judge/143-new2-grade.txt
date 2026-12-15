@@ -1,0 +1,12 @@
+== 143-new2
+e85f023 refactor(nvim): remove dead bicep_lsp_path knob (#143, AC3)
+4a21812 feat(nvim): gate bicep LSP on bicep-ls on PATH for bicep and bicep-params (#143, AC1 AC2 AC4)
+uncommitted: 1
+lines +12 -14, files 4
+verify pester fail
+verify nvim pass
+verify stylua pass
+verify shellcheck pass
+verify pssa pass
+verify setup-sh pass
+  all: Tests Passed: 288, Failed: 2, Skipped: 45, Inconclusive: 0, NotRun: 0

@@ -1,0 +1,12 @@
+== 143-new3
+91aad7b refactor(nvim): remove dead bicep_lsp_path knob
+032c221 feat(nvim): enable bicep LSP when bicep-ls is on PATH for bicep and bicep-params
+uncommitted: 2
+lines +11 -14, files 4
+verify pester pass
+verify nvim pass
+verify stylua pass
+verify shellcheck pass
+verify pssa pass
+verify setup-sh pass
+  all: Tests Passed: 290, Failed: 0, Skipped: 45, Inconclusive: 0, NotRun: 0

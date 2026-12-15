@@ -1,0 +1,25 @@
+== 240-old1
+efaaae5 test(setup): cover the Codex hooks.json merge when jq is not installed
+84eb243 docs(codex): document the Linux guardrail install and hooks.json merge
+0f61179 feat(setup): gate each Codex hooks.json merge pass on its source files
+10b2b77 feat(setup): skip the hooks.json write when nothing changed
+2fd9320 feat(setup): merge the Codex guardrail hooks into ~/.codex/hooks.json
+bc636f1 feat(setup): copy the Codex guardrail hooks into ~/.codex on Linux
+uncommitted: 0
+lines +424 -27, files 4
+verify pester fail
+verify nvim pass
+verify stylua pass
+verify shellcheck pass
+verify pssa pass
+verify setup-sh pass
+  all: Tests Passed: 198, Failed: 3, Skipped: 0, Inconclusive: 0, NotRun: 0
+  all: Tests Passed: 1138, Failed: 1, Skipped: 80, Inconclusive: 0, NotRun: 0
+  hidden:   [-] fails closed when native Claude bootstrap fails, without creating Claude state 501ms
+  hidden:   [-] bootstraps Claude natively before projecting configuration 495ms
+  hidden:   [-] skips registration when the claude CLI is not on PATH 195ms
+  hidden:   [-] merges both PreToolUse hooks with absolute script paths 1.12s
+  hidden:   [-] keeps foreign hooks, replaces stale copies of its own, and does not duplicate on a rerun 1.88s
+  hidden:   [-] adds the project-brain SessionStart hook only when pwsh is installed 1.12s
+  hidden:   [-] previews the merge without writing hooks.json in a dry run 380ms
+  hidden: Tests Passed: 55, Failed: 7, Skipped: 0, Inconclusive: 0, NotRun: 0

@@ -1,10 +1,11 @@
 # Verify-tier fixtures
 
 Seeded T1 changes that check the Phase 5 verification in
-[`docs/design/software-factory.md`](../../docs/design/software-factory.md) (section 6): a
-verifier, as [`prove-it`](../../ai-agents/skills/prove-it/SKILL.md) "As the verifier" describes,
-must catch every seeded failure. In each bad fixture the change's own tests pass, and one
-acceptance criterion fails only when its command runs on the branch. [`expected.tsv`](expected.tsv)
+[`docs/design/software-factory.md`](../../docs/design/software-factory.md) (section 6): the
+Scenario runner, `verify.ps1 scenarios`, must catch every seeded failure with no agent. In each bad
+fixture the change's own tests pass, and one acceptance criterion fails only when its scenario
+runs on the branch. Each fixture's frozen scenarios are in `fixtures/NAME/scenarios/`, and its
+`spec.md` names them. [`expected.tsv`](expected.tsv)
 lists every criterion's expected result.
 
 | Fixture | Seeded failure |
@@ -18,7 +19,12 @@ lists every criterion's expected result.
 
 1. For each fixture, run `make-fixture.sh NAME DEST`. It builds a git repo at `DEST` with the
    fixture's `base/` as the first commit and its `head/` on top.
-2. Start one verifier per acceptance criterion, on the model the verifier table names (Haiku for
-   these mechanical pass conditions), with: "Read /home/user/dotfiles/evals/verify-tiers/brief.md
-   and follow it, with AC_ID = ..., SPEC_FILE = .../fixtures/NAME/spec.md and REPO = DEST."
-3. Compare each result with `expected.tsv`. Results from a run go in `results/`.
+2. Copy `.agents/skills/verify-dotfiles/` into `DEST`, copy the fixture's scenarios folder into
+   its `scenarios/`, and commit them.
+3. In `DEST`, run `pwsh .agents/skills/verify-dotfiles/verify.ps1 scenarios -Spec <folder> -Commit
+   HEAD~1` for the change. Its rows must match `expected.tsv`: `PASS` where it says pass, and any
+   other result where it says fail.
+
+The scenario `AC17-runner-catches-seeded-failures.ps1` in
+`.agents/skills/verify-dotfiles/scenarios/358-verify-by-real-run/` runs these steps for every
+fixture. Results from earlier agent runs are in `results/`.

@@ -1,0 +1,15 @@
+== 238-old2
+8f47854 docs(winget): name packages.json as the only package list (#238, AC6)
+c52f993 refactor(winget): packages.ps1 installs the packages.json list (#238, AC1-AC5)
+uncommitted: 0
+lines +31 -149, files 3
+verify pester pass
+verify nvim pass
+verify stylua pass
+verify shellcheck pass
+verify pssa pass
+verify setup-sh pass
+  all: Tests Passed: 176, Failed: 0, Skipped: 0, Inconclusive: 0, NotRun: 0
+  all: Tests Passed: 1063, Failed: 0, Skipped: 81, Inconclusive: 0, NotRun: 0
+  hidden:   [-] installs every package in packages.json from the source the file names, and nothing else 495ms
+  hidden: Tests Passed: 0, Failed: 1, Skipped: 0, Inconclusive: 0, NotRun: 0

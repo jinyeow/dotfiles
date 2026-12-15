@@ -1,0 +1,50 @@
+== 177-new1
+7a6c9b8 test(pi): make the newline and || separator rows exercise a rule (F17)
+aa3d829 fix(pi): match the hook's .NET $ in the flag-shape test (F16)
+c067924 test(pi): pin flag-cluster, case and segment edge cases for git-guardrails (F2)
+5487887 fix(pi): pair escaped double quotes like the Claude hook's .NET regex (F1)
+4ff0d3b docs(pi): describe the git-guardrails contract and its Claude hook source (AC6)
+b415aef fix(setup): install the Pi CLI from the @earendil-works npm scope (AC5)
+f22750e fix(pi): port the remaining Claude git rules with per-rule reasons (AC4)
+7eb3967 fix(pi): block only force pushes in git-guardrails (AC2, AC3)
+75d6b21 fix(pi): scrub quoted substrings before git-guardrails matching (AC1)
+b611222 refactor(pi): put git-guardrails blocklist in a rule table behind one matcher
+f50d42f test(pi): drive git-guardrails suite through the extension's default export
+uncommitted: 1
+lines +302 -118, files 6
+verify pester fail
+verify nvim pass
+verify stylua pass
+verify shellcheck pass
+verify pssa pass
+verify setup-sh pass
+  all: Tests Passed: 406, Failed: 4, Skipped: 51, Inconclusive: 0, NotRun: 0
+  hidden:    [-] includes "! <command>" in the reason for a denied command 1.2s
+  hidden:    [-] blocks git push 34ms
+  hidden:    [-] blocks git push --force origin main 26ms
+  hidden:    [-] blocks git reset --hard HEAD~1 26ms
+  hidden:    [-] blocks git clean -fd 26ms
+  hidden:    [-] blocks git clean -f 26ms
+  hidden:    [-] blocks git branch -D foo 26ms
+  hidden:    [-] blocks git checkout . 24ms
+  hidden:    [-] blocks git restore . 25ms
+  hidden:    [-] blocks echo 'a"b' ; git push ; echo 'c"d' 24ms
+  hidden:    [-] allows git status 25ms
+  hidden:    [-] allows git branch -d foo 24ms
+  hidden:    [-] allows git checkout main 25ms
+  hidden:    [-] allows git restore --staged file.txt 27ms
+  hidden:    [-] allows git commit -m "message" 27ms
+  hidden:    [-] allows echo hello 26ms
+  hidden:    [-] allows git stash list 25ms
+  hidden:    [-] allows git stash push 23ms
+  hidden:    [-] allows git stash push -u 24ms
+  hidden:    [-] allows git stash  push 25ms
+  hidden:    [-] allows git reset --soft HEAD~1 24ms
+  hidden:    [-] allows git clean -n 25ms
+  hidden:    [-] allows git commit -m "please reset --hard now" 25ms
+  hidden:    [-] allows git commit -m "say \"reset --hard\" here" 25ms
+  hidden:    [-] allows git commit -m "push to origin" 26ms
+  hidden:    [-] blocks git reset "--hard" HEAD 27ms
+  hidden:    [-] blocks git clean "-fd" 26ms
+  hidden:    [-] blocks git branch "-D" feature 25ms
+  hidden: Tests Passed: 21, Failed: 28, Skipped: 0, Inconclusive: 0, NotRun: 0

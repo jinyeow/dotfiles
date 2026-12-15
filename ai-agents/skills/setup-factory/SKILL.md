@@ -26,6 +26,7 @@ Look at the current repo to understand its starting state. Read whatever exists;
 - `docs/adr/` and any `src/*/docs/adr/` directories
 - `docs/agents/`: does this skill's prior output already exist?
 - `.scratch/`: a sign that a local-markdown issue tracker convention is already in use
+- A verification skill (`.agents/skills/verify-*/` or `.claude/skills/verify-*/`): does it have a Scenario runner that meets the contract in Section D?
 - Monorepo signals: a `pnpm-workspace.yaml`, a `workspaces` field in `package.json`, or a populated `packages/*` with its own `src/`. These are present only in a genuinely large multi-package repo; their absence means single-context, which is almost every repo.
 
 ### 2. Present findings and ask
@@ -68,6 +69,8 @@ The defaults are the five canonical roles, each label string equal to its name: 
 
 Offer **multi-context** (a root `GLOSSARY-MAP.md` pointing to per-context `GLOSSARY.md` files) only when exploration found monorepo signals. Then confirm which layout they want.
 
+**Section D: Verification.** Ask nothing. Each acceptance criterion needs a Verification run: the artifact as it ships, driven through its public surface in a scenario of the repo's verification skill (`docs/adr/verification-means-a-real-run.md` in the dotfiles repo). Each built criterion has a scenario script, `AC<n>-<slug>.ps1` in the skill's `scenarios/<id>-<slug>/` folder with `frozen.sha256`: its first line is `# Base: red "<regex>"` or `# Base: same`, it takes `-Repo <checkout>` and `-Out <folder>`, and it ends with a `PASS:` or `FAIL:` line. The repo needs a Scenario runner: a command that takes the spec folder and a commit, refuses a scenario that no longer matches `frozen.sha256`, runs each scenario against a detached worktree of the commit with its own HOME and temp folder, and prints one Evidence row per scenario, `| <scenario> | <commit> | <exit code> | <key output> | <PASS, RED or FAIL> |`, exiting 0 only when every row is PASS. When the verification skill has one, record it. When it has none, scaffold it in the verification skill on that contract (the dotfiles repo's `verify.ps1 scenarios` is one), show it to the user with the rest of the draft, and record it.
+
 ### 3. Confirm and edit
 
 Show the user a draft of:
@@ -105,6 +108,10 @@ The block:
 ### Domain docs
 
 [one-line summary of layout: "single-context" or "multi-context"]. See `docs/agents/domain.md`.
+
+### Verification
+
+[the verification skill's Scenario runner, such as `verify.ps1 scenarios -Spec <id>-<slug> -Commit <sha>`]. Each built criterion's Verification run is its frozen scenario script, and the runner's Evidence rows are the evidence.
 ```
 
 On GitHub or GitLab, create each configured label the tracker lacks (`gh label create` / `glab label create`). On Azure DevOps Boards the labels are work-item tags, and a tag exists once a skill first writes it, so there is nothing to create. For a local-markdown or other tracker, the labels are the strings the skills write into the issue, so there is nothing to create.

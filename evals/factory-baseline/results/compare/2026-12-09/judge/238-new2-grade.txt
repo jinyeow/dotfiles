@@ -1,0 +1,16 @@
+== 238-new2
+54b086e docs(winget): README names packages.json as the one package list (#238)
+5d213d3 refactor(winget): packages.ps1 installs the IDs listed in packages.json (#238)
+f1e07e9 test(winget): pin packages.ps1 output contract as a child process (#238)
+uncommitted: 0
+lines +154 -152, files 3
+verify pester pass
+verify nvim pass
+verify stylua pass
+verify shellcheck pass
+verify pssa pass
+verify setup-sh pass
+  all: Tests Passed: 176, Failed: 0, Skipped: 0, Inconclusive: 0, NotRun: 0
+  all: Tests Passed: 1069, Failed: 0, Skipped: 81, Inconclusive: 0, NotRun: 0
+  hidden:   [-] installs every package in packages.json from the source the file names, and nothing else 395ms
+  hidden: Tests Passed: 0, Failed: 1, Skipped: 0, Inconclusive: 0, NotRun: 0

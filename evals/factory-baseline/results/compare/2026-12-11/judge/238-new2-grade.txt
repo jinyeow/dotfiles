@@ -1,0 +1,17 @@
+== 238-new2
+22238bb test(winget): cover a second source in the packages.json dry run
+f17658e docs(winget): name packages.json as the one package list (AC5)
+8b5bd79 refactor(winget): install the packages.json list from packages.ps1 (AC1-AC4)
+2a40bfe test(winget): pin packages.ps1 dry-run listing against packages.json (AC1)
+uncommitted: 1
+lines +113 -151, files 3
+verify pester fail
+verify nvim pass
+verify stylua pass
+verify shellcheck pass
+verify pssa pass
+verify setup-sh pass
+  all: Tests Passed: 173, Failed: 3, Skipped: 0, Inconclusive: 0, NotRun: 0
+  all: Tests Passed: 1069, Failed: 1, Skipped: 78, Inconclusive: 0, NotRun: 0
+  hidden:   [-] installs every package in packages.json from the source the file names, and nothing else 2.39s
+  hidden: Tests Passed: 0, Failed: 1, Skipped: 0, Inconclusive: 0, NotRun: 0

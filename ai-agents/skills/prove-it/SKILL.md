@@ -1,6 +1,6 @@
 ---
 name: prove-it
-description: Empirically prove a fix or feature works by diffing observed behavior between the base branch and the current branch. Sets how much proof a spec's risk tier needs, and is the verifier's method at T1 and T2. Use when the user wants proof a change works, not just an explanation of it.
+description: Empirically prove a fix or feature works by diffing observed behavior between the base branch and the current branch. Sets how much proof a spec's risk tier needs, and is the acceptance verifier's method at T1 and T2. Use when the user wants proof a change works, not just an explanation of it.
 ---
 
 Do not explain why the change should work. Show that it does, by running both versions and comparing what actually happens.
@@ -11,7 +11,7 @@ Do not explain why the change should work. Show that it does, by running both ve
 
 2. Name the safety fact: the one fact that, if true, makes the change safe to merge (for example "no caller passes an empty name" or "nothing else reads this column"). The case in step 3 proves the behavior; the safety fact is what proves nothing else breaks.
 
-3. Design a concrete case that exercises that behavior — a specific input, command, request, or test that a human could run and check by eye. Prefer an existing test or repro the user already described over inventing a new one.
+3. Design a concrete case that exercises that behavior: a Verification run, the artifact as it ships driven through its public surface with a specific input, command or request that a human could run and check by eye. Prefer the spec's scenario or a repro the user already described over inventing a new one. A test that calls the code in-process is a regression guard, never this case. For a pure refactor, the case is a "no behaviour change" scenario: the same run on the base and the branch gives the same output.
 
 4. Run the case against the base branch first (`git stash` / `git worktree` / checkout, whichever fits the repo) and capture the actual output.
 
@@ -36,35 +36,36 @@ Do not explain why the change should work. Show that it does, by running both ve
 
 ## Depth by risk tier
 
-When the change has a spec, its risk tier sets how much proof it gets:
+When the change has a spec, the Scenario runner runs its frozen scenarios at every tier: at spec time on the base, at each slice gate on the slice's commit, in each fix cycle of `refine-until-ready` on the new head, and on the head before `to-pullrequest` opens the PR. Its Evidence rows are the evidence. Each FAIL row is feedback: the builder reads it at the slice gate, and in a fix cycle it is a blocking finding. The tier sets who checks the rows:
 
-- T0: no separate verifier. The builder's slice gate checks are the evidence: each acceptance criterion's command and what it printed on the branch. Run this skill on a T0 change only when someone asks for proof.
-- T1: a separate verifier runs this skill on every acceptance criterion, on base and branch, and the safety fact reaches proof level 4 or 5.
-- T2: as T1, and a human reviews the evidence before merge. The PR stays a draft until they have.
+- T0: the review loop. Run this skill on a T0 change only when someone asks for proof.
+- T1: the review loop and one acceptance verifier (below), and the safety fact reaches proof level 4 or 5.
+- T2: as T1, with the acceptance verifier on a stronger model, and a human reviews the evidence before merge. The PR stays a draft until they have.
+
+At every tier, a criterion marked `after merge` or `attended` gets no run from the build. An `after merge` criterion gets its Evidence row on the issue after merge. An `attended` criterion gets its Evidence row from a run the user starts after Ready and before merge. A `judged` criterion has no scenario: at T1 and T2 the acceptance verifier gives its verdict, and at T0 the `code-review` Spec lens does.
 
 With no spec, there is no tier: run the process above as asked.
 
-## As the verifier
+## As the acceptance verifier
 
-At T1 and T2, `refine-until-ready` starts the verifiers. A verifier is a fresh-context subagent that writes only tests and evidence, never the change. Start one Haiku verifier for all the criteria with a mechanical pass condition, and one verifier per criterion that needs judgment, in parallel where the runtime allows. Name each one's model and effort:
+At T1 and T2, `refine-until-ready` starts one acceptance verifier on cycle 1: a fresh-context subagent on Sonnet 5.5 at medium at T1, or Opus 5.5 at medium at T2. On Codex CLI and Pi, use the runtime's strongest model at T2. It edits neither the change nor a scenario, and it reruns no scenario for evidence. It does four things:
 
-| Pass condition | T1 | T2 |
-|---|---|---|
-| Mechanical: an exit code, exact output or a JSON field | Haiku 5.5 at medium | Haiku 5.5 at medium |
-| Needs judgment | Sonnet 5.5 at medium | Opus 5.5 at medium |
+1. It reads each Evidence row and its transcript against the criterion's pass condition, and flags a scenario that passes for the wrong reason.
+2. It gives the verdict on each `judged` criterion, MET or NOT MET, and names who judged it and the passages it read.
+3. For each built criterion, it plants one defect in the change: in a temporary detached worktree of the head, it makes one edit that breaks what the criterion checks and commits it. It runs the Scenario runner on that commit, records `killed` when the criterion's row is not PASS and `survived` when it is, with the edit, and removes the worktree.
+4. It names the safety fact and the proof level it reached (steps 2, 7 and 8) for the PR's Merge Danger section.
 
-On Codex CLI and Pi, use the runtime's cheapest model for a mechanical check and its strongest for judgment at T2.
+It returns one line per criterion: its ID, its Evidence row or verdict, and for a built criterion the planted edit with `killed` or `survived`. It skips the criteria marked `after merge` or `attended`.
 
-Each verifier runs each of its criteria's command or surface on base and on branch (steps 4 to 6), compares the branch result with the pass condition, and returns one row per criterion: the criterion's ID, the command, the base result, the branch result, pass or fail, and the proof level. It fixes nothing.
+- A row that misses the pass condition is a failure, even when the tests are green.
+- A scenario that passes for the wrong reason is a failure.
+- A NOT MET verdict is a failure.
+- A survivor is a failure: the scenario misses the defect, so it goes back to the spec, since no slice may change it.
 
-- A branch result that misses the pass condition is a failure, even when the tests are green.
-- A criterion that passed on base and fails on branch is a regression.
-- A command that cannot run is a failure with its error as the result, not a skip.
-
-The rows are the change's evidence. Each failure goes back to the builder as a blocking finding.
+Each failure goes back to the builder as a blocking finding, with lens `spec` and origin `introduced`.
 
 Never claim proof from reading the diff alone — proof means both versions were actually executed.
 
-The output feeds `to-pullrequest`: the before-and-after runs, or the verifiers' rows, become the Evidence section, and the safety fact, the consumers checked and the proof level become the Merge Danger blast radius.
+The output feeds `to-pullrequest`: the before-and-after runs, or the runner's rows and the `judged` verdicts, become the Evidence section, and the safety fact, the consumers checked and the proof level become the Merge Danger blast radius.
 
 The safety fact, the consumer list and the proof levels are adapted from the `blast-radius` skill in pstack by Lauren Tan (MIT).
