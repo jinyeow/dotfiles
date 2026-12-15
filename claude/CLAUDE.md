@@ -31,6 +31,7 @@ See `AGENTS.md` → "Subagent Orchestration" for the tool-agnostic parallel-disp
 - **Lock the contract first**. Fix shared schemas/signatures and assign non-overlapping files before fanning out.
 - **Orchestrator mode dispatch**. Rule text is in AGENTS.md → "Subagent Orchestration"; only Claude mechanics here. Pass `model:` on every `Agent` call (`haiku`, `sonnet`, `opus`; `fable` for a plan or light-review seat only). `Agent` also takes `effort:`; pass it when this file or a skill names a level for the task (the Sonnet levels under "Model to task", for example). Without it, Claude subagents (custom or built-in, including `Explore` and `general-purpose`) inherit the session effort. Research and verification go to `Explore` or `general-purpose` on Sonnet or Haiku; fixes follow the Plan → implement → review pins above; every seat gets short-rationale prompts per "No reasoning extraction in subagent prompts".
 - **No writes to shared files without a merge step**.
+- **Clean up factory runs in cloud sessions**. When you start a factory run as a cloud session with `create_session`, archive that session with `archive_session` once its PR has merged and its issue has closed. Check the PR's `merged` field and the issue's state first. If the run's head branch is still on the remote and you cannot delete it, name it for me to delete.
 
 ## Second opinion: Claude Code mechanics
 
