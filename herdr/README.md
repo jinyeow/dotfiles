@@ -40,6 +40,7 @@ on PATH.
 ## config.toml
 
 Only deliberate overrides live in `config.toml`; everything else stays on herdr's defaults.
+`[update] channel = "stable"` pins `herdr update` to stable releases.
 Run `herdr --default-config` for the full annotated template. After editing:
 
 ```

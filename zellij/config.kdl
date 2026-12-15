@@ -12,7 +12,7 @@ default_shell "pwsh"
 // auto_layout off: new panes stay exactly where they are split — no swap-layout reflow that
 // resizes/moves existing panes. (An even-grid swap layout was tried and abandoned: Zellij 0.44.3
 // did not reliably auto-tile new panes into an even grid, and Alt+] snap-to-grid never rendered
-// a clean 2x2. See the Zellij section in CLAUDE.md.)
+// a clean 2x2. See "Role and layout policy" in zellij/README.md.)
 auto_layout false
 show_startup_tips false
 show_release_notes false

@@ -18,7 +18,7 @@ Bash shell configuration.
 | `inputrc` | `~/.inputrc` | GNU Readline config (applies to bash, psql, python REPL, etc.) |
 | `bash_aliases` | `~/.bash_aliases` | Sourced from `bashrc` |
 | `bash_profile` | `~/.bash_profile` | Login shell; sources `~/.profile` and `~/.bashrc` |
-| `sensible.bash` | sourced by `bashrc` | Sane defaults (from [mrzool/bash-sensible](https://github.com/mrzool/bash-sensible)) |
+| `sensible.bash` | Not sourced | Sane defaults (from [mrzool/bash-sensible](https://github.com/mrzool/bash-sensible)); the `source` line in `bashrc` is commented out |
 | `fzf_functions.sh` | `~/.fzf_functions.sh` | Git+fzf helper functions — source from `~/.bashrc` |
 
 ## Key settings
@@ -28,11 +28,10 @@ Bash shell configuration.
 - Case-insensitive tab completion
 - Single `Tab` shows all matches (no double-tap needed)
 
-**`sensible.bash`**
-- `HISTCONTROL=ignoreboth` — no duplicate or space-prefixed entries in history
-- `HISTSIZE=500000`, `HISTFILESIZE=100000`
+**`bashrc`** (history and shell options are set inline; `sensible.bash` is not sourced)
+- `HISTCONTROL=erasedups:ignoreboth` — no duplicate or space-prefixed entries in history
+- `HISTSIZE=500000`, `HISTFILESIZE=500000`
 - `shopt -s histappend checkwinsize globstar`
-- `PROMPT_COMMAND` appends history after every command
 
 **`fzf_functions.sh`** — git+fzf helpers (source from `~/.bashrc`):
 

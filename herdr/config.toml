@@ -47,3 +47,6 @@ delivery = "herdr"
 [theme]
 name = "catppuccin"
 auto_switch = false
+
+[update]
+channel = "stable"
