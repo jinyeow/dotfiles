@@ -20,7 +20,9 @@ manager (`vim.pack`) and native LSP API (`vim.lsp.config` / `vim.lsp.enable`).
 ```
 nvim/
 ├── init.lua
-├── Install-PluginsOffline.ps1  # provision without github.com (see Offline install)
+├── Install-NvimPluginsOffline.ps1  # set up without github.com (see Offline install)
+├── language-servers.json  # servers, installers and hosts (offline install, setup.ps1)
+├── offline/           # the offline install steps
 ├── install.sh         # standalone Linux installer (legacy)
 ├── install.ps1        # standalone Windows installer (legacy)
 ├── install.py         # standalone cross-platform installer (legacy)
@@ -71,29 +73,33 @@ blocked but `codeload.github.com` (the ZIP host) is reachable, run this **on the
 blocked machine**, after the dotfiles are present:
 
 ```powershell
-.\Install-PluginsOffline.ps1          # add -Verbose for per-item progress
+.\Install-NvimPluginsOffline.ps1                  # every step; add -Verbose for nvim's output
+.\Install-NvimPluginsOffline.ps1 -Step parsers    # one step
 ```
 
-It provisions three things without ever touching `github.com`:
+Each step is a small script under `offline/` that can also run alone. No step
+touches `github.com`, and every `nvim` call runs without the user config.
 
-> ⚠️ **Parser step is out of date for the `main` migration.** The parser and org-grammar
-> steps drive nvim-treesitter's old `master` local-compile path (they read the removed
-> `ensure_installed` and don't use the `tree-sitter` CLI); they need reworking before this
-> script is usable on `main`. The plugin-staging step still works.
-
-| | Source of truth | Fetched from |
-|---|---|---|
-| Plugins | `nvim-pack-lock.json` (pinned revs) | codeload ZIP → `<data>/site/pack/core/opt/<name>` |
-| Treesitter parsers | `treesitter.lua`'s parser list + nvim-treesitter's `lockfile.json` | codeload → compiled locally |
-| Org grammar | the version pinned in orgmode's own `install.lua` | codeload → compiled by orgmode from the local path |
+| Step | Script | Source of truth | Fetched from |
+|---|---|---|---|
+| `plugins` | `Install-Plugins.ps1` | `nvim-pack-lock.json` | codeload ZIP → `<data>/site/pack/core/opt/<name>` |
+| `parsers` | `Install-Parsers.ps1` | `treesitter.lua`'s parser list; url and revision from nvim-treesitter's `parsers.lua` | codeload → built by nvim-treesitter with `tree-sitter build` |
+| `org` | `Install-OrgGrammar.ps1` | the version pinned in orgmode's `install.lua` | codeload → built by orgmode |
+| `servers` | `Install-Servers.ps1` | `language-servers.json` | each server's own host, when it answers |
+| `tools` | `Test-Tools.ps1` | the script's list | nothing: it reports what is on PATH and how to get the rest |
 
 The org grammar is a separate step because orgmode bypasses nvim-treesitter and
-clones its own grammar — the parser step doesn't cover it.
+clones its own grammar. The parser step needs the tree-sitter CLI and a C
+compiler; on Windows it points `CC` at `zigcc.cmd`, as `treesitter.lua` does.
+The `servers` step installs the Volta and .NET tool servers when Volta or
+`dotnet` is on PATH and the server's host answers, and prints how to get the
+servers that come from GitHub releases.
+
+`-ArchiveRoot` takes a folder in place of codeload, laid out as
+`<owner>/<repo>/zip/<rev>`, for ZIPs downloaded on another machine.
 
 Rev-aware and idempotent: re-run after a lockfile change to update; anything
-already current is skipped. Needs a C compiler (`winget install zig.zig`); the
-Treesitter-parser step additionally needs the `git` **executable** on PATH
-(nvim-treesitter refuses to install without it, though no network is used).
+already current is skipped.
 
 ### Backup behaviour
 
@@ -269,6 +275,10 @@ module only) and asserts the text; it needs `nvim` on `PATH`.
 | bicep | Bicep (gated on `bicep-ls` being on PATH) | `setup.ps1 -Module biceptools` (Windows) |
 | powershell_es | PowerShell (requires `pwsh_bundle_path` in user.lua) | Elsewhere |
 | roslyn | C# / .NET (auto-enabled when `dotnet` is on PATH) | `dotnet tool install -g roslyn-language-server --prerelease` |
+
+`language-servers.json` lists these servers with their installer and download host.
+`setup.ps1`'s `langservers` and `biceptools` modules and the offline installer read it;
+`setup.sh` keeps its own copy of the Volta list, and a Pester test keeps the two equal.
 
 The first three are provisioned by the `langservers` installer module, which
 installs them as npm packages through Volta (`vscode-langservers-extracted` supplies the JSON
