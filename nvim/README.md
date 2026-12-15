@@ -207,7 +207,12 @@ minimal profile) one async `git -C <dir> rev-parse --abbrev-ref HEAD` runs per
 directory. For a file buffer the directory is the file's own, so a file from another
 repository shows that repository's branch. Other buffers use the window's working
 directory. Results are cached until `DirChanged` or `FocusGained`, and a lookup that was
-in flight at that point is discarded. No shell command runs on a redraw. When `git` is
+in flight at that point is discarded. When `git` finds no repository and the directory is
+inside a jj workspace (a non-colocated one has no `.git`), one async
+`jj log -r 'heads(::@ & bookmarks())' -T 'bookmarks.join(",")'` runs instead and shows the
+closest bookmark, as the PowerShell prompt does. It is cached the same way. Without a
+`.jj` directory, jj never runs, and a missing jj binary is not tried again. No shell command
+runs on a redraw. When `git` is
 not on `PATH` at startup, no fallback branch shows and one warning appears per session.
 In a narrow window the file name truncates first.
 
@@ -270,9 +275,10 @@ module only) and asserts the text; it needs `nvim` on `PATH`.
 | jsonls | JSON | `setup.ps1/setup.sh -Module langservers` |
 | yamlls | YAML | `setup.ps1/setup.sh -Module langservers` |
 | azure_pipelines_ls | Azure Pipelines YAML | `setup.ps1/setup.sh -Module langservers` |
-| bashls | Bash and sh (gated on `bash-language-server` being on PATH; shellcheck diagnostics need `shellcheck` on PATH) | `setup.ps1/setup.sh -Module langservers` |
+| bashls | Bash and sh (`bash-language-server`; shellcheck diagnostics need `shellcheck` on PATH) | `setup.ps1/setup.sh -Module langservers` |
 | marksman | Markdown | Elsewhere (install manually / via package manager) |
-| bicep | Bicep (gated on `bicep-ls` being on PATH) | `setup.ps1 -Module biceptools` (Windows) |
+| lua_ls | Lua | Elsewhere (`lua-language-server`) |
+| bicep | Bicep (`bicep-ls`) | `setup.ps1 -Module biceptools` (Windows) |
 | powershell_es | PowerShell (requires `pwsh_bundle_path` in user.lua) | Elsewhere |
 | roslyn | C# / .NET (auto-enabled when `dotnet` is on PATH) | `dotnet tool install -g roslyn-language-server --prerelease` |
 
@@ -282,30 +288,36 @@ module only) and asserts the text; it needs `nvim` on `PATH`.
 
 The first three are provisioned by the `langservers` installer module, which
 installs them as npm packages through Volta (`vscode-langservers-extracted` supplies the JSON
-server; the YAML and Azure Pipelines servers are their own packages). Those three
-`vim.lsp.enable` calls are deliberately **ungated** — JSON and YAML support is baseline, not
-machine-dependent, so a missing binary should produce Neovim's loud spawn-failure warning
-rather than silently degrading schema validation. The same module installs
-`bash-language-server`, but `bashls` is gated on `vim.fn.executable('bash-language-server') == 1`
-like `marksman`, so a machine without it opens shell files with Treesitter only. The server runs
-shellcheck on `sh` and `bash` buffers when `shellcheck` is on PATH: `koalaman.shellcheck` in
-`winget/packages.json` on Windows, the distribution's `shellcheck` package on Linux. The Bicep server is provisioned on
-Windows by the `biceptools` module (`Azure.Bicep.LangServer` dotnet global tool, providing
-`bicep-ls`), and its Neovim gate mirrors `marksman`'s: `vim.fn.executable('bicep-ls') == 1`,
-so a machine without the tool degrades to Treesitter-only instead of erroring. `bicep-ls`
-0.46.1 through 0.49.2: the `initialize` response omits `hoverProvider`, `definitionProvider`, and
-`documentFormattingProvider` even though it answers those methods correctly when queried
-directly, so the bicep config's `on_init` patches `client.server_capabilities` to restore
-`K`/`gd`/format dispatch (dotfiles#157); drop the patch once an upstream release advertises
-them. The remaining servers are gated on a machine-specific prerequisite in `user.lua` (or on
-`dotnet`) and are installed by other means.
+server; the YAML and Azure Pipelines servers are their own packages). The same module installs
+`bash-language-server`. The server runs shellcheck on `sh` and `bash` buffers when `shellcheck`
+is on PATH: `koalaman.shellcheck` in `winget/packages.json` on Windows, the distribution's
+`shellcheck` package on Linux. The Bicep server is provisioned on Windows by the `biceptools`
+module (`Azure.Bicep.LangServer` dotnet global tool, providing `bicep-ls`).
+
+`lsp.lua` calls `vim.lsp.enable` for these servers without first checking `PATH`. Neovim
+checks the command when a buffer of a matching filetype opens, and skips a server that is
+not installed: it logs the error to `lsp.log`. The
+buffer then has Treesitter only. A `vim.fn.executable()` check at startup scans every `PATH`
+entry for every `PATHEXT` extension when the tool is missing, which cost about 40 ms per
+server on Windows. `roslyn` is the exception, still gated on `dotnet` because its plugin
+`setup()` runs at startup. `powershell_es` is gated on `pwsh_bundle_path` in `user.lua`.
+
+`bicep-ls` 0.46.1 through 0.49.2: the `initialize` response omits `hoverProvider`,
+`definitionProvider`, and `documentFormattingProvider` even though it answers those methods
+correctly when queried directly, so the bicep config's `on_init` patches
+`client.server_capabilities` to restore `K`/`gd`/format dispatch (dotfiles#157); drop the patch
+once an upstream release advertises them.
 
 `powershell_es` and the PowerShell debug adapter start `pwsh` through
 `user_config.pwsh_exe()` in `user.lua`. winget installs PowerShell 7.7 as an MSIX package. That
 package puts only an app-execution-alias stub on PATH, and `vim.fn.executable()` and `jobstart()`
 reject the stub. When `pwsh` fails `executable()`, `pwsh_exe()` asks pwsh for its real path once
 (`[Environment]::ProcessPath`) and caches it. The lookup runs when a PowerShell server starts,
-not at Neovim startup.
+not at Neovim startup. Both pass the bundle and log paths to `Start-EditorServices.ps1` as
+separate `-File` arguments, so a quote or space in a path reaches the script unchanged.
+When `powershell_es` attaches, it is sent one empty `workspace/symbol` request after 3
+seconds to build the workspace index for cross-file `gd`. The delay is fixed because PSES
+reports no progress or readiness event for that load.
 
 ## Completion
 

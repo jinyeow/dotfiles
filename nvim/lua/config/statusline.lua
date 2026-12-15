@@ -84,11 +84,58 @@ end
 local has_git = vim.fn.executable('git') == 1
 local warned_no_git = false
 
--- Branch per directory from an async `git -C <dir> rev-parse`; false = not a repo,
--- true = lookup in flight. DirChanged and FocusGained clear the cache and bump the
+-- Closest jj bookmark: the bookmark on the nearest bookmarked ancestor of @, the way the
+-- PowerShell prompt shows it (`bookmarks` on @ itself is usually empty).
+local jj_cmd = {
+  'jj',
+  'log',
+  '--ignore-working-copy',
+  '--no-graph',
+  '--color',
+  'never',
+  '--limit',
+  '1',
+  '-r',
+  'heads(::@ & bookmarks())',
+  '-T',
+  'bookmarks.join(",")',
+}
+local jj_missing = false
+
+-- Branch per directory from an async `git -C <dir> rev-parse`; when git finds no
+-- repository and the directory is inside a jj workspace (a non-colocated one has no
+-- .git), an async `jj log` for the closest bookmark instead. false = no branch, true =
+-- lookup in flight. DirChanged and FocusGained clear the cache and bump the
 -- generation, so a callback started before the clear drops its result.
 local branch_cache = {}
 local generation = 0
+
+local function store_branch(dir, started, branch)
+  if started ~= generation then
+    return
+  end
+  branch_cache[dir] = branch
+  vim.cmd.redrawstatus({ bang = true })
+end
+
+-- Runs in the scheduled git callback, never in a redraw. jj is spawned only below a
+-- .jj directory; a missing jj binary (vim.system raises ENOENT) is remembered.
+local function jj_branch(dir, started)
+  if jj_missing or not vim.fs.root(dir, '.jj') then
+    return store_branch(dir, started, false)
+  end
+  local ok = pcall(vim.system, jj_cmd, { text = true, cwd = dir }, function(res)
+    vim.schedule(function()
+      local out = res.code == 0 and vim.trim(res.stdout or '') or ''
+      store_branch(dir, started, out ~= '' and out or false)
+    end)
+  end)
+  if not ok then
+    jj_missing = true
+    store_branch(dir, started, false)
+  end
+end
+
 local function fallback_branch(dir)
   if not has_git then
     if not warned_no_git then
@@ -107,11 +154,11 @@ local function fallback_branch(dir)
     local cmd = { 'git', '-C', dir, 'rev-parse', '--abbrev-ref', 'HEAD' }
     vim.system(cmd, { text = true }, function(res)
       vim.schedule(function()
-        if started ~= generation then
-          return
+        if res.code == 0 then
+          store_branch(dir, started, vim.trim(res.stdout or ''))
+        elseif started == generation then
+          jj_branch(dir, started)
         end
-        branch_cache[dir] = res.code == 0 and vim.trim(res.stdout or '') or false
-        vim.cmd.redrawstatus({ bang = true })
       end)
     end)
     return nil

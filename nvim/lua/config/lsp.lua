@@ -8,6 +8,9 @@ local ss_ok, schemastore = pcall(require, 'schemastore')
 -- keymaps) instead of stacking duplicate handlers.
 local augroup = vim.api.nvim_create_augroup('config.lsp', { clear = true })
 
+-- powershell_es client ids whose workspace index has been primed (see LspAttach).
+local pwsh_primed = {}
+
 -- Shared LSP keymaps, attached per buffer on LspAttach
 -- Note: K, [d, ]d, grn, grr, gri, gra are Neovim 0.11 built-in defaults — not remapped here.
 vim.api.nvim_create_autocmd('LspAttach', {
@@ -49,9 +52,11 @@ vim.api.nvim_create_autocmd('LspAttach', {
       })
     end
 
-    -- Prime PowerShell workspace index once per client so cross-file gd works immediately
-    if client and client.name == 'powershell_es' and not client._pwsh_indexed then
-      client._pwsh_indexed = true
+    -- Prime PowerShell workspace index once per client so cross-file gd works immediately.
+    -- The fixed 3s delay stays: PSES reports no progress or readiness event for its
+    -- workspace load, so there is nothing to wait on instead.
+    if client and client.name == 'powershell_es' and not pwsh_primed[client.id] then
+      pwsh_primed[client.id] = true
       vim.defer_fn(function()
         -- The client may have stopped during the 3s wait; requesting on a dead
         -- client errors, so bail if it's gone.
@@ -141,16 +146,16 @@ vim.lsp.config('azure_pipelines_ls', {
 })
 vim.lsp.enable('azure_pipelines_ls')
 
--- Bash and sh (only if installed). bash-language-server runs shellcheck when it is on PATH,
--- so its findings show here as well as in CI.
-if vim.fn.executable('bash-language-server') == 1 then
-  vim.lsp.enable('bashls')
-end
+-- Bash, Markdown, Lua and Bicep are enabled without a PATH check: vim.lsp.enable checks
+-- the cmd when a matching buffer opens and skips (logging to lsp.log) a server that is
+-- not installed. A vim.fn.executable() miss here scans every PATH entry for every
+-- PATHEXT, which cost ~40-120 ms per server at startup on Windows.
 
--- Markdown (only if installed)
-if vim.fn.executable('marksman') == 1 then
-  vim.lsp.enable('marksman')
-end
+-- bash-language-server runs shellcheck when it is on PATH, so its findings show here
+-- as well as in CI.
+vim.lsp.enable('bashls')
+
+vim.lsp.enable('marksman')
 
 -- C# / .NET (Roslyn) — only when the dotnet SDK is available
 if vim.fn.executable('dotnet') == 1 then
@@ -163,64 +168,73 @@ if vim.fn.executable('dotnet') == 1 then
   })
 end
 
--- Lua (only if lua-language-server is installed) — the repo's most-edited code
--- is this Neovim config, so wire up gd/hover/diagnostics for it.
-if vim.fn.executable('lua-language-server') == 1 then
-  vim.lsp.config('lua_ls', {
-    settings = {
-      Lua = {
-        runtime = { version = 'LuaJIT' },
-        -- `vim` is the editor global; without this every config buffer flags it as undefined
-        diagnostics = { globals = { 'vim' } },
-        workspace = { library = { vim.env.VIMRUNTIME } },
-      },
+-- Lua — the repo's most-edited code is this Neovim config, so wire up
+-- gd/hover/diagnostics for it.
+vim.lsp.config('lua_ls', {
+  settings = {
+    Lua = {
+      runtime = { version = 'LuaJIT' },
+      -- `vim` is the editor global; without this every config buffer flags it as undefined
+      diagnostics = { globals = { 'vim' } },
+      workspace = { library = { vim.env.VIMRUNTIME } },
     },
-  })
-  vim.lsp.enable('lua_ls')
-end
+  },
+})
+vim.lsp.enable('lua_ls')
 
--- Bicep (only if bicep-ls is on PATH, same gate shape as marksman above).
--- Neovim core detects the bicep and bicep-params filetypes.
-if vim.fn.executable('bicep-ls') == 1 then
-  vim.lsp.config('bicep', {
-    cmd = { 'bicep-ls' },
-    filetypes = { 'bicep', 'bicep-params' },
-    -- bicep-ls 0.46.1 through 0.49.2: the `initialize` response omits hoverProvider,
-    -- definitionProvider, and documentFormattingProvider, so Neovim's standard
-    -- entry points (K, gd, format) refuse to dispatch even though the server
-    -- answers those exact LSP methods correctly when queried directly
-    -- (verified with raw client:request() calls). Patch the advertised
-    -- capabilities after init so dispatch works; see dotfiles#157. Drop this
-    -- once a bicep-ls release fixes the advertisement upstream.
-    on_init = function(client)
-      client.server_capabilities.hoverProvider = true
-      client.server_capabilities.definitionProvider = true
-      client.server_capabilities.documentFormattingProvider = true
-    end,
-  })
-  vim.lsp.enable('bicep')
-end
+-- Bicep. Neovim core detects the bicep and bicep-params filetypes.
+vim.lsp.config('bicep', {
+  cmd = { 'bicep-ls' },
+  filetypes = { 'bicep', 'bicep-params' },
+  -- bicep-ls 0.46.1 through 0.49.2: the `initialize` response omits hoverProvider,
+  -- definitionProvider, and documentFormattingProvider, so Neovim's standard
+  -- entry points (K, gd, format) refuse to dispatch even though the server
+  -- answers those exact LSP methods correctly when queried directly
+  -- (verified with raw client:request() calls). Patch the advertised
+  -- capabilities after init so dispatch works; see dotfiles#157. Drop this
+  -- once a bicep-ls release fixes the advertisement upstream.
+  on_init = function(client)
+    client.server_capabilities.hoverProvider = true
+    client.server_capabilities.definitionProvider = true
+    client.server_capabilities.documentFormattingProvider = true
+  end,
+})
+vim.lsp.enable('bicep')
 
 -- PowerShell (only if bundle path is set)
 if _G.user_config.pwsh_bundle_path ~= '' then
   local _bundle = _G.user_config.pwsh_bundle_path
   local _temp = vim.fn.stdpath('cache')
   local _script = _bundle .. '/PowerShellEditorServices/Start-EditorServices.ps1'
-  local _pwsh_cmd = ("& '%s' -BundledModulesPath '%s' -LogPath '%s/powershell_es.log' -SessionDetailsPath '%s/powershell_es.session.json' -FeatureFlags @() -AdditionalModules @() -HostName nvim -HostProfileId 0 -HostVersion 1.0.0 -Stdio -LogLevel Information"):format(
+  -- -File with one argv element per value (as dap.lua does), not a -Command string,
+  -- so a quote or space in a path reaches the script unchanged.
+  local _pses_args = {
+    '-NoLogo',
+    '-NoProfile',
+    '-File',
     _script,
+    '-BundledModulesPath',
     _bundle,
-    _temp,
-    _temp
-  )
+    '-LogPath',
+    _temp .. '/powershell_es.log',
+    '-SessionDetailsPath',
+    _temp .. '/powershell_es.session.json',
+    '-HostName',
+    'nvim',
+    '-HostProfileId',
+    '0',
+    '-HostVersion',
+    '1.0.0',
+    '-Stdio',
+    '-LogLevel',
+    'Information',
+  }
 
   vim.lsp.config('powershell_es', {
     -- A function, so the pwsh path is looked up when the server starts, not at startup.
     -- vim.lsp would also reject a table cmd naming the MSIX pwsh stub; see user.lua.
     cmd = function(dispatchers)
-      return vim.lsp.rpc.start(
-        { _G.user_config.pwsh_exe(), '-NoLogo', '-NoProfile', '-Command', _pwsh_cmd },
-        dispatchers
-      )
+      return vim.lsp.rpc.start({ _G.user_config.pwsh_exe(), unpack(_pses_args) }, dispatchers)
     end,
     filetypes = { 'ps1' },
     root_dir = function(bufnr, cb)
