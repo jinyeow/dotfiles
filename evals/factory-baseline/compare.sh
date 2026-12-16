@@ -73,7 +73,12 @@ check_tools() {
     command -v cc > /dev/null || command -v gcc > /dev/null || command -v clang > /dev/null || command -v zig > /dev/null ||
         missing+=("C compiler (cc, gcc, clang or zig)")
     [ ${#missing[@]} -eq 0 ] || preflight_fail tools "not on PATH: $(printf '%s, ' "${missing[@]}" | sed 's/, $//')"
-    [ -d "$tools/verify-dotfiles" ] || preflight_fail tools "no harness in $tools; run $here/setup.sh first"
+    local file harness=()
+    for file in grade.sh issues issues.tsv judge-prep.sh judge.md make-ref.sh make-sandbox.sh verify-dotfiles/verify.ps1; do
+        [ -e "$tools/$file" ] || harness+=("$file")
+    done
+    [ ${#harness[@]} -eq 0 ] ||
+        preflight_fail tools "the harness in $tools has no $(printf '%s, ' "${harness[@]}" | sed 's/, $//'); run $here/setup.sh first"
 }
 
 # check_tasks: each planned task's tools from task-tools.tsv are on PATH, so no task runs where it
