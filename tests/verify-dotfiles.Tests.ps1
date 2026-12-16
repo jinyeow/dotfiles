@@ -139,6 +139,19 @@ Describe 'verify.ps1 scenarios' {
         ($run.Output | Where-Object { $_ -like 'HOME=*' }) | Should -Not -Be "HOME=$callerHome"
     }
 
+    It 'runs each scenario in its own worktree, so a file one scenario writes is gone for the next' {
+        $fixture = New-RunnerFixture @{
+            'AC1-write.ps1' = "# Base: red `"FAIL`"`nparam([string] `$Repo, [string] `$Out)`nSet-Content -LiteralPath (Join-Path `$Repo 'left-behind.txt') -Value x`n'PASS: wrote left-behind.txt'`nexit 0"
+            'AC2-clean.ps1' = "# Base: red `"FAIL`"`nparam([string] `$Repo, [string] `$Out)`nif (Test-Path -LiteralPath (Join-Path `$Repo 'left-behind.txt')) { 'FAIL: left-behind.txt is still there'; exit 1 }`n'PASS: the worktree is clean'`nexit 0"
+        }
+
+        $run = Invoke-Runner $fixture.Path $fixture.Head
+
+        $run.Rows.Result | Should -Be @('PASS', 'PASS') -Because ($run.Output -join "`n")
+        $run.ExitCode | Should -Be 0
+        @(& git -C $fixture.Path worktree list).Count | Should -Be 1
+    }
+
     It 'refuses a helper in a subfolder changed after it was frozen' {
         $fixture = New-RunnerFixture @{
             'AC1-shout.ps1' = $script:Shout
