@@ -19,7 +19,7 @@ pwsh .agents/skills/verify-dotfiles/verify.ps1 scenarios -Spec <id>-<slug> -Comm
 
 | Check | Mirrors CI job | Time |
 |---|---|---|
-| `pester` | Pester (Ubuntu 1/2, 2/2) through `.github/scripts/Invoke-PesterShard.ps1` | about 4 min; seconds with `-Path` |
+| `pester` | Pester (Ubuntu 1/2, 2/2): every test file in its own `pwsh`, one per core, failing files' logs printed | about 4 min on 4 cores; seconds with `-Path` |
 | `nvim` | Neovim minimal-profile startup smoke | seconds |
 | `stylua` | stylua --check (nvim) | seconds |
 | `shellcheck` | shellcheck (active shell); the file list is read from ci.yml | seconds |
@@ -33,7 +33,7 @@ Run the narrowest check first (`pester -Path` for the suites the feature map nam
 
 ## Feature map
 
-Each area lists where it lives and what proves it works. A test file not named here still runs: the last Linux shard runs every file not listed in `Invoke-PesterShard.ps1`.
+Each area lists where it lives and what proves it works. A test file not named here still runs: `pester` runs every file in `tests/`, and CI's last shard runs every file not listed in `.github/scripts/Invoke-PesterShard.ps1`.
 
 | Area | Source | Proof |
 |---|---|---|
