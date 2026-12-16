@@ -65,8 +65,8 @@ is `# Base: red "<regex>"` or `# Base: same`. It takes `-Repo <checkout under te
 
 `verify.ps1 scenarios -Spec <id>-<slug> -Commit <sha>` is the Scenario runner. It checks the
 folder against `frozen.sha256` and refuses to run, naming the file, when a scenario changed. It
-runs each scenario against a detached worktree of `<sha>`, with its own HOME and temp folder, and
-removes the worktree after. It prints each transcript, then one Evidence row per scenario:
+runs each scenario in a fresh detached worktree of `<sha>`, with its own HOME and temp folder, and
+removes that worktree after, so nothing one scenario writes reaches the next. It prints each transcript, then one Evidence row per scenario:
 `| <scenario> | <commit> | <exit code> | <key output> | <PASS, RED or FAIL> |`. The key output
 is the last non-empty line. PASS is exit 0; RED is a non-zero exit whose output matches the `red`
 signature; anything else is FAIL. The runner exits 0 only when every row is PASS.

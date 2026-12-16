@@ -17,8 +17,8 @@ Checks:
   setup-sh    setup.sh -m all --dry-run and --clean-backups smokes in a scratch HOME.
   all         Every check above except doctor.
   scenarios   The Scenario runner: runs the frozen scenarios of spec -Spec, from
-              scenarios/<id>-<slug>/ in this checkout, against a detached worktree of -Commit,
-              and prints one Evidence row per scenario. Not part of all: a scenario that drives
+              scenarios/<id>-<slug>/ in this checkout, each in a fresh detached worktree of
+              -Commit, and prints one Evidence row per scenario. Not part of all: a scenario that drives
               an agent needs a signed-in claude CLI and costs a model run.
 
 Child processes run with TERM removed, as on CI runners: with TERM=linux and no terminal,
@@ -312,18 +312,18 @@ function Invoke-ScenarioRunner
         return
     }
 
-    $worktree = Join-Path $logDir 'worktree'
-    & git -C $repo worktree add --quiet --detach $worktree $sha
-    if ($LASTEXITCODE -ne 0) { throw "git worktree add for $sha failed in $repo." }
     $rows = [System.Collections.Generic.List[string]]::new()
     $saved = @{}
-    try
+    $scripts = $files | Where-Object Name -Match '^AC(\d+)-[^/]+\.ps1$' | Sort-Object { [int]($_.Name -replace '^AC(\d+)-.*', '$1') }, Name | ForEach-Object File
+    foreach ($scenario in $scripts)
     {
-        $scripts = $files | Where-Object Name -Match '^AC(\d+)-[^/]+\.ps1$' | Sort-Object { [int]($_.Name -replace '^AC(\d+)-.*', '$1') }, Name | ForEach-Object File
-        foreach ($scenario in $scripts)
+        $name = $scenario.BaseName
+        $scratch = Join-Path $logDir $name
+        $worktree = Join-Path $scratch 'worktree'
+        & git -C $repo worktree add --quiet --detach $worktree $sha
+        if ($LASTEXITCODE -ne 0) { throw "git worktree add for $sha failed in $repo." }
+        try
         {
-            $name = $scenario.BaseName
-            $scratch = Join-Path $logDir $name
             $isolated = @{ HOME = Join-Path $scratch 'home'; USERPROFILE = Join-Path $scratch 'home'; TMPDIR = Join-Path $scratch 'tmp'; TMP = Join-Path $scratch 'tmp'; TEMP = Join-Path $scratch 'tmp' }
             New-Item -ItemType Directory -Path $isolated.HOME, $isolated.TMPDIR, (Join-Path $scratch 'out') -Force | Out-Null
             foreach ($key in $isolated.Keys)
@@ -354,10 +354,10 @@ function Invoke-ScenarioRunner
             $key = "$($output | Where-Object { $_.Trim() } | Select-Object -Last 1)".Trim() -replace '\|', '\|'
             $rows.Add("| $name | $($sha.Substring(0, 7)) | $exitCode | $key | $result |")
         }
-    }
-    finally
-    {
-        & git -C $repo worktree remove --force $worktree
+        finally
+        {
+            & git -C $repo worktree remove --force $worktree
+        }
     }
 
     ''
