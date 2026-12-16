@@ -1,9 +1,8 @@
 #Requires -Version 7
 # Behavioural tests for ai-agents/skills/project-brain/scripts/convert-to-okf.ps1 — the shared
 # mechanical OKF conversion script (#196) every brain-repo migration batch (#197-204) runs
-# instead of hand-formatting the same transform. Drives the real script as a subprocess against
-# throwaway git-repo fixtures, per this repo's existing hook-test convention
-# (tests/ctags-hook.Tests.ps1).
+# instead of hand-formatting the same transform. Drives the real script against throwaway
+# git-repo fixtures.
 
 BeforeAll {
     . (Join-Path $PSScriptRoot 'TestSafety.ps1')
@@ -35,8 +34,8 @@ BeforeAll {
     function Invoke-Convert
     {
         param([string] $Path)
-        & pwsh -NoProfile -File $script:Script -Path $Path 2>&1 | Out-Null
-        return $LASTEXITCODE
+        # In-process: the script has no exit, so a throw is its only failure, as pwsh -File maps it to exit 1.
+        try { & $script:Script -Path $Path *> $null; return 0 } catch { return 1 }
     }
 }
 
