@@ -565,6 +565,9 @@ function Get-ClaudeCli
 
 function Confirm-ClaudeCli
 {
+    [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidUsingInvokeExpression', '',
+        Justification = 'The vendor installer is published as a script to evaluate (irm | iex)')]
+    param()
     if (Get-ClaudeCli)
     {
         Write-Ok 'Claude Code CLI is already installed.'
