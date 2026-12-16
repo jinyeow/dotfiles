@@ -9,7 +9,7 @@ there. Windows-only Pester suites self-skip on Linux and run only in CI's Window
 
 Checks:
   doctor      Lists the tools each check needs, with versions, and how to install a missing one.
-  pester      Pester suites: both Linux shards, or the files given with -Path.
+  pester      Pester suites: every test file, in parallel, or the files given with -Path.
   nvim        Neovim minimal-profile headless startup smoke.
   stylua      stylua --check nvim/.
   shellcheck  shellcheck over the file list in ci.yml's shellcheck job.
@@ -156,7 +156,6 @@ $runners = [ordered]@{
                 $childHome = Join-Path $HOME '.cache/verify-dotfiles-home'
                 New-Item -ItemType Directory -Path $childHome -Force | Out-Null
             }
-            $shardScript = Join-Path $repo '.github/scripts/Invoke-PesterShard.ps1'
             $failed = 0
             $savedHome = $env:HOME
             $env:HOME = $childHome
@@ -170,11 +169,24 @@ $runners = [ordered]@{
                 }
                 else
                 {
-                    foreach ($shard in 1, 2)
-                    {
-                        & pwsh -NoProfile -File $shardScript -Platform Linux -Shard $shard -Count 2
-                        if ($LASTEXITCODE -ne 0) { $failed++ }
+                    # One pwsh per test file, largest first, so the slow files start early.
+                    $workers = [Environment]::ProcessorCount
+                    $pesterLogs = Join-Path $logDir 'pester'
+                    New-Item -ItemType Directory -Path $pesterLogs -Force | Out-Null
+                    $files = Get-ChildItem -LiteralPath (Join-Path $repo 'tests') -Filter '*.Tests.ps1' -File | Sort-Object Length -Descending
+                    $results = $files | ForEach-Object -ThrottleLimit $workers -Parallel {
+                        $log = Join-Path $using:pesterLogs "$($_.BaseName).log"
+                        $file = $_.FullName -replace "'", "''"
+                        & pwsh -NoProfile -Command "`$c = New-PesterConfiguration; `$c.Run.Path = '$file'; `$c.Run.Exit = `$true; `$c.Output.Verbosity = 'Normal'; Invoke-Pester -Configuration `$c" *> $log
+                        [pscustomobject]@{ Name = $_.Name; ExitCode = $LASTEXITCODE; Log = $log }
                     }
+                    foreach ($result in @($results | Where-Object ExitCode -NE 0))
+                    {
+                        "== $($result.Name) failed (exit $($result.ExitCode))"
+                        Get-Content -LiteralPath $result.Log
+                        $failed++
+                    }
+                    "$($files.Count - $failed) of $($files.Count) test files passed, $workers at a time."
                 }
             }
             finally

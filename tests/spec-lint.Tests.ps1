@@ -75,9 +75,8 @@ PSScriptAnalyzer reports nothing new; every Pester test passes.
         )
         $file = Join-Path $script:Work ([guid]::NewGuid().ToString() + '.md')
         Set-Content -LiteralPath $file -Value $Spec -NoNewline
-        $lintArgs = @('-NoProfile', '-File', $script:Script, '-Path', $file)
-        if ($RequireChangePlan) { $lintArgs += '-RequireChangePlan' }
-        $output = & pwsh @lintArgs 2>&1
+        # `exit` in a script called with & only sets $LASTEXITCODE, so the lint runs in this process.
+        $output = & $script:Script -Path $file -RequireChangePlan:$RequireChangePlan 2>&1
         [pscustomobject]@{ ExitCode = $LASTEXITCODE; Output = ($output -join "`n") }
     }
 
