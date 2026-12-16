@@ -6,7 +6,7 @@ PowerShell 7 profile and prompt for Windows (and Linux where applicable).
 
 | Tool | Purpose | Install |
 |---|---|---|
-| PowerShell 7+ | Shell | `winget install Microsoft.PowerShell` |
+| PowerShell 7.2+ | Shell | `winget install Microsoft.PowerShell` |
 | [PSReadLine](https://github.com/PowerShell/PSReadLine) 2.2+ | Line editing | ships with pwsh 7; update via `Install-Module PSReadLine` |
 | [PSFzf](https://github.com/kelleyma49/PSFzf) | Fzf integration | `Install-Module PSFzf` |
 | [git-completion](https://github.com/kzrnm/git-completion-pwsh) | Git tab completion | `Install-Module git-completion` |
@@ -84,17 +84,22 @@ The profile is structured in three phases to keep startup fast:
 **Phase 1 — blocking (runs before first prompt):**
 Single `PSModulePath` scan into `$global:ProfileModules` cache, PSReadLine
 with `PredictionSource History`, all key bindings, prompt definition.
+Sets `DOTFILES` to the repo root (`Get-DotfilesRoot`). An existing `DOTFILES` that points at a
+checkout wins. Otherwise the root is two folders above the real profile file, after the
+`setup.sh` symlink in `~/.config/powershell` is resolved.
 Sets `RIPGREP_CONFIG_PATH` and `FZF_DEFAULT_OPTS_FILE` pointing at repo files
 (no copy needed). Reads `AppsUseLightTheme` from the registry once into
-`$_isDark`, then sets `FZF_DEFAULT_OPTS`, `LG_CONFIG_FILE` (lazygit base +
+`$_isDark` (off Windows there is no registry, so it is dark), then sets `FZF_DEFAULT_OPTS`, `LG_CONFIG_FILE` (lazygit base +
 theme), and `EZA_CONFIG_DIR` (eza theme dir) to catppuccin mocha or latte —
 mirrors nvim's theme detection.
 Sets `_ZO_RESOLVE_SYMLINKS=1` so zoxide stores resolved paths; prevents
 duplicate database entries when navigating through junctions. Prepends the repo's
 `powershell/Modules` to `PSModulePath` once, so personal modules there autoload on first use.
+Sets `EDITOR` and `VISUAL` only when they are unset.
 
 **Phase 2a — first idle:**
-PSFzf (fuzzy `Tab` + its aliases), the bare-fzf key pickers (gated on the `fzf`
+PSFzf (fuzzy `Tab` + its aliases; imported only when the `fzf` binary is on `PATH`, because
+its import throws without it), the bare-fzf key pickers (gated on the `fzf`
 binary, not PSFzf), zoxide, upgrade to `PredictionSource HistoryAndPlugin`, the fd-backed
 `FZF_*_COMMAND` vars (kept separate from `ripgreprc` so pickers stay
 `.gitignore`-clean while rg search stays exhaustive), the eza `ll`/`la`/`lt`
@@ -104,7 +109,9 @@ path). Guarded by
 
 **Phase 2b — next idle:**
 az + zellij tab-completers, git-completion (+ `g` alias registration), WinGet
-CommandNotFound. Guarded by `$global:ProfileDeferredSecondaryDone`. Split from 2a
+CommandNotFound (only when `winget.exe` is on `PATH`). The az completer clears its
+argcomplete env vars in a `finally` block, so a failed completion leaves the next `az` call
+unchanged. Guarded by `$global:ProfileDeferredSecondaryDone`. Split from 2a
 so the first keypress isn't blocked by their import cost.
 
 **Phase 3 — async (background runspace):**
@@ -245,6 +252,6 @@ behaviour (work git identity, Azure subscription) is handled at other layers:
 Sets the `DOTFILES` user environment variable to the clone, then runs hearth, which copies
 `profile-stub.ps1` into the pwsh 7 and VSCode profile locations (both under
 `~/Documents/PowerShell/`) and `powershell/Profile/` into `~/Documents/PowerShell/Profile`. Windows PowerShell 5.1 is **not** targeted — the shared
-profile is `#Requires -Version 7`. The installer warns about (but never deletes)
+profile is `#Requires -Version 7.2`. The installer warns about (but never deletes)
 orphaned PS5 stubs under `~/Documents/WindowsPowerShell/` from older runs so you
 can remove them manually.
