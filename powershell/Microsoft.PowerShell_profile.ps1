@@ -54,7 +54,9 @@ foreach ($name in @('PSFzf', 'git-completion', 'Az.Accounts', 'Az.Tools.Predicto
     $global:ProfileModules[$name] = $false
     foreach ($root in $modulePaths)
     {
-        if (Test-Path (Join-Path $root $name))
+        # A PSModulePath folder the user cannot read makes Test-Path report access denied;
+        # treat it as not installed there.
+        if (Test-Path (Join-Path $root $name) -ErrorAction Ignore)
         {
             $global:ProfileModules[$name] = $true
             break

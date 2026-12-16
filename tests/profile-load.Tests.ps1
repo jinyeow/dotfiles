@@ -58,7 +58,7 @@ $afterDeferred = @($Error | ForEach-Object { "$_" })
     # USERPROFILE stay as they are ($HOME itself is a read-only automatic variable).
     function Invoke-ProfileChild
     {
-        param([string] $PathOverride)
+        param([string] $PathOverride, [string] $ModulePathPrefix)
         $psi = [System.Diagnostics.ProcessStartInfo]::new((Get-Process -Id $PID).Path)
         foreach ($arg in '-NoProfile', '-NonInteractive', '-File', $script:ChildScript, '-ProfileStub', $script:StubPath)
         {
@@ -88,6 +88,10 @@ $afterDeferred = @($Error | ForEach-Object { "$_" })
         $psi.Environment['EDITOR'] = 'preset-editor'
         $psi.Environment['VISUAL'] = 'preset-visual'
         if ($PathOverride) { $psi.Environment['PATH'] = $PathOverride }
+        if ($ModulePathPrefix)
+        {
+            $psi.Environment['PSModulePath'] = $ModulePathPrefix + [IO.Path]::PathSeparator + $env:PSModulePath
+        }
         $proc = [System.Diagnostics.Process]::Start($psi)
         $proc.StandardInput.Close()
         $stdoutTask = $proc.StandardOutput.ReadToEndAsync()
@@ -111,11 +115,22 @@ $afterDeferred = @($Error | ForEach-Object { "$_" })
     # PATH. A PATH with only pwsh's own folder keeps both modules installed and hides both
     # binaries.
     $script:Bare = Invoke-ProfileChild -PathOverride (Split-Path (Get-Process -Id $PID).Path)
+
+    # A PSModulePath folder the user cannot read, as on a CI runner whose PSModulePath names
+    # another account's home. chmod has no Windows equivalent here, so this case runs on Linux.
+    if (-not $IsWindows)
+    {
+        $script:LockedDir = Join-Path $script:TempHome 'locked'
+        New-Item -ItemType Directory -Path (Join-Path $script:LockedDir 'Modules') -Force | Out-Null
+        chmod 000 $script:LockedDir
+        $script:Locked = Invoke-ProfileChild -ModulePathPrefix (Join-Path $script:LockedDir 'Modules')
+    }
 }
 
 AfterAll {
     if ($script:TempHome -and (Test-Path -LiteralPath $script:TempHome))
     {
+        if ($script:LockedDir) { chmod 755 $script:LockedDir }
         Remove-Item -LiteralPath $script:TempHome -Recurse -Force -ErrorAction Ignore
     }
 }
@@ -162,5 +177,11 @@ Describe 'Profile load with fzf and winget missing from PATH' {
 
     It 'records no errors in the deferred phases' {
         $script:Bare.Result.DeferredErrors | Should -BeNullOrEmpty
+    }
+}
+
+Describe 'Profile load with an unreadable PSModulePath folder' -Skip:$IsWindows {
+    It 'records no errors while loading' {
+        $script:Locked.Result.LoadErrors | Should -BeNullOrEmpty -Because $script:Locked.RawOutput
     }
 }
