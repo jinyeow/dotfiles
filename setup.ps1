@@ -249,12 +249,12 @@ function Install-PowerShell
 
     # hearth copies powershell/profile-stub.ps1 into the pwsh 7 and VSCode profile locations,
     # both under Documents\PowerShell\, and powershell/Profile beside them. The shared profile is
-    # pwsh-7-only (#Requires -Version 7), so Windows PowerShell 5.1 is intentionally NOT targeted:
+    # pwsh-7.2-only (#Requires -Version 7.2), so Windows PowerShell 5.1 is intentionally NOT targeted:
     # see the orphaned-stub warning below and powershell/README.md.
     Invoke-HearthApply powershell
 
     # Warn about orphaned Windows PowerShell 5.1 stubs left by older installer runs. A PS5 stub
-    # dot-sourcing the pwsh-7-only shared profile fails on load (#Requires -Version 7). We do NOT
+    # dot-sourcing the pwsh-7.2-only shared profile fails on load (#Requires -Version 7.2). We do NOT
     # auto-delete — the WindowsPowerShell\ dir holds real user content — only flag stubs older
     # runs generated (identified by their auto-generated header), with a manual removal command.
     if (-not $DryRun)

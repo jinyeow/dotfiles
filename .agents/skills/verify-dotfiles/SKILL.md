@@ -37,7 +37,7 @@ Each area lists where it lives and what proves it works. A test file not named h
 
 | Area | Source | Proof |
 |---|---|---|
-| PowerShell profile, deferred phases | `powershell/` | `pester -Path tests/setup.Tests.ps1`; `pssa` |
+| PowerShell profile, deferred phases | `powershell/` | `pester -Path tests/setup.Tests.ps1, tests/profile-environment.Tests.ps1, tests/profile-load.Tests.ps1`; `pssa` |
 | Prompt, jj/git status, exit code, CWD | `powershell/Profile/Set-Prompt.ps1` | `tests/Set-Prompt.Tests.ps1` |
 | Profile modules and pickers | `powershell/Modules/` | `tests/StagingNote.Tests.ps1`, `tests/AzCliAccount.Tests.ps1`, `tests/fzf-pickers.Tests.ps1` |
 | Git config and hooks | `git/` | `tests/git-config.Tests.ps1`, `tests/git-templates-*.Tests.ps1`, `tests/git-work-hooks.Tests.ps1`, `tests/prepare-commit-msg.Tests.ps1`, `tests/ctags-hook.Tests.ps1`; `shellcheck` |

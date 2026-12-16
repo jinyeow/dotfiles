@@ -1,4 +1,4 @@
-#Requires -Version 7
+#Requires -Version 7.2
 
 # ============================================================================
 # PowerShell Profile — Optimised for fast startup via deferred loading
@@ -154,9 +154,31 @@ function Get-IsDarkMode
     # AppsUseLightTheme: 0 = dark, 1 = light. [Microsoft.Win32.Registry]::GetValue
     # reads in-process; the old `reg query` spawned reg.exe (~37ms). Missing value
     # defaults to 1 (light), matching the old no-match behaviour.
+    # Off Windows there is no registry (the call throws), so use the dark (mocha) theme.
+    if (-not $IsWindows) { return $true }
     [Microsoft.Win32.Registry]::GetValue(
         'HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize',
         'AppsUseLightTheme', 1) -eq 0
+}
+
+function Get-DotfilesRoot
+{
+    # An existing DOTFILES wins when it points at a checkout: the Windows profile stub
+    # dot-sources the profile through it, and a parent shell may have set it. Otherwise the
+    # repo root is two levels above the real profile file. setup.sh symlinks the profile into
+    # ~/.config/powershell, where $PSScriptRoot is the link's directory, so resolve the link
+    # first.
+    param(
+        [Parameter(Mandatory)][string] $ProfilePath,
+        [string] $Existing = $env:DOTFILES
+    )
+    if ($Existing -and (Test-Path -LiteralPath (Join-Path $Existing 'powershell') -PathType Container))
+    {
+        return $Existing
+    }
+    $target = [System.IO.File]::ResolveLinkTarget($ProfilePath, $true)
+    [string] $realPath = if ($target) { $target.FullName } else { $ProfilePath }
+    Split-Path (Split-Path $realPath -Parent) -Parent
 }
 
 function gst { git status }
@@ -378,7 +400,7 @@ Set-Alias -Name keys -Value Show-Hotkeys
 if (-not $env:XDG_CONFIG_HOME) { $env:XDG_CONFIG_HOME = "$HOME/.config" }
 
 # Tool config files — paths relative to this repo so they survive repo moves
-$_dotfiles = Split-Path $PSScriptRoot
+$_dotfiles = Get-DotfilesRoot -ProfilePath $PSCommandPath
 $env:DOTFILES = $_dotfiles  # persist so wrapper functions can find theme files at runtime
 # Personal modules (powershell/Modules) autoload on first use of an exported command, so
 # they cost nothing at startup and nothing errors on a machine that leaves one out.
@@ -449,27 +471,31 @@ $env:TIGRC_USER = Join-Path $_dotfiles $(if ($_isDark) { 'tig\tigrc-mocha' } els
 # flavour lives in its own dir; point at the mocha or latte one to match the rest.
 $env:EZA_CONFIG_DIR = Join-Path $_dotfiles $(if ($_isDark) { 'eza\themes\mocha' } else { 'eza\themes\latte' })
 
-$env:EDITOR = if (Get-Command nvim -ErrorAction Ignore)
+# Guarded like XDG_CONFIG_HOME above: only fill in an editor the user has not chosen.
+if (-not $env:EDITOR)
 {
-    'nvim'
+    $env:EDITOR = if (Get-Command nvim -ErrorAction Ignore)
+    {
+        'nvim'
+    }
+    elseif (Get-Command vim -ErrorAction Ignore)
+    {
+        'vim'
+    }
+    elseif (Get-Command code -ErrorAction Ignore)
+    {
+        'code'
+    }
+    elseif ($IsWindows)
+    {
+        'notepad'
+    }
+    else
+    {
+        'vi'
+    }
 }
-elseif (Get-Command vim -ErrorAction Ignore)
-{
-    'vim'
-}
-elseif (Get-Command code -ErrorAction Ignore)
-{
-    'code'
-}
-elseif ($IsWindows)
-{
-    'notepad'
-}
-else
-{
-    'vi'
-}
-$env:VISUAL = $env:EDITOR
+if (-not $env:VISUAL) { $env:VISUAL = $env:EDITOR }
 
 Remove-Variable _dotfiles, _isDark
 
@@ -490,7 +516,8 @@ function Initialize-DeferredProfile
     # Its own Ctrl+t / Ctrl+r / Alt+c handlers are suppressed or overridden below.
     # No -EnableAliasFuzzySetLocation: its alias is `fd`, which shadows the fd binary at the
     # prompt (PSFzf.Base.ps1:247 creates it unconditionally); Alt+c covers the same job.
-    if ($global:ProfileModules['PSFzf'])
+    # Its import throws when the fzf binary is missing, so gate on both.
+    if ($global:ProfileModules['PSFzf'] -and (Get-Command -Name fzf -CommandType Application -ErrorAction Ignore))
     {
         Import-Module PSFzf
 
@@ -702,19 +729,27 @@ function Initialize-DeferredProfileSecondary
         Register-ArgumentCompleter -Native -CommandName az -ScriptBlock {
             param($commandName, $wordToComplete, $cursorPosition)
             $completion_file = New-TemporaryFile
-            $env:ARGCOMPLETE_USE_TEMPFILES = 1
-            $env:_ARGCOMPLETE_STDOUT_FILENAME = $completion_file
-            $env:COMP_LINE = $wordToComplete
-            $env:COMP_POINT = $cursorPosition
-            $env:_ARGCOMPLETE = 1
-            $env:_ARGCOMPLETE_SUPPRESS_SPACE = 0
-            $env:_ARGCOMPLETE_IFS = "`n"
-            $env:_ARGCOMPLETE_SHELL = 'powershell'
-            az 2>&1 | Out-Null
-            Get-Content $completion_file | Sort-Object | ForEach-Object {
-                [System.Management.Automation.CompletionResult]::new($_, $_, 'ParameterValue', $_)
+            # A throwing az (or Ctrl+C) must not leave the argcomplete env vars set: they would
+            # turn the next plain `az` call into a completion request.
+            try
+            {
+                $env:ARGCOMPLETE_USE_TEMPFILES = 1
+                $env:_ARGCOMPLETE_STDOUT_FILENAME = $completion_file
+                $env:COMP_LINE = $wordToComplete
+                $env:COMP_POINT = $cursorPosition
+                $env:_ARGCOMPLETE = 1
+                $env:_ARGCOMPLETE_SUPPRESS_SPACE = 0
+                $env:_ARGCOMPLETE_IFS = "`n"
+                $env:_ARGCOMPLETE_SHELL = 'powershell'
+                az 2>&1 | Out-Null
+                Get-Content $completion_file | Sort-Object | ForEach-Object {
+                    [System.Management.Automation.CompletionResult]::new($_, $_, 'ParameterValue', $_)
+                }
             }
-            Remove-Item $completion_file, Env:\_ARGCOMPLETE_STDOUT_FILENAME, Env:\ARGCOMPLETE_USE_TEMPFILES, Env:\COMP_LINE, Env:\COMP_POINT, Env:\_ARGCOMPLETE, Env:\_ARGCOMPLETE_SUPPRESS_SPACE, Env:\_ARGCOMPLETE_IFS, Env:\_ARGCOMPLETE_SHELL
+            finally
+            {
+                Remove-Item $completion_file, Env:\_ARGCOMPLETE_STDOUT_FILENAME, Env:\ARGCOMPLETE_USE_TEMPFILES, Env:\COMP_LINE, Env:\COMP_POINT, Env:\_ARGCOMPLETE, Env:\_ARGCOMPLETE_SUPPRESS_SPACE, Env:\_ARGCOMPLETE_IFS, Env:\_ARGCOMPLETE_SHELL -ErrorAction Ignore
+            }
         }
 
         # Local ADO PR review (the review-worktree workflow): fzf-pick an active PR — or pass
@@ -913,8 +948,8 @@ function Initialize-DeferredProfileSecondary
         Register-ArgumentCompleter -Native -CommandName g -ScriptBlock ${Function:Complete-Git}
     }
 
-    # WinGet CommandNotFound (~1.4s — .NET assembly loading)
-    if ($global:ProfileModules['Microsoft.WinGet.CommandNotFound'])
+    # WinGet CommandNotFound (~1.4s — .NET assembly loading). Its import throws without winget.exe.
+    if ($global:ProfileModules['Microsoft.WinGet.CommandNotFound'] -and (Get-Command -Name winget -CommandType Application -ErrorAction Ignore))
     {
         Import-Module -Name Microsoft.WinGet.CommandNotFound
     }
