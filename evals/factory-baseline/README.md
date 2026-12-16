@@ -105,8 +105,8 @@ Before its first stage, `compare.sh` runs a preflight. It stops at the first che
 prints `Preflight failed: <check>: <detail>` and exits 4, before it writes anything to `runs.tsv`
 or `ledger.tsv`. The checks, cheapest first:
 
-- `tools`: the tools every run needs, including a C compiler, all missing ones named at once, and
-  the harness `setup.sh` builds.
+- `tools`: the tools every run needs, including a C compiler, and each harness file from
+  `setup.sh` that `compare.sh` uses. It names all the missing ones at once.
 - `task`: the tools in `task-tools.tsv` for each planned task, such as `bicep-ls` and `dotnet` for
   #143.
 - `claude version`: the version the results folder's earlier runs used, from its

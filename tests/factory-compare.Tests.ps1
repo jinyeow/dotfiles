@@ -278,6 +278,8 @@ done
             Set-TestScript -Path (Join-Path $bin 'claude') -Content $script:FakeClaude
             Copy-Item -LiteralPath (Join-Path $script:Baseline 'issues.tsv') -Destination $tools
             Copy-Item -LiteralPath (Join-Path $script:Baseline 'issues') -Destination $tools -Recurse
+            Set-TestLines -Path (Join-Path $tools 'verify-dotfiles/verify.ps1') -Lines @('# fake')
+            Set-TestLines -Path (Join-Path $tools 'judge.md') -Lines @('# fake')
             foreach ($name in 'make-ref.sh', 'grade.sh') { Set-TestScript -Path (Join-Path $tools $name) -Content "#!/bin/bash`nexit 0`n" }
             Set-TestScript -Path (Join-Path $tools 'judge-prep.sh') -Content @'
 #!/bin/bash
@@ -385,6 +387,15 @@ git init -q -b main "$sb" && git -C "$sb" -c user.name=test -c user.email=test@e
         $r = Invoke-Compare -Machine $m -Arguments '--reps', '1'
         $r.ExitCode | Should -Be 4 -Because $r.Output
         $r.Output | Should -Match 'Preflight failed: tools: .*setup\.sh'
+    }
+
+    It 'stops in the preflight and names each missing harness file when setup.sh did not finish' {
+        $m = New-CompareMachine
+        Remove-Item -LiteralPath (Join-Path $m.Tools 'judge.md'), (Join-Path $m.Tools 'grade.sh')
+        $r = Invoke-Compare -Machine $m -Arguments '--reps', '1'
+        $r.ExitCode | Should -Be 4 -Because $r.Output
+        $r.Output | Should -Match 'Preflight failed: tools: .*grade\.sh, judge\.md.*setup\.sh'
+        $r.Calls | Should -BeNullOrEmpty
     }
 
     It 'stops in the preflight and names the task and the tool when a planned task needs a missing tool' {
