@@ -24,15 +24,20 @@ ripgrep step. Set the variable yourself (see Install).
 |---|---|
 | `--hidden` | Searches hidden files and directories |
 | `--follow` | Follows symbolic links |
-| `--no-ignore` | Ignores `.gitignore` / `.ignore` files |
 | `--glob=!{.git,...}` | Excludes `.git`, `node_modules`, `vendor`, etc. |
 | `--glob=!*.lock` | Excludes lockfiles |
 | `--smart-case` | Case-insensitive unless pattern contains uppercase |
-| `--sort=path` | Results sorted by file path |
 | `--max-columns=10000` | Truncates very long lines rather than omitting them |
 | `--max-columns-preview` | Shows a truncated preview of lines that exceed `--max-columns` |
 | `--column` | Show column number of the first match on each line |
 | `--colors=...` | Custom colour scheme for paths, line numbers, and matches |
+
+rg respects `.gitignore` and `.ignore` files, so searches skip build output such as `bin/`,
+`obj/` and `.terraform/`. This includes searches run by coding agents that inherit
+`RIPGREP_CONFIG_PATH`. To search gitignored files too, use `rgi` (`rg --no-ignore`). The
+PowerShell profile and `bash/bash_aliases` both define it. The `--glob` excludes above still
+apply under `rgi`. For sorted output, use `rgs`
+(`rg --sort=path`) from the PowerShell profile.
 
 ## Install
 

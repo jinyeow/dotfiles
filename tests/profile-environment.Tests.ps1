@@ -9,7 +9,7 @@ BeforeAll {
     . (Join-Path $PSScriptRoot 'TestSafety.ps1')
     $profilePath = Join-Path (Split-Path $PSScriptRoot -Parent) 'powershell' 'Microsoft.PowerShell_profile.ps1'
     $script:ProfileAst = [System.Management.Automation.Language.Parser]::ParseFile($profilePath, [ref]$null, [ref]$null)
-    $wanted = 'Get-DotfilesRoot', 'Get-IsDarkMode', 'Invoke-JjGitPush'
+    $wanted = 'Get-DotfilesRoot', 'Get-IsDarkMode', 'Invoke-JjGitPush', 'rgi'
     $funcs = $script:ProfileAst.FindAll(
         { param($n) $n -is [System.Management.Automation.Language.FunctionDefinitionAst] }, $true)
     foreach ($fn in $funcs)
@@ -76,6 +76,14 @@ Describe 'Get-IsDarkMode' {
 
     It 'defaults to dark off Windows, where there is no theme registry' -Skip:$IsWindows {
         Get-IsDarkMode | Should -BeTrue
+    }
+}
+
+Describe 'rgi' {
+    It 'runs rg with --no-ignore and forwards every argument' {
+        function rg { $script:RgArgs = $args }
+        rgi -i 'needle' src
+        $script:RgArgs | Should -Be @('--no-ignore', '-i', 'needle', 'src')
     }
 }
 
