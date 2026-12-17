@@ -213,6 +213,64 @@ function y
 # cost on every default invocation (removed from ripgreprc — see ripgrep/ripgreprc).
 function rgs { rg --sort=path @args }
 
+function Invoke-JjGitPush
+{
+    <#
+    .SYNOPSIS
+    `jj git push` behind a gitleaks scan. jj runs no git hooks, so commits made with jj
+    never pass the gitleaks pre-commit hook (git/templates/hooks/pre-commit). This scans
+    every commit the push could send: local commits (bookmarked ancestors, @ and mutable
+    heads) not yet on any remote, as one git-format patch piped to `gitleaks stdin`.
+    Fails closed on a finding or when the outgoing commits cannot be listed. Fails open
+    (warns, then pushes) when gitleaks is not installed, like the pre-commit hook.
+    Bypass one push with $env:SKIP_GITLEAKS = '1'. Arguments go to `jj git push`.
+    #>
+    if ($env:SKIP_GITLEAKS -eq '1')
+    {
+        Write-Warning 'Invoke-JjGitPush: SKIP_GITLEAKS=1, pushing without a secret scan.'
+    }
+    elseif (-not (Get-Command -Name gitleaks -ErrorAction Ignore))
+    {
+        Write-Warning 'Invoke-JjGitPush: gitleaks not on PATH, pushing without a local secret scan (install: winget install gitleaks.gitleaks).'
+    }
+    else
+    {
+        $root = jj root 2>$null
+        if ($LASTEXITCODE -ne 0 -or -not $root)
+        {
+            Write-Error 'Invoke-JjGitPush: not inside a jj repo'
+            return
+        }
+        $revset = '(::(bookmarks() | @) | mutable()) ~ ::remote_bookmarks() ~ root()'
+        $patch = jj log --no-graph --color never --git -r $revset -T 'commit_id ++ "\n"'
+        if ($LASTEXITCODE -ne 0)
+        {
+            Write-Error "Invoke-JjGitPush: could not list outgoing commits (jj log exit $LASTEXITCODE); not pushing"
+            return
+        }
+        if ($patch)
+        {
+            # gitleaks reads .gitleaks.toml from its working directory.
+            Push-Location -LiteralPath $root
+            try
+            {
+                $patch | gitleaks stdin --redact --no-banner
+            }
+            finally
+            {
+                Pop-Location
+            }
+            if ($LASTEXITCODE -ne 0)
+            {
+                Write-Error "Invoke-JjGitPush: gitleaks blocked the push (exit $LASTEXITCODE): an outgoing change looks like a secret (values redacted above). Fix it, or bypass once with `$env:SKIP_GITLEAKS = '1'."
+                return
+            }
+        }
+    }
+    jj git push @args
+}
+Set-Alias -Name jgp -Value Invoke-JjGitPush
+
 # Bare-fzf git pickers (Alt+b / Alt+g, bound in Phase 2a). Not gated on PSFzf: they
 # only need the fzf binary, which Phase 2a checks for before binding them.
 function switch_git_branch
@@ -511,6 +569,9 @@ $global:ProfileDeferredSecondaryDone = $false
 
 function Initialize-DeferredProfile
 {
+    [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidUsingInvokeExpression', '',
+        Justification = 'zoxide init emits a script that the shell must evaluate')]
+    param()
     if ($global:ProfileDeferredDone) { return }
     $global:ProfileDeferredDone = $true
 

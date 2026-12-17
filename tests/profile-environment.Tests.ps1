@@ -1,14 +1,15 @@
 #Requires -Version 7
 # Pester tests for the cross-platform helpers that the profile's Phase 1 environment block
 # depends on: repo-root resolution (setup.sh symlinks the profile on Linux) and dark-mode
-# detection (Linux has no Windows registry), plus the az tab-completer's cleanup. The profile
-# runs side effects at load and cannot be dot-sourced, so the tests lift the helpers out by AST.
+# detection (Linux has no Windows registry), plus the jj push wrapper and the az tab-completer's
+# cleanup. The profile runs side effects at load and cannot be dot-sourced, so the tests lift
+# the helpers out by AST.
 
 BeforeAll {
     . (Join-Path $PSScriptRoot 'TestSafety.ps1')
     $profilePath = Join-Path (Split-Path $PSScriptRoot -Parent) 'powershell' 'Microsoft.PowerShell_profile.ps1'
     $script:ProfileAst = [System.Management.Automation.Language.Parser]::ParseFile($profilePath, [ref]$null, [ref]$null)
-    $wanted = 'Get-DotfilesRoot', 'Get-IsDarkMode'
+    $wanted = 'Get-DotfilesRoot', 'Get-IsDarkMode', 'Invoke-JjGitPush'
     $funcs = $script:ProfileAst.FindAll(
         { param($n) $n -is [System.Management.Automation.Language.FunctionDefinitionAst] }, $true)
     foreach ($fn in $funcs)
@@ -75,6 +76,119 @@ Describe 'Get-IsDarkMode' {
 
     It 'defaults to dark off Windows, where there is no theme registry' -Skip:$IsWindows {
         Get-IsDarkMode | Should -BeTrue
+    }
+}
+
+Describe 'Invoke-JjGitPush' {
+    BeforeEach {
+        $script:JjCalls = [System.Collections.Generic.List[string]]::new()
+        $script:GitleaksArgs = $null
+        $script:GitleaksInput = $null
+        $script:GitleaksCwd = $null
+        $script:GitleaksExit = 0
+        $script:JjLogExit = 0
+        $script:JjLogEmpty = $false
+        $script:SavedSkip = $env:SKIP_GITLEAKS
+        $env:SKIP_GITLEAKS = $null
+        function jj
+        {
+            $script:JjCalls.Add($args -join ' ')
+            $global:LASTEXITCODE = 0
+            switch ($args[0])
+            {
+                'root' { $TestDrive }
+                'log'
+                {
+                    $global:LASTEXITCODE = $script:JjLogExit
+                    if ($script:JjLogExit -eq 0 -and -not $script:JjLogEmpty) { 'abc123'; '+password = "hunter2"' }
+                }
+            }
+        }
+        function gitleaks
+        {
+            $script:GitleaksArgs = $args
+            $script:GitleaksInput = @($input)
+            $script:GitleaksCwd = (Get-Location).Path
+            $global:LASTEXITCODE = $script:GitleaksExit
+        }
+    }
+
+    AfterEach {
+        $env:SKIP_GITLEAKS = $script:SavedSkip
+    }
+
+    It 'scans the outgoing patches with gitleaks stdin, then pushes with the forwarded args' {
+        Invoke-JjGitPush -b main --allow-new
+        $script:GitleaksArgs | Should -Contain 'stdin'
+        $script:GitleaksInput | Should -Contain '+password = "hunter2"'
+        $script:JjCalls[-1] | Should -BeExactly 'git push -b main --allow-new'
+    }
+
+    It 'scans only commits not yet on a remote, as a git-format patch' {
+        Invoke-JjGitPush
+        $log = $script:JjCalls | Where-Object { $_ -like 'log *' } | Select-Object -First 1
+        $log | Should -Match '--git'
+        $log | Should -Match '~ ::remote_bookmarks\(\)'
+    }
+
+    It 'runs gitleaks from the repo root, so the repo .gitleaks.toml applies as in the pre-commit hook' {
+        Push-Location -LiteralPath ([IO.Path]::GetTempPath())
+        try
+        {
+            Invoke-JjGitPush
+        }
+        finally
+        {
+            Pop-Location
+        }
+        $script:GitleaksCwd | Should -BeExactly $TestDrive
+    }
+
+    It 'skips gitleaks and pushes when no commit is outgoing' {
+        $script:JjLogEmpty = $true
+        Invoke-JjGitPush
+        $script:GitleaksArgs | Should -BeNullOrEmpty
+        $script:JjCalls[-1] | Should -BeExactly 'git push'
+    }
+
+    It 'does not push when gitleaks reports a finding (fails closed)' {
+        $script:GitleaksExit = 1
+        $ErrorActionPreference = 'Continue'
+        $err = Invoke-JjGitPush 2>&1
+        "$err" | Should -BeLike '*gitleaks blocked the push*'
+        $script:JjCalls | Should -Not -Contain 'git push'
+    }
+
+    It 'does not push when the outgoing commits cannot be listed (fails closed)' {
+        $script:JjLogExit = 1
+        $ErrorActionPreference = 'Continue'
+        $err = Invoke-JjGitPush 2>&1
+        "$err" | Should -BeLike '*could not list outgoing commits*'
+        $script:JjCalls | Should -Not -Contain 'git push'
+        $script:GitleaksArgs | Should -BeNullOrEmpty
+    }
+
+    It 'warns and still pushes when gitleaks is not installed (fails open)' {
+        Remove-Item Function:\gitleaks
+        $savedPath = $env:PATH
+        try
+        {
+            $env:PATH = $TestDrive
+            $warn = Invoke-JjGitPush 3>&1
+        }
+        finally
+        {
+            $env:PATH = $savedPath
+        }
+        $warn | Should -Not -BeNullOrEmpty
+        $script:JjCalls[-1] | Should -BeExactly 'git push'
+    }
+
+    It 'skips the scan with SKIP_GITLEAKS=1' {
+        $env:SKIP_GITLEAKS = '1'
+        Invoke-JjGitPush 3>$null
+        $script:GitleaksArgs | Should -BeNullOrEmpty
+        $script:JjCalls[-1] | Should -BeExactly 'git push'
     }
 }
 
