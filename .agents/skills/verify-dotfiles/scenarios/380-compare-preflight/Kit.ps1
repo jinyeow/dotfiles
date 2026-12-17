@@ -119,12 +119,14 @@ function New-CompareMachine
     Copy-Item -LiteralPath (Join-Path $baseline 'issues') -Destination $tools -Recurse
     foreach ($name in 'make-ref.sh', 'grade.sh', 'judge-prep.sh') { Set-KitScript -Path (Join-Path $tools $name) -Content "#!/bin/bash`nexit 0`n" }
     Set-KitScript -Path (Join-Path $tools 'make-sandbox.sh') -Content $script:FakeSandbox
+    Set-KitText -Path (Join-Path $tools 'judge.md') -Lines @('# stub: the fake claude answers the judge')
+    Set-KitText -Path (Join-Path $tools 'verify-dotfiles/verify.ps1') -Lines @('# stub: no scenario runs a sandbox check')
     foreach ($task in '240', '177', '143', '238') { New-Item -ItemType Directory -Path (Join-Path $runsDir "grades/$task-ref") -Force | Out-Null }
 
     $old = "$(& git -C $Repo merge-base HEAD origin/main)"
     $new = "$(& git -C $Repo rev-parse HEAD)"
     $folder = Join-Path $baseline 'results/compare/scenario-380'
-    # The runner runs every scenario in one worktree, so the folder goes before each seeding.
+    # The folder goes before each seeding, so no earlier run's files reach this one.
     Remove-Item -LiteralPath $folder -Recurse -Force -ErrorAction SilentlyContinue
     New-Item -ItemType Directory -Path $folder -Force | Out-Null
     Set-KitText -Path (Join-Path $folder 'arms.tsv') -Lines @("old`t$old", "new`t$new")
