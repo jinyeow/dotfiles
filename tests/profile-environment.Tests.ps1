@@ -153,15 +153,17 @@ Describe 'Invoke-JjGitPush' {
 
     It 'does not push when gitleaks reports a finding (fails closed)' {
         $script:GitleaksExit = 1
+        $ErrorActionPreference = 'Continue'
         $err = Invoke-JjGitPush 2>&1
-        $err | Should -Not -BeNullOrEmpty
+        "$err" | Should -BeLike '*gitleaks blocked the push*'
         $script:JjCalls | Should -Not -Contain 'git push'
     }
 
     It 'does not push when the outgoing commits cannot be listed (fails closed)' {
         $script:JjLogExit = 1
+        $ErrorActionPreference = 'Continue'
         $err = Invoke-JjGitPush 2>&1
-        $err | Should -Not -BeNullOrEmpty
+        "$err" | Should -BeLike '*could not list outgoing commits*'
         $script:JjCalls | Should -Not -Contain 'git push'
         $script:GitleaksArgs | Should -BeNullOrEmpty
     }
