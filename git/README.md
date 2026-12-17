@@ -312,6 +312,8 @@ Two independent checks, gitleaks first:
   (`gitleaks git --pre-commit --redact --staged`). Fails open when `gitleaks` is
   not on `PATH` (warn, allow) so a machine without the binary is never blocked —
   the gitleaks CI job is the backstop. Bypass one commit: `SKIP_GITLEAKS=1 git commit ...`
+  jj runs no git hooks; the PowerShell profile's `jgp` runs the same scan before `jj git push`
+  (see `powershell/README.md`).
 - **AI-reference scan** — blocks a commit whose staged diff adds a line matching
   `ai-agents/_shared/banned-ai-terms.txt` (added lines only; a banned term on a
   removed line does not block). When it blocks, it prints each matching line as

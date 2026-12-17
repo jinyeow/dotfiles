@@ -3,11 +3,13 @@
     Severity = @('Error', 'Warning')
 
     # Rules excluded repo-wide, each justified by a documented convention or a
-    # known false-positive class for this codebase. Two security-relevant rules are
+    # known false-positive class for this codebase. Three security-relevant rules are
     # deliberately NOT excluded and stay live:
     #   - PSPossibleIncorrectComparisonWithNull (fixed in code; $null on the left)
     #   - PSAvoidUsingConvertToSecureStringWithPlainText (suppressed inline at the one
     #     idiomatic env-var site so a hardcoded secret elsewhere is still caught)
+    #   - PSAvoidUsingInvokeExpression (suppressed inline at the profile's zoxide init and
+    #     setup.ps1's Claude installer, so a new Invoke-Expression elsewhere is still caught)
     ExcludeRules = @(
         # Profile/prompt scripts write to the host by design (that IS their output),
         # and the prompt/profile architecture requires cross-scope globals
@@ -36,10 +38,6 @@
         # Personal utility scripts, not a published module needing discoverable
         # Verb-Noun cmdlet names (Show-Hotkeys, Remove-OldBackups).
         'PSUseSingularNouns',
-
-        # Required tool-init idiom: `zoxide init powershell --hook none | Out-String`
-        # must be run through Invoke-Expression to install the shell integration.
-        'PSAvoidUsingInvokeExpression',
 
         # False positive across ForEach-Object -Begin/-Process: a var assigned in
         # -Begin and read in -Process looks unread to the per-scriptblock analyzer.

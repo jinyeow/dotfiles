@@ -96,6 +96,15 @@ Sets `_ZO_RESOLVE_SYMLINKS=1` so zoxide stores resolved paths; prevents
 duplicate database entries when navigating through junctions. Prepends the repo's
 `powershell/Modules` to `PSModulePath` once, so personal modules there autoload on first use.
 Sets `EDITOR` and `VISUAL` only when they are unset.
+Defines `jgp` (`Invoke-JjGitPush`), which runs `jj git push` behind a gitleaks scan. jj runs no
+git hooks, so jj commits never pass the gitleaks `pre-commit` hook. `jgp` pipes a git-format
+patch to `gitleaks stdin`, run from the repo root so the repo's `.gitleaks.toml` applies. The
+patch holds the commits reachable from a bookmark or `@`, plus the mutable commits, that no
+remote has. It misses a commit already on one remote that you push to another, a tag-only
+target, and an immutable commit picked with `--change` or `--named`; the gitleaks CI job still
+scans those. It does not push on a finding or when it cannot list the commits. It warns and
+pushes when gitleaks is missing. Bypass one push with `$env:SKIP_GITLEAKS = '1'`.
+Arguments go to `jj git push`.
 
 **Phase 2a — first idle:**
 PSFzf (fuzzy `Tab` + its aliases; imported only when the `fzf` binary is on `PATH`, because
