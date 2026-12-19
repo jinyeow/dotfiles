@@ -212,6 +212,7 @@ function y
 # Sorted output stays one keystroke away without paying rg's single-threaded --sort=path
 # cost on every default invocation (removed from ripgreprc — see ripgrep/ripgreprc).
 function rgs { rg --sort=path @args }
+function rgi { rg --no-ignore @args }
 
 function Invoke-JjGitPush
 {

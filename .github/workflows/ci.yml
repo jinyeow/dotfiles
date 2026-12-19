@@ -135,6 +135,10 @@ jobs:
           neovim: true
           version: v0.12.6
 
+      # tests/ripgreprc.Tests.ps1 skips without rg, and the runner images do not ship it.
+      - name: Install ripgrep
+        run: sudo apt-get update && sudo apt-get install -y ripgrep
+
       - name: Pester (tests/, shard ${{ matrix.shard }} of 2)
         run: ./.github/scripts/Invoke-PesterShard.ps1 -Platform Linux -Shard ${{ matrix.shard }} -Count 2
 
