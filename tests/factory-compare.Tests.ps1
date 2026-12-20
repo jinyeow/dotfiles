@@ -227,16 +227,21 @@ exit 0
         # every C compiler; then adds each tool compare.sh checks for, a stub where it is not installed.
         $script:MakeBin = @'
 bin=$1 skip=" claude $2 " nocc=$3
+# One ln for every link: an ln per command costs seconds per machine.
+declare -A seen
+links=()
 for d in /usr/local/sbin /usr/local/bin /usr/sbin /usr/bin /sbin /bin; do
     [ -d "$d" ] || continue
     for f in "$d"/*; do
         n=${f##*/}
-        [ -x "$f" ] && [ ! -d "$f" ] && [ ! -e "$bin/$n" ] || continue
+        [ -x "$f" ] && [ ! -d "$f" ] && [ -z "${seen[$n]}" ] || continue
         case $skip in *" $n "*) continue ;; esac
         [ "$nocc" = 1 ] && [[ $n =~ (^|-)(cc|gcc|clang|zig|tcc|c89|c99)(-[0-9.]+)?$ ]] && continue
-        ln -s "$f" "$bin/$n"
+        seen[$n]=1
+        links+=("$f")
     done
 done
+ln -s -t "$bin" "${links[@]}"
 tools="git jq pwsh node nvim stylua shellcheck bwrap socat bicep-ls dotnet"
 [ "$nocc" = 1 ] || tools="$tools cc"
 for n in $tools; do
