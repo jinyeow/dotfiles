@@ -265,6 +265,13 @@ jobs:
             git/templates/work-hooks/push-warnings \
             tmux/plugins.sh
 
+  yamllint:
+    name: yamllint (tracked YAML)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: git ls-files -z '*.yml' '*.yaml' | xargs -0 pipx run --spec yamllint==1.38.0 yamllint --strict --
+
   gitleaks:
     name: gitleaks (secret scan)
     runs-on: ubuntu-latest

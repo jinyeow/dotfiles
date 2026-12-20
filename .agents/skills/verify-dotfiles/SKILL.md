@@ -1,6 +1,6 @@
 ---
 name: verify-dotfiles
-description: Verify a change to this dotfiles repo by running its CI checks locally (Pester shards, Neovim startup, stylua, shellcheck, PSScriptAnalyzer, setup.sh smokes) and reading the feature map of which check covers which area. Use before claiming a change in this repo works, when choosing which tests prove a change, or when a CI job fails and needs reproducing.
+description: Verify a change to this dotfiles repo by running its CI checks locally (Pester shards, Neovim startup, stylua, shellcheck, yamllint, PSScriptAnalyzer, setup.sh smokes) and reading the feature map of which check covers which area. Use before claiming a change in this repo works, when choosing which tests prove a change, or when a CI job fails and needs reproducing.
 ---
 
 `verify.ps1` in this folder runs the Linux jobs of `.github/workflows/ci.yml` on this machine. A pass here predicts a pass in CI for everything except the Windows shards and gitleaks.
@@ -23,6 +23,7 @@ pwsh .agents/skills/verify-dotfiles/verify.ps1 scenarios -Spec <id>-<slug> -Comm
 | `nvim` | Neovim minimal-profile startup smoke | seconds |
 | `stylua` | stylua --check (nvim) | seconds |
 | `shellcheck` | shellcheck (active shell); the file list is read from ci.yml | seconds |
+| `yamllint` | yamllint (tracked YAML); `.yamllint.yml` turns on only the colons rule, so a key has no space before its colon | seconds |
 | `pssa` | PSScriptAnalyzer, run on Linux; CI runs it on Windows | about 20 s |
 | `setup-sh` | setup.sh -m all --dry-run and --clean-backups smokes | seconds |
 | `scenarios` | none: CI never runs a model | seconds; a few minutes and one model run per scenario that drives an agent |
