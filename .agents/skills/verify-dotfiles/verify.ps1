@@ -13,6 +13,7 @@ Checks:
   nvim        Neovim minimal-profile headless startup smoke.
   stylua      stylua --check nvim/.
   shellcheck  shellcheck over the file list in ci.yml's shellcheck job.
+  yamllint    yamllint over the tracked YAML files, with the repo's .yamllint.yml.
   pssa        PSScriptAnalyzer over the tree with the repo settings, vendored psmux/plugins excluded.
   setup-sh    setup.sh -m all --dry-run and --clean-backups smokes in a scratch HOME.
   all         Every check above except doctor.
@@ -59,7 +60,7 @@ pwsh .agents/skills/verify-dotfiles/verify.ps1 scenarios -Spec 358-verify-by-rea
 [CmdletBinding()]
 param(
     [Parameter(Position = 0)]
-    [ValidateSet('doctor', 'pester', 'nvim', 'stylua', 'shellcheck', 'pssa', 'setup-sh', 'all', 'scenarios')]
+    [ValidateSet('doctor', 'pester', 'nvim', 'stylua', 'shellcheck', 'yamllint', 'pssa', 'setup-sh', 'all', 'scenarios')]
     [string] $Check = 'all',
 
     [string] $Spec,
@@ -91,6 +92,7 @@ $tools = [ordered]@{
     nvim = @{ Version = { if (Get-Command nvim -ErrorAction SilentlyContinue) { ((& nvim --version) | Select-Object -First 1) -replace '^NVIM v', '' } }; Need = '0.12'; Install = 'Neovim 0.12.6, the version CI pins (the cloud environment builds it from source into /opt/nvim)' }
     stylua = @{ Version = { if (Get-Command stylua -ErrorAction SilentlyContinue) { (& stylua --version) -replace '^stylua ', '' } }; Install = 'stylua 2.5.2, the version CI pins (conda-forge or cargo install stylua --version 2.5.2)' }
     shellcheck = @{ Version = { if (Get-Command shellcheck -ErrorAction SilentlyContinue) { ((& shellcheck --version) | Select-String '^version:') -replace '^version:\s*', '' } }; Install = 'apt-get install shellcheck' }
+    yamllint = @{ Version = { if (Get-Command yamllint -ErrorAction SilentlyContinue) { (& yamllint --version) -replace '^yamllint ', '' } }; Install = 'yamllint 1.38.0, the version CI pins (pipx install yamllint==1.38.0 or uv tool install yamllint==1.38.0)' }
     claude = @{ Version = { if (Get-Command claude -ErrorAction SilentlyContinue) { ((& claude --version) -split ' ')[0] } }; Install = 'Claude Code CLI (npm install -g @anthropic-ai/claude-code), signed in' }
 }
 
@@ -240,6 +242,13 @@ $runners = [ordered]@{
             }
             Push-Location $repo
             try { & shellcheck @files } finally { Pop-Location }
+        }
+    }
+    yamllint = @{
+        Needs = @('yamllint')
+        Body = {
+            Push-Location $repo
+            try { & yamllint --strict -- @((& git ls-files -z '*.yml' '*.yaml') -split "`0" | Where-Object { $_ }) } finally { Pop-Location }
         }
     }
     pssa = @{
