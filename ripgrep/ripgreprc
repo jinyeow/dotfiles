@@ -4,8 +4,8 @@
 # Follow symbolic links.
 --follow
 
-# Don't respect ignore files (.gitignore, .ignore, etc.).
---no-ignore
+# Ignore files (.gitignore, .ignore, etc.) are respected, so searches skip build output
+# (bin/, obj/, .terraform/). The `rgi` alias (rg --no-ignore) includes them.
 
 # Exclude directories.
 --glob=!{.git,.svn,node_modules,tealdeer,Trash,vendor}

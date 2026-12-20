@@ -96,6 +96,8 @@ Sets `_ZO_RESOLVE_SYMLINKS=1` so zoxide stores resolved paths; prevents
 duplicate database entries when navigating through junctions. Prepends the repo's
 `powershell/Modules` to `PSModulePath` once, so personal modules there autoload on first use.
 Sets `EDITOR` and `VISUAL` only when they are unset.
+Defines `rgs` (`rg --sort=path`) and `rgi` (`rg --no-ignore`, for searches that must include
+gitignored files; `ripgreprc` respects ignore files).
 Defines `jgp` (`Invoke-JjGitPush`), which runs `jj git push` behind a gitleaks scan. jj runs no
 git hooks, so jj commits never pass the gitleaks `pre-commit` hook. `jgp` pipes a git-format
 patch to `gitleaks stdin`, run from the repo root so the repo's `.gitleaks.toml` applies. The
@@ -110,8 +112,8 @@ Arguments go to `jj git push`.
 PSFzf (fuzzy `Tab` + its aliases; imported only when the `fzf` binary is on `PATH`, because
 its import throws without it), the bare-fzf key pickers (gated on the `fzf`
 binary, not PSFzf), zoxide, upgrade to `PredictionSource HistoryAndPlugin`, the fd-backed
-`FZF_*_COMMAND` vars (kept separate from `ripgreprc` so pickers stay
-`.gitignore`-clean while rg search stays exhaustive), the eza `ll`/`la`/`lt`
+`FZF_*_COMMAND` vars (kept separate from `ripgreprc`, so the pickers stay
+`.gitignore`-clean whatever rg is tuned for), the eza `ll`/`la`/`lt`
 helpers, and the Azure context timer (`Initialize-AzTimer`, moved off the load
 path). Guarded by
 `$global:ProfileDeferredDone`. Interactive tools needed immediately.
