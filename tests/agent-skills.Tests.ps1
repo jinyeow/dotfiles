@@ -543,7 +543,7 @@ Describe 'session-start banner (claude/settings.json)' {
         }
     }
 
-    It 'lists the skill chain from ai-agents/AGENTS.md, in order, using skills that exist' {
+    It 'lists the skill chain from ai-agents/AGENTS.d/authoring-agent-tooling.md, in order, using skills that exist' {
         $command = $script:BannerGroups[0].hooks[0].command
         # A slash after a word character is a path, such as docs/agents, not a skill.
         $bannerSkills = [regex]::Matches($command, '(?<![\w.])/([a-z][a-z-]+)') | ForEach-Object { $_.Groups[1].Value } |
@@ -553,7 +553,7 @@ Describe 'session-start banner (claude/settings.json)' {
             (Test-Path (Join-Path $script:BannerRepo "ai-agents/skills/$name/SKILL.md")) -or
             (Test-Path (Join-Path $script:BannerRepo "claude/skills/$name/SKILL.md")) | Should -BeTrue -Because "/$name must be a real skill"
         }
-        $agents = Get-Content (Join-Path $script:BannerRepo 'ai-agents/AGENTS.md') -Raw
+        $agents = Get-Content (Join-Path $script:BannerRepo 'ai-agents/AGENTS.d/authoring-agent-tooling.md') -Raw
         $chain = [regex]::Match($agents, 'actual working chain \((.*?)\)\. Before proposing').Groups[1].Value
         $chain | Should -Not -BeNullOrEmpty
         $chainSkills = [regex]::Matches($chain, '(?:^|→ \[?)([a-z][a-z-]+)') | ForEach-Object { $_.Groups[1].Value } | Select-Object -Unique
