@@ -17,7 +17,7 @@ The software factory chain already does each step:
   tickets on the issue tracker.
 
 A new manual skill would repeat these steps outside the chain. The "Minimize manually-invoked
-skills" rule in `ai-agents/AGENTS.md` asks to fold such behaviour into a chain skill instead.
+skills" rule in `ai-agents/AGENTS.d/authoring-agent-tooling.md` asks to fold such behaviour into a chain skill instead.
 
 ## Prior requests
 
